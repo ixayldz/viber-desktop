@@ -1,0 +1,16 @@
+node_modules/
+dist/
+build/
+.turbo/
+.vite/
+coverage/
+playwright-report/
+test-results/
+*.tsbuildinfo
+.dumen-artifacts/
+.dumen/.compiled.json
+.env
+.env.*
+!.env.example
+apps/desktop/release/
+*.log
