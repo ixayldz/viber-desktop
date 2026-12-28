@@ -182,7 +182,7 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Run
       rpcRouter,
       toolServers: [team, tasks, apps, sandboxes],
       sandboxes,
-      version: '0.1.0',
+      version: '0.1.1',
       webDistDir: options.webDistDir,
     });
 
