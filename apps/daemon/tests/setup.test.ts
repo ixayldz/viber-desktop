@@ -303,7 +303,8 @@ describe('task setup', () => {
         if (alive(lost)) process.kill(lost);
       }
     },
-    30_000,
+    // Three questions to PowerShell, and each may take 30 seconds on a busy computer.
+    120_000,
   );
   it('leaves nothing running when it is stopped while the command still starts', async () => {
     const root = temp();

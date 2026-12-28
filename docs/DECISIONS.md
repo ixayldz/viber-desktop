@@ -246,6 +246,7 @@ Proje MIT lisansıyla açık kaynaktır. AGPL kod alınmaz; dağıtılan pakete 
 - **`better-sqlite3`:** Hazır dosyaları paketin içindedir. pnpm yine de derlemeye çalışıyor ve Visual Studio arıyordu. Derlenmeyecek paketler listesine alındı.
 - **macOS terminali:** `node-pty` yardımcı programını çalıştırma izni olmadan dağıtıyor. İzin ilk terminalde verilir.
 - **Linux ve macOS'ta durdurma:** Kabuk kendi süreç grubunda açılır ve grup birlikte kapatılır. Windows'ta `taskkill /T` kullanılır.
+- **Durdurmadan sonraki temizlik:** `Get-CimInstance`, PowerShell'in kurulu bütün modülleri taramasına yol açıyor ve ilk kullanımda yarım dakika sürebiliyordu. Süreçler artık modül aranmadan, doğrudan WMI ile sorulur.
 - **Satır sonları:** `.gitattributes` her sistemde LF verir, `.cmd` dosyaları CRLF kalır.
 
 E2E, Ubuntu'da kurulu Chrome'u kullanır (`VIBER_DESKTOP_BROWSER=chrome`). Tarayıcı kontrolü yalıtımı açık tutar, Ubuntu bunu Playwright'ın indirdiği Chromium için engeller.

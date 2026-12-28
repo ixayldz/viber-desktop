@@ -190,15 +190,19 @@ export async function killOrphans(ended: Ended, rounds = 3): Promise<void> {
   const ids = [...new Set(ended.ids)].filter((id) => id > 4 && !alive(id));
   if (process.platform !== 'win32' || !ids.length) return;
   const filter = ids.map((id) => `ParentProcessId=${id}`).join(' OR ');
-  const line = `'{0} {1}' -f $_.ProcessId, ([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds()`;
-  const query = `Get-CimInstance Win32_Process -Filter '${filter}' | ForEach-Object { ${line} }`;
+  const started = '[Management.ManagementDateTimeConverter]::ToDateTime($_.CreationDate)';
+  const line = `'{0} {1}' -f $_.ProcessId, ([DateTimeOffset]${started}).ToUnixTimeMilliseconds()`;
+  // Get-CimInstance would make PowerShell look through all installed modules first, which can take
+  // half a minute the first time.
+  const search = `[wmisearcher]'SELECT ProcessId,CreationDate FROM Win32_Process WHERE ${filter}'`;
+  const query = `$PSModuleAutoLoadingPreference='None'; (${search}).Get() | ForEach-Object { ${line} }`;
   const shell = system('WindowsPowerShell', 'v1.0', 'powershell.exe');
   // PowerShell itself takes long to start on a busy computer.
   const args = ['-NoProfile', '-NonInteractive', '-Command', query];
   const found = await probe(shell, args, process.env, 30_000);
   const more: number[] = [];
-  for (const [, id, started] of found?.matchAll(/(\d+) (\d+)/g) ?? [])
-    if (Number(started) >= ended.since) more.push(...(await taskkill(Number(id))).ids);
+  for (const [, id, time] of found?.matchAll(/(\d+) (\d+)/g) ?? [])
+    if (Number(time) >= ended.since) more.push(...(await taskkill(Number(id))).ids);
   // An orphan may have been starting a program of its own just then.
   if (more.length && rounds > 1) await killOrphans({ ids: more, since: ended.since }, rounds - 1);
 }
