@@ -1,0 +1,32 @@
+{
+  "name": "edit-and-command",
+  "steps": [
+    {
+      "type": "writeFile",
+      "path": "hello.txt",
+      "content": "Merhaba Dümen\n",
+      "kind": "add",
+      "delayMs": 10
+    },
+    {
+      "type": "command",
+      "command": "pnpm test",
+      "output": "✓ 1 test passed",
+      "exitCode": 0,
+      "delayMs": 10
+    },
+    {
+      "type": "message",
+      "text": "hello.txt dosyası oluşturuldu ve testler geçti.",
+      "delayMs": 10,
+      "chunkSize": 12
+    },
+    {
+      "type": "usage",
+      "inputTokens": 120,
+      "outputTokens": 55,
+      "costUsd": 0.0008,
+      "contextPercent": 3
+    }
+  ]
+}

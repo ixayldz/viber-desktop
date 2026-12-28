@@ -1,5 +1,10 @@
 import { z } from 'zod';
-import { PolicyModeSchema, ProviderIdSchema } from './domain.js';
+import {
+  NetworkModeSchema,
+  PolicyModeSchema,
+  ProviderIdSchema,
+  ReasoningEffortSchema,
+} from './domain.js';
 import {
   ArtifactIdSchema,
   AutomationIdSchema,
@@ -131,8 +136,11 @@ export const AutomationSchema = z.object({
   prompt: z.string().min(1),
   catchUpHours: z.number().int().nonnegative().default(12),
   enabled: z.boolean().default(true),
+  network: NetworkModeSchema.optional(),
   lastRunAt: z.number().int().nonnegative().optional(),
   nextRunAt: z.number().int().nonnegative().optional(),
+  lastThreadId: ThreadIdSchema.optional(),
+  lastError: z.string().optional(),
 });
 export type Automation = z.infer<typeof AutomationSchema>;
 
@@ -156,14 +164,33 @@ export const ModelInfoSchema = z.object({
   provider: ProviderIdSchema,
   acpAgent: z.string().optional(),
   supportsReasoningEffort: z.boolean().optional(),
+  efforts: z.array(ReasoningEffortSchema).optional(),
+  description: z.string().optional(),
 });
 export type ModelInfo = z.infer<typeof ModelInfoSchema>;
 
+// A skill or a saved prompt of the provider. Written as `/name` at the start of a message.
+export const ProviderCommandSchema = z.object({
+  name: z.string().min(1),
+  description: z.string().optional(),
+  hint: z.string().optional(),
+});
+export type ProviderCommand = z.infer<typeof ProviderCommandSchema>;
+export const COMMAND_TEXT = /^\/([\w:.-]+)(?=\s|$)/;
+
+// Trusted build-time metadata, never supplied by RPC or project configuration.
+export const DesktopProviderSchema = z.object({
+  id: ProviderIdSchema.exclude(['mock']),
+  label: z.string().min(1),
+  login: z.array(z.string().regex(/^[a-z0-9-]+$/)).nonempty(),
+  install: z.string().url().startsWith('https://'),
+  directories: z.array(z.string()),
+});
 export const ProviderStatusEntrySchema = z.object({
   provider: ProviderIdSchema,
   installed: z.boolean(),
   version: z.string().optional(),
-  authenticated: z.boolean(),
+  authenticated: z.boolean().nullable(),
   hint: z.string().optional(),
   capabilities: AdapterCapabilitiesSchema,
 });
@@ -182,12 +209,22 @@ export const TokenRecordSchema = z.object({
 });
 export type TokenRecord = z.infer<typeof TokenRecordSchema>;
 
+const ruleKinds = ['command', 'file_read', 'file_write', 'network', 'mcp_tool'];
 export const PolicyRuleSchema = z.object({
-  id: z.string().min(1),
-  kind: z.string().min(1),
-  match: z.string().min(1),
+  id: z.string().min(1).max(80),
+  // One kind, or several joined with |.
+  kind: z.string().refine((s) => s.split('|').every((k) => ruleKinds.includes(k)), 'Unknown kind'),
+  match: z
+    .string()
+    .max(4000)
+    .regex(/^(?:glob|regex|exact):[\s\S]+$/),
   decision: z.enum(['allow', 'ask', 'deny']),
-  reason: z.string().optional(),
+  reason: z.string().max(500).optional(),
+  // Only in the person's own file: the project folder the rule is for. Without it, every project.
+  project: z.string().optional(),
+});
+export const PolicyFileSchema = z.object({
+  rules: z.array(PolicyRuleSchema).max(1000).default([]),
 });
 export type PolicyRule = z.infer<typeof PolicyRuleSchema>;
 

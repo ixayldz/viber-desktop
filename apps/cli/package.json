@@ -13,6 +13,9 @@
   },
   "dependencies": {
     "@dumen/contracts": "workspace:*",
-    "cross-spawn": "^8.0.0"
+    "cross-spawn": "^8.0.0",
+    "@dumen/adapter-codex": "workspace:*",
+    "@dumen/adapter-claude": "workspace:*",
+    "@dumen/adapter-acp": "workspace:*"
   }
 }

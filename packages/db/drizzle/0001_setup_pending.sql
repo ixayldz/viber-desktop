@@ -1,0 +1,1 @@
+ALTER TABLE `threads` ADD `setup_pending` integer DEFAULT false NOT NULL;

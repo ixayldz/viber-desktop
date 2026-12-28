@@ -1,0 +1,9 @@
+{
+  "name": "review",
+  "steps": [
+    {
+      "type": "message",
+      "text": "{\"findings\":[{\"path\":\"hello.txt\",\"line\":1,\"severity\":\"minor\",\"body\":\"Demo: check the greeting.\"}]}"
+    }
+  ]
+}

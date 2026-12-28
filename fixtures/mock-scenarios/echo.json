@@ -1,0 +1,24 @@
+{
+  "name": "echo",
+  "steps": [
+    {
+      "type": "reasoning",
+      "text": "İstek inceleniyor.",
+      "delayMs": 10,
+      "chunkSize": 10
+    },
+    {
+      "type": "message",
+      "text": "Mock yanıt: {{prompt}}",
+      "delayMs": 15,
+      "chunkSize": 6
+    },
+    {
+      "type": "usage",
+      "inputTokens": 40,
+      "outputTokens": 20,
+      "costUsd": 0.0002,
+      "contextPercent": 1
+    }
+  ]
+}

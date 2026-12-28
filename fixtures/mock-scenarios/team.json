@@ -1,0 +1,28 @@
+{
+  "name": "team",
+  "steps": [
+    {
+      "type": "tool",
+      "tool": "start_worker",
+      "input": { "member": 1, "title": "Test dosyası", "task": "#scenario:add-test Bir test ekle" }
+    },
+    {
+      "type": "tool",
+      "tool": "start_worker",
+      "input": {
+        "member": 2,
+        "title": "Merhaba dosyası",
+        "task": "#scenario:edit-and-command Merhaba de"
+      }
+    },
+    { "type": "tool", "tool": "wait_workers", "input": { "all": true, "timeout_seconds": 60 } },
+    { "type": "tool", "tool": "worker_result", "input": { "worker": "w1" } },
+    { "type": "tool", "tool": "merge_worker", "input": { "worker": "w1" } },
+    { "type": "tool", "tool": "merge_worker", "input": { "worker": "w2" } },
+    {
+      "type": "message",
+      "text": "İki worker'ın işi birleştirildi: [hello.txt](hello.txt)\n\n```ts\nexport const merged = true;\n```",
+      "delayMs": 1
+    }
+  ]
+}

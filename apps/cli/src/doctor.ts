@@ -1,6 +1,4 @@
-import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join } from 'node:path';
 import { spawn } from 'cross-spawn';
 
 export type DoctorToolKind = 'runtime' | 'vcs' | 'provider' | 'acp' | 'network';
@@ -171,15 +169,10 @@ function getToolSpecs(): ToolSpec[] {
       required: false,
       command: 'codex',
       args: ['--version'],
-      authCheck: async (env, home) => {
-        if (env.OPENAI_API_KEY) {
-          return { authenticated: true, hint: 'OPENAI_API_KEY' };
-        }
-        if (existsSync(join(home, '.codex', 'auth.json'))) {
-          return { authenticated: true, hint: '~/.codex/auth.json' };
-        }
-        return { authenticated: false, hint: 'codex login veya OPENAI_API_KEY gerekli' };
-      },
+      authCheck: async (env) => ({
+        authenticated: (await runToolCommand('codex', ['login', 'status'], env, 6000)).ok,
+        hint: 'dumen login codex',
+      }),
     },
     {
       id: 'claude',
@@ -188,18 +181,10 @@ function getToolSpecs(): ToolSpec[] {
       required: false,
       command: 'claude',
       args: ['--version'],
-      authCheck: async (env, home) => {
-        if (env.ANTHROPIC_API_KEY) {
-          return { authenticated: true, hint: 'ANTHROPIC_API_KEY' };
-        }
-        if (
-          existsSync(join(home, '.claude', '.credentials.json')) ||
-          existsSync(join(home, '.claude.json'))
-        ) {
-          return { authenticated: true, hint: 'Yerel Claude oturumu' };
-        }
-        return { authenticated: false, hint: 'claude auth / ANTHROPIC_API_KEY gerekli' };
-      },
+      authCheck: async (env) => ({
+        authenticated: (await runToolCommand('claude', ['auth', 'status', '--json'], env, 6000)).ok,
+        hint: 'dumen login claude',
+      }),
     },
     {
       id: 'gh',
@@ -244,7 +229,7 @@ function getToolSpecs(): ToolSpec[] {
     },
     {
       id: 'gemini',
-      label: 'Gemini CLI (ACP)',
+      label: 'Gemini CLI (legacy)',
       kind: 'acp',
       required: false,
       command: 'gemini',
@@ -252,7 +237,7 @@ function getToolSpecs(): ToolSpec[] {
     },
     {
       id: 'agy',
-      label: 'Antigravity CLI (ACP)',
+      label: 'Gemini / Antigravity (ACP)',
       kind: 'acp',
       required: false,
       command: 'agy',

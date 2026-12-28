@@ -10,6 +10,7 @@ import {
   UploadIdSchema,
 } from './ids.js';
 
+export const QUOTA_EXHAUSTED = 'PROVIDER_QUOTA_EXHAUSTED' as const;
 export const ProviderIdSchema = z.enum(['codex', 'claude', 'acp', 'mock']);
 export type ProviderId = z.infer<typeof ProviderIdSchema>;
 
@@ -20,7 +21,7 @@ export const NetworkModeSchema = z.enum(['off', 'on']);
 export type NetworkMode = z.infer<typeof NetworkModeSchema>;
 
 export const ThreadRoleSchema = z
-  .enum(['planner', 'generator', 'evaluator', 'reviewer', 'contender'])
+  .enum(['planner', 'generator', 'evaluator', 'reviewer', 'contender', 'worker'])
   .nullable();
 export type ThreadRole = z.infer<typeof ThreadRoleSchema>;
 
@@ -32,6 +33,7 @@ export const ThreadOriginSchema = z.enum([
   'mcp',
   'handoff',
   'fork',
+  'team',
 ]);
 export type ThreadOrigin = z.infer<typeof ThreadOriginSchema>;
 
@@ -47,7 +49,7 @@ export const ThreadStatusSchema = z.enum([
 ]);
 export type ThreadStatus = z.infer<typeof ThreadStatusSchema>;
 
-export const ReasoningEffortSchema = z.enum(['low', 'medium', 'high', 'xhigh']);
+export const ReasoningEffortSchema = z.enum(['low', 'medium', 'high', 'xhigh', 'max']);
 export type ReasoningEffort = z.infer<typeof ReasoningEffortSchema>;
 
 export const UsageSchema = z.object({
@@ -73,8 +75,23 @@ export const ThreadWorkspaceSchema = z.object({
   path: z.string().min(1),
   branch: z.string().min(1).optional(),
   baseRef: z.string().min(1).optional(),
+  // The base also holds changes of the project folder that were not committed at the start.
+  includesLocal: z.boolean().optional(),
+  // The worktree exists or is planned, but its setup has not finished yet.
+  setupPending: z.boolean().optional(),
 });
 export type ThreadWorkspace = z.infer<typeof ThreadWorkspaceSchema>;
+
+// A model that the orchestrator of a task may start as a worker.
+export const TeamMemberSchema = z.object({
+  provider: ProviderIdSchema,
+  model: z.string().min(1).max(150).optional(),
+  reasoningEffort: ReasoningEffortSchema.optional(),
+  // What the person wants this model used for.
+  note: z.string().trim().max(200).optional(),
+});
+export type TeamMember = z.infer<typeof TeamMemberSchema>;
+export const TeamSchema = z.array(TeamMemberSchema).min(1).max(6);
 
 export const ThreadSchema = z.object({
   id: ThreadIdSchema,
@@ -93,6 +110,7 @@ export const ThreadSchema = z.object({
   network: NetworkModeSchema,
   status: ThreadStatusSchema,
   providerSessionId: z.string().min(1).optional(),
+  team: TeamSchema.optional(),
   usage: UsageSchema,
   createdAt: z.number().int().nonnegative(),
   updatedAt: z.number().int().nonnegative(),
@@ -100,6 +118,7 @@ export const ThreadSchema = z.object({
 });
 export type Thread = z.infer<typeof ThreadSchema>;
 
+export const AttachedFileSchema = z.object({ uploadId: UploadIdSchema, name: z.string().min(1) });
 export const UserInputSchema = z.object({
   text: z.string(),
   images: z
@@ -109,6 +128,8 @@ export const UserInputSchema = z.object({
       }),
     )
     .optional(),
+  // Any other file. It is copied into the task folder, where every model can open it.
+  files: z.array(AttachedFileSchema).max(20).optional(),
   mentions: z
     .array(
       z.object({
@@ -151,11 +172,21 @@ export const PlanStepSchema = z.object({
 });
 export type PlanStep = z.infer<typeof PlanStepSchema>;
 
+export const ApprovalOptionSchema = z.enum([
+  'allow_once',
+  'allow_session',
+  'allow_project',
+  'deny',
+]);
+export type ApprovalOption = z.infer<typeof ApprovalOptionSchema>;
+export const AnswersSchema = z.record(z.string(), z.string().max(8000));
+
 export const ItemBodySchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('user_message'),
     text: z.string(),
     images: z.array(z.string()).optional(),
+    files: z.array(z.string()).optional(),
   }),
   z.object({
     type: z.literal('agent_message'),
@@ -182,6 +213,8 @@ export const ItemBodySchema = z.discriminatedUnion('type', [
     tool: z.string().min(1),
     input: z.unknown(),
     output: z.unknown().optional(),
+    // Pictures the tool returned, such as a screenshot. Stored like uploads.
+    images: z.array(UploadIdSchema).optional(),
     readOnly: z.boolean(),
   }),
   z.object({
@@ -200,6 +233,15 @@ export const ItemBodySchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('approval'),
     approvalId: ApprovalIdSchema,
+    // Filled in once the person has answered.
+    outcome: z
+      .object({
+        decision: ApprovalOptionSchema,
+        summary: z.string(),
+        feedback: z.string().optional(),
+        answers: AnswersSchema.optional(),
+      })
+      .optional(),
   }),
   z.object({
     type: z.literal('artifact'),
@@ -240,12 +282,19 @@ export const ApprovalKindSchema = z.enum([
   'file_read',
   'network',
   'mcp_tool',
+  // The agent asks the person to choose. The decision carries the answers.
+  'question',
   'other',
 ]);
+export const AgentQuestionSchema = z.object({
+  question: z.string().min(1),
+  header: z.string().default(''),
+  multiSelect: z.boolean().default(false),
+  optional: z.boolean().default(false),
+  options: z.array(z.object({ label: z.string().min(1), description: z.string().default('') })),
+});
+export type AgentQuestion = z.infer<typeof AgentQuestionSchema>;
 export type ApprovalKind = z.infer<typeof ApprovalKindSchema>;
-
-export const ApprovalOptionSchema = z.enum(['allow_once', 'allow_session', 'deny']);
-export type ApprovalOption = z.infer<typeof ApprovalOptionSchema>;
 
 export const ApprovalRequestSchema = z.object({
   id: ApprovalIdSchema,
@@ -259,6 +308,8 @@ export const ApprovalRequestSchema = z.object({
   tool: z.string().optional(),
   input: z.unknown().optional(),
   options: z.array(ApprovalOptionSchema).min(1),
+  // What 'allow_project' would allow from now on.
+  rules: z.array(z.string()).optional(),
   providerRef: z.unknown(),
 });
 export type ApprovalRequest = z.infer<typeof ApprovalRequestSchema>;
@@ -274,6 +325,7 @@ export type ApprovalDecidedBy = z.infer<typeof ApprovalDecidedBySchema>;
 export const ApprovalDecisionSchema = z.object({
   decision: ApprovalOptionSchema,
   feedback: z.string().optional(),
+  answers: AnswersSchema.optional(),
   decidedBy: ApprovalDecidedBySchema,
 });
 export type ApprovalDecision = z.infer<typeof ApprovalDecisionSchema>;

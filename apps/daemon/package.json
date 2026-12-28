@@ -14,6 +14,36 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
-    "test": "vitest run --passWithNoTests"
+    "test": "vitest run --passWithNoTests",
+    "dev": "node --watch dist/index.js"
+  },
+  "dependencies": {
+    "@dumen/adapter-acp": "workspace:*",
+    "@dumen/adapter-claude": "workspace:*",
+    "@dumen/adapter-codex": "workspace:*",
+    "@dumen/adapter-mock": "workspace:*",
+    "@dumen/adapter-sdk": "workspace:*",
+    "@dumen/contracts": "workspace:*",
+    "@dumen/core": "workspace:*",
+    "@dumen/db": "workspace:*",
+    "@dumen/git": "workspace:*",
+    "@dumen/memory": "workspace:*",
+    "@dumen/policy": "workspace:*",
+    "@dumen/verify": "workspace:*",
+    "@fastify/multipart": "^10.1.10",
+    "@fastify/static": "^11.0.0",
+    "@fastify/websocket": "^11.3.8",
+    "better-sqlite3": "^13.2.0",
+    "croner": "^11.2.1",
+    "fastify": "^5.12.9",
+    "node-pty": "^1.1.0",
+    "pino": "^10.4.0",
+    "playwright": "1.66.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/ws": "^8.18.1",
+    "cross-spawn": "^8.0.0",
+    "ws": "^8.23.2"
   }
 }

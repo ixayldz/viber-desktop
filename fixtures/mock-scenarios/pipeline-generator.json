@@ -1,0 +1,15 @@
+{
+  "name": "pipeline-generator",
+  "steps": [
+    {
+      "type": "writeFile",
+      "kind": "add",
+      "path": "hello.txt",
+      "content": "hello"
+    },
+    {
+      "type": "message",
+      "text": "Created hello.txt"
+    }
+  ]
+}

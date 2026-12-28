@@ -1,0 +1,32 @@
+{
+  "name": "approval-branch",
+  "steps": [
+    {
+      "type": "approval",
+      "kind": "command",
+      "summary": "Çalıştır: pnpm deploy",
+      "command": "pnpm deploy",
+      "onAllow": [
+        {
+          "type": "command",
+          "command": "pnpm deploy",
+          "output": "Deployed successfully",
+          "exitCode": 0,
+          "delayMs": 10
+        },
+        {
+          "type": "message",
+          "text": "Onay verildi ve deploy tamamlandı.",
+          "delayMs": 10
+        }
+      ],
+      "onDeny": [
+        {
+          "type": "message",
+          "text": "İşlem kullanıcı tarafından reddedildi: {{prompt}}",
+          "delayMs": 10
+        }
+      ]
+    }
+  ]
+}

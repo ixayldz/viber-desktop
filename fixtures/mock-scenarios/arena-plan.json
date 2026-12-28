@@ -1,0 +1,9 @@
+{
+  "name": "arena-plan",
+  "steps": [
+    {
+      "type": "message",
+      "text": "{\"tasks\":[\"Document the public interface in README.md\",\"Add usage examples in examples.md\"]}"
+    }
+  ]
+}

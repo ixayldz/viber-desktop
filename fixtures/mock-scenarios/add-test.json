@@ -1,0 +1,17 @@
+{
+  "name": "add-test",
+  "steps": [
+    {
+      "type": "writeFile",
+      "path": "hello.test.cjs",
+      "content": "const fs = require('node:fs')\nrequire('node:test')('combined',()=>{fs.readFileSync('hello.txt')})\n",
+      "kind": "add",
+      "delayMs": 1
+    },
+    {
+      "type": "message",
+      "text": "add-test",
+      "delayMs": 1
+    }
+  ]
+}

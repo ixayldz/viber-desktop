@@ -12,17 +12,32 @@
     "typecheck": "turbo run typecheck",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
-    "test": "vitest run",
+    "test": "turbo run build --filter=@dumen/daemon && vitest run",
     "check": "pnpm typecheck && pnpm lint && pnpm test",
-    "e2e": "playwright test",
-    "dev": "turbo run dev --parallel"
+    "e2e": "pnpm build && playwright test",
+    "dev": "pnpm build && turbo run dev --parallel",
+    "start": "node apps/daemon/dist/index.js",
+    "dumen": "node apps/cli/dist/index.js",
+    "test:live": "pnpm build && node scripts/live.mjs",
+    "open": "node apps/cli/dist/index.js up",
+    "desktop:build": "powershell.exe -NoProfile -File scripts/build-windows.ps1",
+    "open:web": "node scripts/open.mjs --web"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",
     "@playwright/test": "^1.66.0",
     "@types/node": "^24.19.5",
+    "esbuild": "0.28.2",
     "turbo": "^2.11.14",
     "typescript": "^5.9.3",
     "vitest": "^4.1.12"
+  },
+  "pnpm": {
+    "onlyBuiltDependencies": [
+      "esbuild",
+      "node-pty",
+      "electron",
+      "better-sqlite3"
+    ]
   }
 }

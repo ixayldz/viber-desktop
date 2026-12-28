@@ -16,5 +16,6 @@
     "lint": {
       "outputs": []
     }
-  }
+  },
+  "globalPassThroughEnv": ["DUMEN_BROWSER", "DUMEN_HOME", "DUMEN_RECORD", "LOG_LEVEL", "DUMEN_LIVE"]
 }

@@ -1,0 +1,1 @@
+ALTER TABLE `threads` ADD `includes_local` integer DEFAULT false NOT NULL;

@@ -1,0 +1,18 @@
+{
+  "name": "slow",
+  "steps": [
+    {
+      "type": "message",
+      "text": "Yavaş akan yanıt: adım bir, adım iki, adım üç, adım dört, adım beş, adım altı, adım yedi, adım sekiz.",
+      "delayMs": 120,
+      "chunkSize": 6
+    },
+    {
+      "type": "usage",
+      "inputTokens": 80,
+      "outputTokens": 40,
+      "costUsd": 0.0005,
+      "contextPercent": 2
+    }
+  ]
+}

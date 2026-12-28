@@ -1,6 +1,6 @@
 # Dümen: Kişisel Çoklu-Agent Harness'ı (PRD)
 
-Sürüm 1.0 · 12 Aralık 2026 · Sahibi: Isa
+Sürüm 1.1 · 12 Aralık 2026 · Sahibi: Isa
 
 ---
 
@@ -14,9 +14,9 @@ Sürüm 1.0 · 12 Aralık 2026 · Sahibi: Isa
 - `docs/PROGRESS.md` güncel: yapılanlar, kalanlar, bilinen sorunlar.
 - Conventional commit ile commit atılmış (`feat(m4): worktree checkpoint/restore`). Milestone sonunda `git tag m4` gibi bir tag konmuş.
 
-0.3 **Dış API'leri doğrula.** Bu belgedeki Codex app-server, Claude Agent SDK, ACP, OpenCode ve Playwright MCP ayrıntıları *beklenen* şekildir; "(doğrula)" ile işaretli olanlar özellikle. Uygulamadan önce gerçek kaynağa bak:
+0.3 **Dış API'leri doğrula.** Bu belgedeki Codex app-server, Claude Code CLI, ACP, OpenCode ve Playwright MCP ayrıntıları *beklenen* şekildir; "(doğrula)" ile işaretli olanlar özellikle. Uygulamadan önce gerçek kaynağa bak:
 - **Codex:** `codex app-server generate-ts --out packages/adapters/codex/src/generated` komutunu çalıştır (varsa `generate-json-schema` da). Üretilen tipler esastır.
-- **Claude:** Kurulu `@anthropic-ai/claude-agent-sdk` paketinin `.d.ts` dosyaları esastır.
+- **Claude** — Kurulu resmi CLI için yardım çıktısı ve akış protokolü doğrulanır.
 - **ACP:** Resmi ACP TypeScript paketinin (`@agentclientprotocol/sdk`; yoksa agentclientprotocol.com'daki güncel paket) tipleri esastır.
 
 Gerçek API farklıysa ona uy. §7'deki normalize sözleşmeyi değiştirme: farkı adaptör emer. Farkı `DECISIONS.md`'ye yaz.
@@ -147,8 +147,8 @@ Dümen kendi LLM agent loop'unu yazmaz. Modellerin birlikte eğitildiği yerel h
 │            Terminal · Notifier · MCP server · Evals                    │
 │  Adapter Host                                                          │
 └──┬───────────────┬──────────────────┬───────────────────────┬──────────┘
-   │ JSON-RPC stdio │ SDK (süreç içi)  │ ACP stdio              │ süreç içi
- codex app-server  Claude Agent SDK   opencode / grok / gemini   mock
+   │ JSON-RPC stdio │ stream-json     │ ACP stdio              │ süreç içi
+ codex app-server  Claude Code CLI   opencode / grok / gemini   mock
    │                │                  │
    └──── cwd = thread çalışma alanı (~/.dumen/worktrees/<proje>/<thread>) ────┘
 ```
@@ -157,9 +157,9 @@ Dümen kendi LLM agent loop'unu yazmaz. Modellerin birlikte eğitildiği yerel h
 
 - **`dumen daemon`:** HTTP + WebSocket sunucusu, `127.0.0.1:7420` üzerinde. Web arayüzünün derlenmiş statik dosyalarını da sunar.
 - **Codex:** Her Dümen thread'i için ayrı bir `codex app-server` alt süreci açılır. Böylece süreç izole olur ve çöktüğünde yalnız o thread etkilenir.
-- **Claude:** Her thread için bir `query()` oturumu. SDK kendi alt sürecini yönetir.
+- **Claude** — Her turda yerel CLI açılır ve kayıtlı oturum kimliğiyle devam edilir.
 - **ACP:** Her thread için bir ACP agent alt süreci.
-- **Süreç takibi:** Alt süreçlerin PID'leri `~/.dumen/run/pids.json`'a yazılır. Daemon açılırken öksüz kalmış süreçler temizlenir.
+- **Süreç takibi** — Daemon tek yazıcı kilidi alır. Yalnız sahipliği doğrulanan alt süreçler kapatılabilir. Eski bir PID tek başına yeterli kanıt sayılmaz.
 
 ### 5.2 Veri akışı kuralları
 
@@ -185,7 +185,7 @@ Dümen kendi LLM agent loop'unu yazmaz. Modellerin birlikte eğitildiği yerel h
 | ID | ULID, önekli: `prj_`, `thr_`, `trn_`, `itm_`, `apr_`, `cpt_`, `art_`, `cmt_`, `run_`, `aut_`, `tok_` |
 | Süreç başlatma | `cross-spawn` (Windows `.cmd` shim'leri için), `tree-kill` |
 | PTY | `node-pty` (Windows'ta ConPTY) |
-| Komut ayrıştırma | `shell-quote` (bileşik komut bölme) |
+| Komut ayrıştırma | Kendi ayrıştırıcımız (`packages/policy`, ADR-025) |
 | Zamanlama | `croner` |
 | Dosya izleme | `chokidar` |
 | Loglama | `pino` (dosyaya + konsola) |
@@ -199,7 +199,7 @@ Dümen kendi LLM agent loop'unu yazmaz. Modellerin birlikte eğitildiği yerel h
 | Masaüstü | Electron + electron-builder (Win nsis, mac dmg, Linux AppImage) |
 | MCP | `@modelcontextprotocol/sdk` |
 | ACP | `@agentclientprotocol/sdk` (doğrula) |
-| Claude | `@anthropic-ai/claude-agent-sdk` |
+| Claude | Claude Code CLI |
 | Codex | Sistemde kurulu `codex` CLI'ının `app-server` alt komutu |
 | Paketleme | `tsdown` veya `tsup` (daemon/cli bundle), Vite (web) |
 | i18n | `i18next`; `tr` varsayılan, `en` ikincil |
@@ -296,12 +296,13 @@ interface ApprovalRequest {
   summary: string;                 // insan okunur tek satır
   command?: string; cwd?: string; paths?: string[];
   tool?: string; input?: unknown;
-  options: ('allow_once' | 'allow_session' | 'deny')[];
+  options: ('allow_once' | 'allow_session' | 'allow_project' | 'deny')[];
+  rules?: string[];     // allow_project seçilirse kaydedilecek kurallar
   providerRef: unknown;            // adaptörün yanıtlamak için ihtiyaç duyduğu ham veri
 }
 
 interface ApprovalDecision {
-  decision: 'allow_once' | 'allow_session' | 'deny';
+  decision: 'allow_once' | 'allow_session' | 'allow_project' | 'deny';
   feedback?: string;
   decidedBy: 'user' | `rule:${string}` | 'guardian' | 'mode';
 }
@@ -453,12 +454,15 @@ CREATE TABLE eval_results (id TEXT PRIMARY KEY, run_id TEXT NOT NULL, task_id TE
 | `file.read` | `{threadId, path, startLine?, endLine?}` | `{content}` | read |
 | `provider.status` | `{}` | Her sağlayıcı için `{installed, version, authenticated, capabilities}` | read |
 | `provider.models` | `{provider, acpAgent?}` | `ModelInfo[]` | read |
+| `provider.commands` | `{provider, projectId}` | `ProviderCommand[]`; proje güvenilir değilse boş | read |
+| `provider.limits` | `{provider}` | `UsageWindow[]` | read |
 | `thread.list` | `{projectId?, status?, includeArchived?}` | `Thread[]` | read |
 | `thread.get` | `{threadId}` | `{thread, turns, items, pendingApprovals, queued}` | read |
 | `thread.start` | `{projectId, provider, acpAgent?, model?, reasoningEffort?, workspaceMode?, baseRef?, policy?, network?, title?, input}` | Thread | control |
 | `thread.rename` / `thread.archive` / `thread.unarchive` | | | control |
-| `thread.fork` | `{threadId, fromTurnId, provider?, model?}` | Thread | control |
-| `thread.handoff` | `{threadId, toProvider, toModel?, acpAgent?}` | Thread | control |
+| `thread.fork` | `{threadId, beforeTurnId?}` (konuşmanın ve dosyaların o anki hâli; ADR-021) | Thread | control |
+| `thread.configure` | `{threadId, provider?, model?, reasoningEffort?, policy?, network?, team?}` | Thread | control |
+| `thread.handoff` | `{threadId, toProvider, toModel?, summary}` | Thread | control |
 | `thread.resume` | `{threadId}` (interrupted thread'i sağlayıcı oturumundan devam ettirir) | | control |
 | `turn.start` | `{threadId, input}` | Turn | control |
 | `turn.steer` | `{threadId, input}` (desteklenmiyorsa kuyruğa ekler) | `{steered: boolean}` | control |
@@ -477,13 +481,19 @@ CREATE TABLE eval_results (id TEXT PRIMARY KEY, run_id TEXT NOT NULL, task_id TE
 | `git.status` | `{threadId}` | `{branch, ahead, behind, dirty, files}` | read |
 | `git.suggestCommitMessage` | `{threadId}` | `{message}` | control |
 | `git.commit` | `{threadId, message, paths?}` | `{sha}` | control |
-| `git.push` | `{threadId}` | | control |
-| `git.createPr` | `{threadId, title?, body?, draft?: true}` | `{url}` | control |
+| `git.info` / `git.init` | `{projectId}` | GitInfo | read/control |
+| `git.apply` | `{threadId}` (görevin dosyalarını proje klasörüne birleştirir) | MergeResult | admin |
+| `git.push` | `{threadId, branch}` | PushResult | admin |
+| `git.createPr` | `{threadId, branch, title, body?}` | PullRequestResult | admin |
 | `git.mergeInto` | `{threadId, targetBranch, strategy: 'merge' \| 'squash'}` | | control |
-| `terminal.open` | `{threadId?, cwd?, cols, rows}` | `{terminalId}` | control |
-| `terminal.input` / `terminal.resize` / `terminal.close` | | | control |
+| `app.status` | `{threadId}` | AppStatus | read |
+| `app.start` / `app.stop` | `{threadId, command}` / `{threadId}` | AppStatus | admin |
+| `terminal.open` | `{threadId, cols, rows}` | TerminalView | admin |
+| `terminal.input` / `terminal.resize` / `terminal.close` | | | admin |
 | `artifact.list` / `artifact.get` | `{threadId? \| runId?}` | | read |
-| `memory.status` / `memory.compile` | `{projectId}` | | read/control |
+| `memory.status` / `memory.compile` | `{projectId}` / `{projectId,revision}` | MemoryStatus | read/control |
+| `memory.save` | `{projectId,revision,document,text}` | MemoryStatus | admin |
+| `worktree.overlaps` | `{projectId}` | OverlapReport | read |
 | `memory.import.preview` / `memory.import.apply` | `{projectId}` | `{proposedFiles: {path, content}[]}` | control |
 | `memory.proposals.list` / `memory.proposals.accept` / `memory.proposals.reject` | | | control |
 | `pipeline.start` | `{projectId, goal, config?}` | Run | control |
@@ -491,8 +501,9 @@ CREATE TABLE eval_results (id TEXT PRIMARY KEY, run_id TEXT NOT NULL, task_id TE
 | `arena.start` | `{projectId, input, contenders: {provider, model?, acpAgent?}[]}` | Run | control |
 | `arena.pick` | `{runId, threadId}` | | control |
 | `automation.list` / `automation.create` / `automation.update` / `automation.delete` / `automation.runNow` | | | admin |
-| `policy.get` / `policy.set` | `{scope: 'global' \| projectId}` | | admin |
-| `policy.test` | `{projectId, threadPolicy, request: Partial<ApprovalRequest>}` | `{decision, trace}` | read |
+| `policy.get` | `{projectId}` | `PolicyStatus` | admin |
+| `policy.set` | `{projectId, revision, rules}` | `PolicyStatus` | admin |
+| `policy.test` | `{projectId, command}` | `{decision, matches}` | read |
 | `settings.get` / `settings.set` | | | admin |
 | `token.list` / `token.create` / `token.revoke` | `{label, scopes}` | `{token}` (yalnızca bir kez gösterilir) | admin |
 | `push.vapidPublicKey` / `push.subscribe` / `push.test` | | | read |
@@ -592,30 +603,13 @@ Her adaptörün paketi şunları içerir:
 
 ### 10.3 Claude adaptörü
 
-- **Oturum:** `query({ prompt: AsyncIterable<SDKUserMessage>, options })` streaming input modunda açılır. Thread boyunca tek bir `query` açık kalır ve her turn yeni bir kullanıcı mesajı olarak gönderilir. Dolayısıyla steer de yeni bir kullanıcı mesajıdır: `capabilities.steer = true`.
-- **Options:**
+- Yerel Claude Code süreci stream-json ile haberleşir. Oturum kimliği --resume ile sürdürülür. Aktif tura ek giriş sıraya alınır.
+- Giriş resmi claude auth login akışıyla yapılır. API anahtarı ortamdan aktarılmaz. Hesap koşulları sağlayıcıya bağlıdır.
+- Salt okunur tur Read, Grep ve Glob ile sınırlıdır. Üretimde Edit, Write ve Bash eklenir. Yazma ve komut talepleri stdio onay akışına gider. Oturum izinlerini CLI değil Dümen hatırlar. CLI kendi salt okunur komut listesini sormadan çalıştırır.
+- Her komut görev dizininde başlar (`CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR`). Arka plan komutları kapalıdır, çünkü CLI tur bitince kapanır. Durdurma ve tur sonu bütün alt süreç ağacını kapatır.
+- Aşağıdaki genişletilmiş olay haritası gelecekteki araçları da içerir. Desteklenen araçlar yukarıdaki izin listesiyle sınırlıdır.
 
-| Alan | Değer |
-|---|---|
-| `cwd` | Thread çalışma alanı |
-| `model` | Seçilen model veya `opus`/`sonnet`/`haiku` alias'ları |
-| `permissionMode` | §12.2'deki eşleme |
-| `canUseTool` | Onay akışı |
-| `settingSources` | `['project', 'local']` (CLAUDE.md ve proje ayarlarını yükler) |
-| `systemPrompt` | `{ type: 'preset', preset: 'claude_code', append }` |
-| `mcpServers` | Oturum MCP listesi |
-| `hooks.PreToolUse` | Deny kurallarını `full` modda da uygulamak için |
-| `includePartialMessages` | `true` |
-| `resume` | Devam ettirmede `sessionId` |
-| `abortController` | Kesme |
-| `sandbox` | Platform destekliyorsa açık (doğrula; Windows'ta yoksa `enforcesSandbox = false`) |
-
-- **Kesme:** `q.interrupt()`. **Mod değişikliği:** `q.setPermissionMode()` (doğrula).
-- **Kimlik doğrulama:** `ANTHROPIC_API_KEY` varsa o kullanılır, yoksa makinedeki mevcut Claude Code oturumu. `detect()` sonucu UI'da gösterilir. Kullanım şartlarının kontrolü kullanıcıdadır; README'de tek cümleyle belirtilir.
-
-**Event eşlemesi:**
-
-| SDK | Dümen |
+| CLI | Dümen |
 |---|---|
 | `system` / `init` | `providerSessionId`, model, tool listesi |
 | `stream_event` text delta | `agent_message` delta |
@@ -652,8 +646,7 @@ Her adaptörün paketi şunları içerir:
 - **Varsayılan kayıtlar** (`dumen doctor` hepsini dener; doğrula):
   - `opencode` → `opencode acp`
   - `grok` → `grok` + ACP bayrağı (Grok Build CLI dokümanından doğrula)
-  - `gemini` → `gemini --experimental-acp`
-  - `agy` → Antigravity CLI'ın ACP komutu (doğrula)
+  - `gemini` → `agy acp`, giriş için `agy acp --login`
 
   Bulunamayan kayıtlar devre dışı gösterilir.
 
@@ -669,7 +662,7 @@ Her adaptörün paketi şunları içerir:
 
 ### 11.1 Worktree
 
-1. Yol: `~/.dumen/worktrees/<proje-slug>/<thread-id>`. Branch: `dumen/<başlık-slug>-<thread-id son 6 karakter>`. Başlangıç noktası: `baseRef` (varsayılan: proje kökünün mevcut HEAD'i).
+1. Yol: `~/.dumen/worktrees/<proje-slug>/<thread-id>`. Branch: `dumen/<başlık-slug>-<thread-id son 6 karakter>`. Başlangıç noktası: `baseRef` (varsayılan: proje klasörünün o anki hâli, commit edilmemiş dosyalar dahil; ADR-017).
 2. Komut: `git worktree add -b <branch> <path> <baseRef>`. Windows'ta önce repo'ya `git config core.longpaths true` uygulanır.
 3. `.dumen/config.jsonc` içindeki `worktree.copy` listesinde olan, git'e dahil olmayan dosyalar (ör. `.env.local`) kopyalanır.
 4. Proje `setup` komutları sırayla çalıştırılır. Çıktı thread zaman çizelgesinde `command` item'ı olarak görünür. Bu sırada thread durumu `preparing`'dir. Setup hata verirse thread `error` durumuna geçer; "Yeniden dene" ve "Setup'sız devam et" seçenekleri sunulur.
@@ -690,15 +683,14 @@ capture(ws, threadId, n, kind):
 
 restore(ws, target):
   pre = capture(..., kind = pre_restore)            # restore işlemi de geri alınabilir
-  added = git diff --name-only --diff-filter=A <target> <pre>
-  git restore --source=<target> --worktree -- .
-  added dosyaları silinir; boş kalan dizinler temizlenir
+  aynı thread ve HEAD şartı denetlenir, staged değişiklik varsa durulur
+  geçici index ile pre ve target arasında git read-tree -m -u çalıştırılır
   doğrulama: capture'ın tree'si == target^{tree}; değilse hata
 ```
 
 - Her turn'den önce `before`, sonra `after` checkpoint'i alınır. Kullanıcı ayrıca `manual` checkpoint alabilir.
 - HEAD değişirse (agent commit attıysa) diff'ler yine checkpoint commit'leri arasında hesaplanır.
-- Thread arşivlenip GC ile silinirken `refs/dumen/checkpoints/<threadId>/*` ref'leri de silinir.
+- Worktree GC checkpoint ref'lerini korur. Ref temizliği ayrı bir karardır.
 
 ### 11.3 Diff kapsamları
 
@@ -727,7 +719,7 @@ restore(ws, target):
 
 ### 11.6 GC ve disk
 
-- Arşivlenen thread'lerin worktree'leri `worktree.retentionDays` (varsayılan 7) gün sonra silinir. Silme `git worktree remove --force` ile yapılır, branch merge edilmemişse branch korunur. GC daemon açılışında ve günde bir kez çalışır.
+- Arşivlenmiş worktree için varsayılan bekleme süresi 7 gündür. GC yalnızca doğrulanmış, paylaşılmayan ve tamamen temiz dizinlerde git worktree remove çalıştırır. İzlenmeyen veya yok sayılan dosya varsa dizin korunur. Zorla silme yapılmaz. Branch ve checkpoint referansları saklanır.
 - Disk kullanımı her worktree için asenkron hesaplanır ve 10 dakika önbelleklenir. Toplam `worktree.maxTotalGB`'ı (varsayılan 50) aşarsa UI uyarır ve yeni worktree oluşturmadan önce onay ister.
 - `node_modules` şişmesine karşı README, pnpm (paylaşımlı store) kullanılmasını önerir.
 
@@ -755,8 +747,8 @@ restore(ws, target):
 
 | Mod | Codex | Claude | ACP |
 |---|---|---|---|
-| `read_only` | sandbox `read-only`, approval `never` | `permissionMode: 'plan'` (plan turn'ü) veya `default` + `canUseTool` yazmaları otomatik reddeder | Yazma/çalıştırma izinleri otomatik reddedilir; `fs/write` reddedilir |
-| `supervised` | `read-only` + `on-request` | `default` + `canUseTool`: salt-okunur tool'lar izinli, gerisi akışa | Tüm izin istekleri akışa |
+| `read_only` | sandbox `read-only`, approval `never` | `plan` ve yalnız okuma araçları | Yazma/çalıştırma izinleri otomatik reddedilir; `fs/write` reddedilir |
+| `supervised` | `read-only` + `on-request` | `manual` ve stdio onayı | Tüm izin istekleri akışa |
 | `auto_edits` | `workspace-write` + `on-request`, network kapalı | `acceptEdits` + sandbox (varsa); Bash → akış | edit türü izinli, gerisi akışa |
 | `auto` | `auto_edits` ile aynı | `auto_edits` ile aynı | `auto_edits` ile aynı |
 | `full` | `danger-full-access` + `never` | `bypassPermissions` + PreToolUse hook'u deny kurallarını uygular | `allow_always` seçilir; deny kuralları yine uygulanır |
@@ -773,16 +765,16 @@ restore(ws, target):
 
 ```
 istek → normalize (ApprovalRequest)
-  → session allow listesi eşleşiyor mu?     → allow (decidedBy: rule:session)
   → kurallar motoru (builtin + global + proje)
       deny  → reddet, feedback = kural sebebi
-      allow → izin ver (allow_once)
-      ask / eşleşme yok:
+      ask → kullanıcı
+      tam oturum eşleşmesi veya allow → izin ver (allow_once)
+      eşleşme yok:
         mod full                                        → allow (decidedBy: mode)
         mod auto & guardian açık & kategori uygun       → guardian → allow | kullanıcıya
         diğer                                           → kullanıcı
   → kullanıcı: approval.requested + bildirim → approval.respond
-     allow_session → oturum allow listesine eklenir (komutun ilk iki token'ı ile önek eşleşmesi; dosya için tam yol)
+     allow_session → aynı thread içinde komutun tamamı ve cwd veya okunan ya da yazılan yolların tamamı eşleşmelidir. deny ve ask önce gelir. Tekrarında geçerli olmayacaksa seçenek gösterilmez.
 ```
 
 ### 12.4 Kurallar motoru
@@ -804,8 +796,9 @@ Global kurallar `~/.dumen/policy.jsonc`'te, proje kuralları `<repo>/.dumen/poli
 - `kind`: `command`, `file_read`, `file_write`, `network`, `mcp_tool`; `|` ile birleştirilebilir.
 - `match`: `glob:`, `regex:` veya `exact:` önekli.
 - **Öncelik:** eşleşen tüm kurallar toplanır; `deny` > `ask` > `allow`.
-- **Bileşik komutlar:** `&&`, `||`, `;`, `|` ve `$(...)` içeren komutlar `shell-quote` ile parçalara ayrılır ve her parça ayrı değerlendirilir. Herhangi bir parça `deny` ise tüm komut `deny` olur. Ayrıştırma başarısız olursa karar `ask`'tir.
+- **Bileşik komutlar:** `&&`, `||`, `;`, `|` ve `$(...)` içeren komutlar parçalara ayrılır ve her parça ayrı değerlendirilir. Herhangi bir parça `deny` ise tüm komut `deny` olur. Ayrıştırma başarısız olursa karar `ask`'tir. `$(...)`, değişken ve yönlendirme ayrıştırılmaz, sorulur (ADR-025).
 - **`policy.test`:** Hangi kuralların eşleştiğini gösteren bir karar izi (trace) döner. UI'daki "Bu komut ne olur?" kutusu bunu kullanır.
+- **Bu projede hep izin ver:** Kural kullanıcının dosyasına proje yoluyla yazılır, depoya yazılmaz.
 
 **Silinemeyen yerleşik kurallar (builtin):**
 
@@ -817,6 +810,7 @@ Global kurallar `~/.dumen/policy.jsonc`'te, proje kuralları `<repo>/.dumen/poli
 | `builtin-outside-write` | ask | Thread çalışma alanı dışına yazma |
 | `builtin-pipe-shell` | ask | `curl ... \| sh` ve `iwr ... \| iex` desenleri |
 | `builtin-readonly-commands` | allow | `ls`, `cat`, `head`, `tail`, `rg`, `grep`, `find` (`-delete` ve `-exec` hariç), `git status/diff/log/show/branch`, `pwd`, `echo`, `wc`, `which`, `Get-ChildItem`, `Get-Content` |
+| `builtin-file-commands` | allow | Yalnızca `auto_edits` modunda, görev dizini içinde: `mkdir`, `touch`, `cp`, `mv`, `rmdir`, `rm [-f] dosya` |
 
 ### 12.5 Guardian (opsiyonel; `features.guardian`, varsayılan kapalı)
 
@@ -844,6 +838,8 @@ Global kurallar `~/.dumen/policy.jsonc`'te, proje kuralları `<repo>/.dumen/poli
 ---
 
 ## 13. Hafıza ve skill derleyicisi
+
+**Mevcut uygulama** — Ana projenin project.md ve conventions.md dosyaları tüm worktree oturumlarına ortak referans sağlar. Kaynak değişirse güven onayı yenilenir. AGENTS.md ve CLAUDE.md için manuel derleme ve değişiklik denetimi uygulanır. Kalan derleme hedefleri, otomatik izleme, içe aktarma ve öneriler aşağıdaki genişletilmiş kapsamdadır.
 
 ### 13.1 Tek kaynak
 
@@ -924,17 +920,9 @@ User notes:
 
 ### 13.7 Handoff (sağlayıcılar arası devir)
 
-`thread.handoff` şu adımlarla çalışır:
-1. Kaynak thread'e (boştaysa) şu turn gönderilir:
+`thread.handoff` pipeline dışındaki etkin olmayan konuşmalara uygulanır. Kullanıcı son tamamlanan yanıttan hazırlanan taslağı düzenleyip hedef sağlayıcıyı seçer. En fazla 8000 karakterlik özeti aktarmak için kaynak modele yeni çağrı yapılmaz.
 
-   > "Write a handoff document to ./.dumen-artifacts/handoff.md: goal, current state, decisions made, files touched, what remains, pitfalls. Be complete but concise."
-
-   Kaynak thread çalışıyorsa önce durdurulması istenir.
-2. Yeni thread aynı çalışma alanında açılır. Kaynak thread `idle` kalır ama UI'da "devredildi" olarak işaretlenir.
-3. Yeni thread'in ilk mesajı handoff içeriğidir, başına "Bu işi devralıyorsun:" eklenir.
-4. Aynı çalışma alanını iki thread aynı anda yazma modunda kullanamaz. Bir thread `running` iken aynı yoldaki diğer thread'ler turn başlatamaz (`INVALID_STATE`).
-
----
+Yeni konuşma aynı çalışma alanında parentId ile açılır. Salt okunur kaynak salt okunur kalır. Diğer kaynaklar gözetimli devam eder. Aktif iş, hazırlık veya onay bekleme sırasında aynı dizine ikinci yazıcı başlatılamaz. Ayrı worktree dizinlerinde aynı yol değişirse Board karşılaştırması bu yolları gösterir.
 
 ## 14. Doğrulama: artifact'ler, pipeline, çapraz review, arena
 
@@ -952,12 +940,14 @@ User notes:
 
 - Composer'daki "Plan" anahtarı açılınca turn `planOnly: true` olur. Bu turn `read_only` politikada çalışır ve metne şu talimat eklenir:
 
-  > "Investigate and write an implementation plan to ./.dumen-artifacts/plan.md. Do not modify any other file."
+  > "Investigate and return an implementation plan in your reply. Do not modify files."
 
 - Turn bitince plan artifact'i açılır. Kullanıcı yorum yazabilir.
 - "Planı uygula" butonu thread'in normal moduna geçer ve şu mesajı gönderir:
 
-  > "Implement the plan in ./.dumen-artifacts/plan.md, taking the review comments into account."
+  > "Implement the approved plan supplied in this message, taking the review comments into account."
+
+Salt okunur roller dosya yazmaz. Artifact kaydı gerektiğinde daemon doğrulanmış yanıttan üretir.
 
 ### 14.3 Build pipeline
 
@@ -986,6 +976,10 @@ planning
   → final_review → done
 Her durumdan: paused | aborted | taken_over (kullanıcı thread'i elle sürer)
 ```
+
+**Uygulanan ilk kapsam** — Üretici gözetimli çalışır. İsteğe bağlı tek HTML veya çok dosyalı statik çıktı doğrulaması üretimden sonra `checking` durumunda yürütülür. Başarısızlık düzeltme bütçesini kullanır. Tarayıcı erişilemiyorsa insan incelemesi gerekir. Statik modda giriş dosyası ayrı çıktı klasöründe olmalıdır. Aynı sayfa üzerinde en çok beş adım çalışır. Aşağıdaki dev server ve MCP adımları genişletilmiş kapsamdır.
+
+Kota nedeniyle tamamlanamayan rolün son checkpoint'i varsa `awaiting_handoff` durumunda açık onay beklenir. `pipeline.handoff` çağrısı güncel run ve thread kimliklerini, hedef sağlayıcıyı ve isteğe bağlı modeli alır. Aynı rol bir kez devredilebilir. Yeni konuşma aynı worktree'yi ve önceki kabul kriterlerini kullanır. Devir üretim denemesi sayısını artırmaz.
 
 **Dev server yönetimi:**
 1. Proje ayarındaki `run.dev` komutu, boş bir port bulunarak `{port}` yerine yazılır ve worktree'de başlatılır. `PORT` ortam değişkeni de verilir.
@@ -1018,7 +1012,7 @@ type ContractReview = { approved: boolean; changes: string[] };
 **JSON ayrıştırma:**
 1. Önce dosyaya bakılır. Dosya yoksa son mesajdaki son ```json bloğu alınır.
 2. Zod doğrulaması başarısız olursa aynı thread'e bir kez şu mesaj gönderilir: "Output valid JSON matching this schema: …". İkinci başarısızlıkta durum `needs_human` olur.
-3. `not_tested` sonucu başarısız sayılır. `verdict`, kriterlerden yeniden hesaplanır (model `pass` yazsa bile başarısız kriter varsa `fail` olur).
+3. Onaylı kriterler değiştirilemez. Her kriter kimliği tam bir kez dönmelidir. Eksik, yinelenen, fazladan veya boş kanıtlı sonuç ve `not_tested` başarısız sayılır. `verdict`, kriterlerden yeniden hesaplanır (model `pass` yazsa bile başarısız kriter varsa `fail` olur).
 
 **Pipeline UI:**
 - Aşama göstergesi (stepper) ve sprint listesi.
@@ -1033,7 +1027,7 @@ type ContractReview = { approved: boolean; changes: string[] };
 You are the PLANNER in a planner → generator → evaluator pipeline. Do not write application code.
 Goal from the human: {{goal}}
 Read AGENTS.md and the relevant files under .dumen/ and the codebase first.
-Produce:
+Return both sections inline without writing files. The host stores them after validation.
 1. ./.dumen-artifacts/spec.md: goal, users, in scope, out of scope, user flows, data model, technical approach that fits the existing codebase, risks.
 2. ./.dumen-artifacts/features.json: a JSON array of features matching this schema: {{featureSchema}}
    - Each feature is independently testable and has 2-6 acceptance criteria phrased as observable behavior (what a user sees or what a command outputs).
@@ -1080,7 +1074,7 @@ The app is running at {{url}}. Contract: ./.dumen-artifacts/sprint-{{n}}-contrac
 1. Use the Playwright tools to exercise every acceptance criterion as a real user would: navigate, click, type, submit, check the result, and check the browser console for errors. Save screenshots of key states.
 2. Run these commands and record their exit codes: {{checks}}
 A criterion passes only with direct evidence from the running app or a command output. "Implemented in code" is not evidence. If you could not test a criterion, mark it not_tested.
-Write ./.dumen-artifacts/sprint-{{n}}-eval.json matching this schema: {{evalSchema}}
+Return a report matching {{evalSchema}} without writing files.
 End your reply with the same JSON in a ```json block.
 ~~~
 
@@ -1093,6 +1087,8 @@ End your reply with a ```json block: {"findings":[{"path":string,"line":number,"
 ~~~
 
 ### 14.5 Çapraz review
+
+Mevcut kapsam worktree tabanlı boşta bir kaynak ve tek kullanımlık inceleyici oturumudur. Seçim kullanıcıya gösterilir. Salt okunur destek gereklidir. Bulgular kaynak tur kimliğine bağlanır. Sonraki tura geçildiğinde eski taslaklar gönderilemez.
 
 - **`review.cross`:** Reviewer alt thread'i aynı çalışma alanında `read_only` modda açılır. Kaynak thread `running` ise işlem reddedilir.
 - **Sağlayıcı seçimi:** `review.provider: "auto"` ise kaynaktan farklı ve kullanılabilir ilk sağlayıcı seçilir; sıra claude → codex → acp.
@@ -1118,6 +1114,8 @@ Tüm yorumları ele al. Ele almadığın varsa nedenini yaz.
 ~~~
 
 ### 14.7 Arena (fan-out)
+
+İlk uygulamada 2–4 katılımcı aynı başlangıç commit'ini paylaşır. `arena.plan` isteğe bağlı bir salt okunur planlama konuşması açar. Kullanıcı işleri düzenler ve `arena.start` ile onaylar. Görevler ayrıysa tüm çıktılar korunur. Karşılaştırma modunda `arena.pick` yalnız işler durduğunda ve seçilen konuşma başarıyla tamamlandığında uygulanır. Otomatik proje testleri genişletilmiş kapsamdadır.
 
 - **`arena.start`:** Her yarışmacı için ayrı worktree ve thread açılır (`role: contender`). Hepsine aynı girdi verilir; thread'ler paralel çalışır.
 - **Karşılaştırma ekranı:** Her yarışmacının durumu, süresi, maliyeti, değişen dosya sayısı ve diff'i yan yana görünür. Projede `check` komutları varsa yarışmacı bitince otomatik çalışır ve sonuçları gösterilir.
@@ -1298,7 +1296,7 @@ CLI, daemon'a WebSocket istemcisi olarak bağlanır ve yerel token'ı kullanır.
       "agents": [
         { "id": "opencode", "label": "OpenCode",   "command": "opencode", "args": ["acp"] },
         { "id": "grok",     "label": "Grok Build", "command": "grok",     "args": ["acp"] },
-        { "id": "gemini",   "label": "Gemini CLI", "command": "gemini",   "args": ["--experimental-acp"] }
+        { "id": "gemini",   "label": "Antigravity", "command": "agy", "args": ["acp"] }
       ]
     }
   },
@@ -1536,7 +1534,7 @@ Sürüm hedefleri:
 **AC:**
 1. Beş mod × üç sağlayıcı eşleme testleri geçer.
 2. Kurallar motoru testleri: bileşik komut, öncelik, builtin'lerin silinemezliği, ayrıştırma hatasında `ask`.
-3. `allow_session` sonraki aynı önekli komutu otomatik onaylar.
+3. `allow_session` yalnız aynı dizindeki birebir aynı komutu hatırlar. Farklı argümanlar yeni karar gerektirir.
 4. Ortam filtresi testi geçer.
 5. Uygulanamayan kısıtlar için `notice` üretilir.
 

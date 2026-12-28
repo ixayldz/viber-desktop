@@ -29,9 +29,11 @@ import {
 export const PERSISTENT_EVENT_TYPES = [
   'project.added',
   'project.updated',
+  'project.trusted',
   'project.archived',
   'thread.created',
   'thread.updated',
+  'thread.sessionBound',
   'thread.statusChanged',
   'turn.started',
   'turn.completed',
@@ -49,8 +51,10 @@ export const PERSISTENT_EVENT_TYPES = [
   'run.updated',
   'automation.fired',
   'automation.updated',
+  'automation.deleted',
   'memory.compiled',
   'memory.drift',
+  'memory.proposalResolved',
   'memory.proposal',
   'system.notice',
 ] as const;
@@ -73,12 +77,20 @@ const EventBaseSchema = z.object({
 
 export const DomainEventBodySchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('project.added'), payload: ProjectSchema }),
+  z.object({
+    type: z.literal('project.trusted'),
+    payload: z.object({ projectId: ProjectIdSchema, fingerprint: z.string().length(64) }),
+  }),
   z.object({ type: z.literal('project.updated'), payload: ProjectSchema }),
   z.object({
     type: z.literal('project.archived'),
     payload: z.object({ projectId: ProjectIdSchema, archivedAt: z.number().int().nonnegative() }),
   }),
   z.object({ type: z.literal('thread.created'), payload: ThreadSchema }),
+  z.object({
+    type: z.literal('thread.sessionBound'),
+    payload: z.object({ threadId: ThreadIdSchema, providerSessionId: z.string().min(1) }),
+  }),
   z.object({ type: z.literal('thread.updated'), payload: ThreadSchema }),
   z.object({
     type: z.literal('thread.statusChanged'),
@@ -169,6 +181,10 @@ export const DomainEventBodySchema = z.discriminatedUnion('type', [
   }),
   z.object({ type: z.literal('automation.updated'), payload: AutomationSchema }),
   z.object({
+    type: z.literal('automation.deleted'),
+    payload: z.object({ automationId: AutomationIdPayloadSchema() }),
+  }),
+  z.object({
     type: z.literal('memory.compiled'),
     payload: z.object({
       projectId: ProjectIdSchema,
@@ -181,6 +197,15 @@ export const DomainEventBodySchema = z.discriminatedUnion('type', [
     payload: z.object({
       projectId: ProjectIdSchema,
       files: z.array(z.string()),
+    }),
+  }),
+  z.object({
+    type: z.literal('memory.proposalResolved'),
+    payload: z.object({
+      projectId: ProjectIdSchema,
+      id: z.string().length(64),
+      decision: z.enum(['accepted', 'rejected']),
+      document: z.enum(['project', 'conventions']).optional(),
     }),
   }),
   z.object({

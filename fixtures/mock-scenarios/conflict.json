@@ -1,0 +1,17 @@
+{
+  "name": "conflict",
+  "steps": [
+    {
+      "type": "writeFile",
+      "path": "hello.txt",
+      "content": "different\n",
+      "kind": "add",
+      "delayMs": 1
+    },
+    {
+      "type": "message",
+      "text": "conflict",
+      "delayMs": 1
+    }
+  ]
+}

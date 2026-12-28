@@ -1,0 +1,9 @@
+{
+  "name": "pipeline-planner",
+  "steps": [
+    {
+      "type": "message",
+      "text": "{\"plan\":\"Create hello.txt\",\"criteria\":[\"hello.txt exists\"]}"
+    }
+  ]
+}

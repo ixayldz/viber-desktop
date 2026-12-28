@@ -1,0 +1,9 @@
+{
+  "name": "pipeline-evaluator",
+  "steps": [
+    {
+      "type": "message",
+      "text": "{\"criteria\":[{\"id\":1,\"result\":\"pass\",\"evidence\":\"Mock fixture: hello.txt\"}],\"summary\":\"Mock scenario\"}"
+    }
+  ]
+}

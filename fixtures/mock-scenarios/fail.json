@@ -1,0 +1,15 @@
+{
+  "name": "fail",
+  "steps": [
+    {
+      "type": "command",
+      "command": "pnpm test",
+      "output": "\u001b[32m✓ 3 passed\u001b[39m\n\u001b[1mDone\u001b[0m",
+      "exitCode": 0
+    },
+    {
+      "type": "fail",
+      "message": "The model stopped answering"
+    }
+  ]
+}

@@ -14,3 +14,10 @@ test-results/
 !.env.example
 apps/desktop/release/
 *.log
+.pnpm-store/
+
+apps/desktop/windows/bin/
+apps/desktop/windows/obj/
+/Dumen.exe
+/Dumen-Windows-x64.zip
+/apps/daemon/drizzle/
