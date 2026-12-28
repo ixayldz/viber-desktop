@@ -35,6 +35,7 @@ export const ThreadOriginSchema = z.enum([
   'fork',
   'team',
   'verify',
+  'proof',
 ]);
 export type ThreadOrigin = z.infer<typeof ThreadOriginSchema>;
 
@@ -208,6 +209,52 @@ export const ApprovalOptionSchema = z.enum([
 export type ApprovalOption = z.infer<typeof ApprovalOptionSchema>;
 export const AnswersSchema = z.record(z.string(), z.string().max(8000));
 
+// One run of a check on one state of the files. Viber Desktop measures it, not the model.
+export const ProofRunSchema = z.object({
+  exitCode: z.number().int().optional(),
+  output: z.string(),
+  timedOut: z.boolean().optional(),
+});
+export type ProofRun = z.infer<typeof ProofRunSchema>;
+export const ProofCheckSchema = z.object({
+  // What the work should do, or a way in which it could break.
+  kind: z.enum(['promise', 'attack']),
+  text: z.string().min(1),
+  command: z.string().min(1),
+  // Without the work and with it.
+  before: ProofRunSchema,
+  after: ProofRunSchema,
+});
+export type ProofCheck = z.infer<typeof ProofCheckSchema>;
+// 'proven' fails without the work and passes with it. 'kept' passed before as well.
+export const proofResult = ({ before, after }: Pick<ProofCheck, 'before' | 'after'>) =>
+  after.exitCode !== 0 ? 'broken' : before.exitCode === 0 ? 'kept' : 'proven';
+
+export const ProofSchema = z.object({
+  type: z.literal('proof'),
+  // The task of the model that tests the work.
+  childThreadId: ThreadIdSchema,
+  // The two snapshots that are compared.
+  base: z.string().min(1),
+  head: z.string().min(1),
+  // Lines that the work added or changed.
+  lines: z.number().int().nonnegative(),
+  checks: z.array(ProofCheckSchema),
+  // Promises that could not be tested.
+  open: z.array(z.object({ text: z.string().min(1), reason: z.string().min(1) })),
+  // The few lines a person should read.
+  look: z.array(
+    z.object({
+      path: z.string().min(1),
+      line: z.number().int().positive(),
+      endLine: z.number().int().positive(),
+      code: z.string(),
+      why: z.string().min(1),
+    }),
+  ),
+});
+export type Proof = z.infer<typeof ProofSchema>;
+
 export const ItemBodySchema = z.discriminatedUnion('type', [
   z.object({
     type: z.literal('user_message'),
@@ -261,6 +308,7 @@ export const ItemBodySchema = z.discriminatedUnion('type', [
     description: z.string(),
     childThreadId: ThreadIdSchema.optional(),
   }),
+  ProofSchema,
   z.object({
     type: z.literal('approval'),
     approvalId: ApprovalIdSchema,

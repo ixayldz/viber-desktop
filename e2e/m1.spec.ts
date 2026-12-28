@@ -457,7 +457,8 @@ test('runs a team, applies the result to the project and opens a terminal', asyn
   await expect(page.getByLabel('Görseli kaldır')).toBeVisible();
   await page.getByTestId('composer-input').fill('#scenario:team');
   await page.getByTestId('send-turn-button').click();
-  await expect(page.getByTestId('worker-card')).toHaveCount(2);
+  // The copies of the workers are made one after the other.
+  await expect(page.getByTestId('worker-card')).toHaveCount(2, { timeout: 20000 });
   await expect(page.getByTestId('item-user-message').locator('img')).toBeVisible();
   await expect(page.getByTestId('item-agent-message')).toContainText('birleştirildi', {
     timeout: 40000,
@@ -884,4 +885,69 @@ test('checks the work before it ends and keeps notes, comments, teams and settin
     .toEqual(['claude', 'codex']);
   if (process.env.VIBER_DESKTOP_SHOTS)
     await page.screenshot({ path: join(process.env.VIBER_DESKTOP_SHOTS, 'settings.png') });
+});
+
+test('has another model prove finished work and sends back what fails', async ({ page }) => {
+  test.setTimeout(90000);
+  const homeDir = mkdtempSync(join(tmpdir(), 'viber-desktop-proof-home-'));
+  const root = mkdtempSync(join(tmpdir(), 'viber-desktop-proof-repo-'));
+  tempDirs.push(homeDir, root);
+  writeFileSync(join(root, 'README.md'), '# demo\n');
+  await git(root, ['init', '-b', 'main']);
+  await git(root, ['add', '.']);
+  const id = ['-c', 'user.name=T', '-c', 'user.email=t@example.com'];
+  await git(root, [...id, 'commit', '-m', 'init']);
+  daemon = await startDaemon({
+    homeDir,
+    port: 0,
+    webDistDir: WEB_DIST_DIR,
+    scenariosDir: SCENARIOS_DIR,
+  });
+  page.on('dialog', (dialog) => void dialog.accept());
+  await page.goto(daemon.launchUrl());
+  await page.getByTestId('add-project-button').click();
+  await page.getByTestId('project-path-input').fill(root);
+  await page.getByTestId('project-submit-button').click();
+  // The demo model works in the project folder unless it is told otherwise.
+  await page.getByLabel('Çalışma ayarları').click();
+  await page.getByLabel('Çalışma yeri').selectOption('worktree');
+  await page.getByTestId('composer-input').fill('#scenario:edit-and-command');
+  await page.getByTestId('send-turn-button').click();
+  await expect(page.getByTestId('proof-bar')).toContainText('henüz kanıtlanmadı', {
+    timeout: 20000,
+  });
+  await page.getByTestId('proof-start').click();
+  const card = page.getByTestId('proof-card');
+  await expect(card.locator('header')).toContainText('1 kanıtlandı · 1 açık · 1 sorun', {
+    timeout: 40000,
+  });
+  await expect(page.getByTestId('proof-bar')).toHaveCount(0);
+  await expect(card).toContainText('1 satır (toplam 1)');
+  await expect(card).toContainText('1 denemeye dayandı');
+  // Every result opens to the command and to what it printed on both states of the files.
+  await card.getByRole('button', { name: /hello.txt selam veriyor/ }).click();
+  await expect(card.locator('.proof-runs')).toContainText('hello.txt yok');
+  await expect(card.locator('.proof-runs')).toContainText('Merhaba Viber Desktop');
+  await card.getByRole('button', { name: /Kullanıcının göreceği metin/ }).click();
+  const shots = process.env.VIBER_DESKTOP_SHOTS;
+  if (shots) {
+    await page.setViewportSize({ width: 1280, height: 1300 });
+    await page.screenshot({ path: join(shots, 'proof.png') });
+    await page.getByLabel('Temayı değiştir').click();
+    // Colours fade over.
+    await page.waitForTimeout(600);
+    await page.screenshot({ path: join(shots, 'proof-light.png') });
+    await page.getByLabel('Temayı değiştir').click();
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.screenshot({ path: join(shots, 'proof-mobile.png') });
+    await page.setViewportSize({ width: 1280, height: 720 });
+  }
+  await card.getByRole('button', { name: 'Nasıl sınandığını gör' }).click();
+  await expect(page.getByText(/Kanıt · kontrol/).first()).toBeVisible();
+  if (shots) await page.screenshot({ path: join(shots, 'proof-tester.png') });
+  await page.getByRole('button', { name: /Göreve dön/ }).click();
+  await page.getByTestId('proof-fix').click();
+  await expect(page.getByTestId('item-user-message').last()).toContainText('Kanıtta kalan');
+  await expect(card).toContainText('yeni mesaj gönderildi', { timeout: 20000 });
+  await expect(page.getByTestId('proof-fix')).toHaveCount(0);
 });

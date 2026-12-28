@@ -149,10 +149,14 @@ export class Sandboxes implements ToolServer {
     this.open.set(thread.id, opening);
     return opening;
   }
+  // False also when it did not open or lacks a program. Then the command asks as usual.
+  async holds(thread: Thread, programs: string[]) {
+    const sandbox = await this.start(thread);
+    return !!sandbox && (await sandbox.has(programs));
+  }
   // A command for the shell of the CLI that has the given one executed in the sandbox.
   async wrap(thread: Thread, command: string, programs: string[]) {
-    const sandbox = await this.start(thread);
-    if (!sandbox || !(await sandbox.has(programs))) return undefined;
+    if (!(await this.holds(thread, programs))) return undefined;
     writeFileSync(this.clientPath, client, 'utf8');
     const ticket = randomBytes(24).toString('hex');
     this.tickets.set(ticket, { threadId: thread.id, command });

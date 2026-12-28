@@ -62,6 +62,7 @@ import { mcpServers } from './mcp.js';
 import type { ViberPaths } from './paths.js';
 import { allowInProject, personalRules } from './policy-rules.js';
 import { runSetupCommand, setupEnv, suggestCommands } from './project-setup.js';
+import { type Proofs, proofPrompt, proofRequest } from './proof.js';
 import { suggestions } from './proposals.js';
 import { reviewEvents } from './review.js';
 import { type Sandboxes, sandboxPrompt, shellItem, shellPrompt, shellRequest } from './sandbox.js';
@@ -126,6 +127,7 @@ export class AdapterHost {
   apps?: AppRunner;
   sandboxes?: Sandboxes;
   tasks?: Tasks;
+  proofs?: Proofs;
   private readonly preparing = new Map<string, { abort: AbortController; done: Promise<void> }>();
   private readonly remembered = new Map<string, Set<string>>();
   private readonly adapters = new Map<ProviderId, ProviderAdapter>();
@@ -420,7 +422,10 @@ export class AdapterHost {
         if (freeTaskTool(asked)) return { decision: 'allow_once', decidedBy: 'rule:tasks' };
         const inApp = appRequest(browserRequest(asked), root);
         if (inApp === 'allow') return { decision: 'allow_once', decidedBy: 'rule:app' };
-        const { request: inShell, own } = shellRequest(inApp, root);
+        const inProof = proofRequest(inApp, root);
+        if (inProof === 'allow') return { decision: 'allow_once', decidedBy: 'rule:proof' };
+        const isCheck = inProof !== inApp;
+        const { request: inShell, own } = shellRequest(inProof, root);
         const { request: incoming, marked } = withoutMark(inShell);
         // The person chose the team. Its tools only manage workers, whose own requests still ask.
         if (
@@ -458,10 +463,17 @@ export class AdapterHost {
           mode === 'auto' &&
           this.isAutomatic(thread)
         ) {
-          const plan = planCommand(incoming, root, inShell !== asked && !own);
+          const plan = planCommand(incoming, root, inShell !== asked && !own && !isCheck);
           reason = plan.risk ?? 'unknown';
           if (!plan.risk) {
             if (own) return { decision: 'allow_once', decidedBy: 'rule:sandbox' };
+            if (
+              isCheck &&
+              plan.sandbox &&
+              !marked &&
+              (await this.proofs?.allowBoxed(thread, incoming.command ?? '', plan.programs))
+            )
+              return { decision: 'allow_once', decidedBy: 'rule:sandbox' };
             if (plan.sandbox && !marked && this.rewrites(thread) && asked === incoming) {
               const wrapped = await this.sandboxes?.wrap(
                 thread,
@@ -854,6 +866,7 @@ export class AdapterHost {
     const social = active && !thread.role && this.tasks;
     if (social) servers.push(social.server(thread));
     if (thread.team && this.team) servers.push(this.team.server(thread));
+    if (thread.origin === 'proof' && this.proofs) servers.push(this.proofs.server(thread));
     // Codex has a sandbox of its own. Claude's commands are sent into ours one by one.
     const adapter = this.getAdapter(thread.provider);
     const caps = adapter.capabilities();
@@ -900,7 +913,13 @@ export class AdapterHost {
         `You are running inside Viber Desktop.\n- Workspace: ${thread.workspace.path} (${thread.workspace.mode}). Stay inside it.`,
         ...(thread.team ? [teamPrompt(thread.team)] : []),
         ...(thread.role === 'worker'
-          ? [thread.origin === 'verify' ? verifierPrompt : workerPrompt]
+          ? [
+              thread.origin === 'proof'
+                ? proofPrompt
+                : thread.origin === 'verify'
+                  ? verifierPrompt
+                  : workerPrompt,
+            ]
           : []),
         ...(active ? [appPrompt] : []),
         ...(social ? [tasksPrompt] : []),
@@ -1013,7 +1032,8 @@ export class AdapterHost {
       this.preparing.delete(turnId);
     }
   }
-  private async recordItem(
+  // Also for a task whose turn has ended.
+  async recordItem(
     thread: Thread,
     turnId: Turn['id'],
     phase: 'started' | 'completed' | 'failed',
@@ -1028,7 +1048,7 @@ export class AdapterHost {
     await this.eventStore.commit(decision);
     return item.id;
   }
-  // A line of Viber Desktop's own in the conversation, also after the turn has ended.
+  // A line of Viber Desktop's own in the conversation.
   async note(thread: Thread, turnId: Turn['id'], level: 'info' | 'warn', text: string) {
     await this.recordItem(thread, turnId, 'completed', { type: 'notice', level, text });
   }
@@ -1168,8 +1188,11 @@ export class AdapterHost {
     runtime.activeTurnId = turnId as Turn['id'];
     runtime.rules = rules;
     const checks =
-      // A verifier works in a copy that is thrown away.
-      project && mode !== 'read_only' && isInteractive(thread) && thread.origin !== 'verify'
+      // Who tests the work of others does it in a copy that is thrown away.
+      project &&
+      mode !== 'read_only' &&
+      isInteractive(thread) &&
+      !['verify', 'proof'].includes(thread.origin)
         ? trustedSetup(project.rootPath, this.storage.trustedFingerprint(thread.projectId)).verify
         : [];
     const treeBefore = checks.length
@@ -1262,6 +1285,7 @@ export class AdapterHost {
         throw new Error('Adapter exited without a terminal event');
     } finally {
       this.cancelled.delete(turnId);
+      this.proofs?.stop(threadId);
       await this.sandboxes?.close(threadId);
     }
   }
@@ -1319,6 +1343,7 @@ export class AdapterHost {
 
     if (runtime?.activeTurnId === turnId) {
       runtime.checking?.abort();
+      this.proofs?.stop(threadId);
       await runtime.session.interrupt();
       await runtime.sinkChain;
       return;

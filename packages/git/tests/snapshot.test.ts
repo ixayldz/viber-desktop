@@ -1,9 +1,17 @@
-import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createPrefixedId, type Thread } from '@viber-desktop/contracts';
 import { afterEach, expect, it } from 'vitest';
-import { createWorktree, git, workspaceTree } from '../src/index.js';
+import { changedRanges, createWorktree, git, switchFiles, workspaceTree } from '../src/index.js';
 
 const roots: string[] = [];
 afterEach(() => {
@@ -82,4 +90,42 @@ it('starts many tasks of one project at the same time', async () => {
   const [again, next] = await Promise.allSettled([start(3), start(12)]);
   expect([again?.status, next?.status]).toEqual(['rejected', 'fulfilled']);
   expect((await git(main, ['worktree', 'list'])).split('\n')).toHaveLength(15);
+}, 60000);
+
+it('switches the files between two snapshots and leaves everything else alone', async () => {
+  const { main } = await repository();
+  const at = (name: string) => join(main, name);
+  const files = () =>
+    readdirSync(main)
+      .filter((name) => name !== '.git')
+      .sort();
+  await git(main, ['config', 'core.autocrlf', 'false']);
+  writeFileSync(at('same.txt'), 'same\n');
+  await git(main, ['add', '.']);
+  await git(main, ['commit', '-m', 'before']);
+  const before = await git(main, ['rev-parse', 'HEAD']);
+  writeFileSync(at('a.txt'), 'one\ntwo\n');
+  writeFileSync(at('new.txt'), 'new\n');
+  rmSync(at('b.txt'));
+  await git(main, ['add', '-A']);
+  await git(main, ['commit', '-m', 'after']);
+  const after = await git(main, ['rev-parse', 'HEAD']);
+  expect(await changedRanges(main, before, after, 'a.txt')).toEqual([[2, 2]]);
+  expect(await changedRanges(main, before, after, 'b.txt')).toEqual([]);
+  expect(await changedRanges(main, before, after, '*.txt')).toEqual([]);
+
+  // What someone else put here: a new file, an edit and a deletion.
+  writeFileSync(at('check.txt'), 'check\n');
+  const { mtimeMs } = statSync(at('same.txt'));
+  await switchFiles(main, after, before);
+  expect(files()).toEqual(['.env.example', 'a.txt', 'b.txt', 'check.txt', 'same.txt']);
+  expect(readFileSync(at('a.txt'), 'utf8')).toBe('one\n');
+  expect(statSync(at('same.txt')).mtimeMs).toBe(mtimeMs);
+  writeFileSync(at('same.txt'), 'edited\n');
+  rmSync(at('a.txt'));
+  await switchFiles(main, before, after);
+  expect(files()).toEqual(['.env.example', 'a.txt', 'check.txt', 'new.txt', 'same.txt']);
+  expect(readFileSync(at('a.txt'), 'utf8')).toBe('one\ntwo\n');
+  expect(readFileSync(at('same.txt'), 'utf8')).toBe('same\n');
+  expect(await git(main, ['status', '--porcelain'])).toBe('?? check.txt');
 }, 60000);

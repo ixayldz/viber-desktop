@@ -1,0 +1,61 @@
+{
+  "name": "proof",
+  "steps": [
+    {
+      "type": "writeFile",
+      "path": "viber-proof/hello.cjs",
+      "kind": "add",
+      "content": "const { existsSync, readFileSync } = require('node:fs');\nconst text = existsSync('hello.txt') ? readFileSync('hello.txt', 'utf8') : '';\nconsole.log(text ? `hello.txt: ${text.trim()}` : 'hello.txt yok');\nprocess.exit(text.includes(process.argv[2]) ? 0 : 1);\n"
+    },
+    {
+      "type": "tool",
+      "tool": "check",
+      "input": {
+        "kind": "promise",
+        "text": "hello.txt selam veriyor",
+        "command": "node viber-proof/hello.cjs Merhaba"
+      }
+    },
+    {
+      "type": "tool",
+      "tool": "leave_open",
+      "input": {
+        "text": "Selam metni hoşuna gidiyor",
+        "reason": "Buna ancak sen karar verebilirsin"
+      }
+    },
+    {
+      "type": "tool",
+      "tool": "check",
+      "input": {
+        "kind": "attack",
+        "text": "Uygulamanın adı eksik kalmıyor",
+        "command": "node viber-proof/hello.cjs Viber"
+      }
+    },
+    {
+      "type": "tool",
+      "tool": "check",
+      "input": {
+        "kind": "attack",
+        "text": "Selam büyük harfle de bulunuyor",
+        "command": "node viber-proof/hello.cjs MERHABA"
+      }
+    },
+    {
+      "type": "tool",
+      "tool": "point_out",
+      "input": {
+        "path": "hello.txt",
+        "start": 1,
+        "end": 1,
+        "why": "Kullanıcının göreceği metin bu"
+      }
+    },
+    {
+      "type": "message",
+      "text": "Selam çalışıyor, ama büyük harfle arayınca bulunmuyor.",
+      "delayMs": 1
+    }
+  ]
+}

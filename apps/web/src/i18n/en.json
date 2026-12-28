@@ -639,5 +639,49 @@
     "auto": "Fix failures automatically",
     "autoHint": "When a GitHub check fails or a review comment arrives, the model fixes it. Viber Desktop pushes the result to “{{branch}}” without asking. At most 3 tries.",
     "refresh": "Refresh from GitHub"
+  },
+  "proof": {
+    "title": "Proof",
+    "by": "Written by {{writer}}, tested by {{tester}}",
+    "running": "Testing",
+    "stopped": "Stopped early",
+    "nothing": "No result",
+    "sum": {
+      "proven": "{{n}} proven",
+      "kept": "{{n}} kept",
+      "open": "{{n}} open",
+      "broken": "{{n}} failed"
+    },
+    "promises": "What changed",
+    "attacks": "Attempts to break it",
+    "held": "Held up against {{n}} attempts",
+    "look": "For you to read: {{n}} lines (of {{all}})",
+    "pill": {
+      "proven": "Failed before, passes now",
+      "kept": "Passed before too",
+      "broken": "Fails",
+      "lost": "Passed before, fails now",
+      "open": "Not proven"
+    },
+    "oldCode": "Old code",
+    "newCode": "New code",
+    "exit": "exit code {{code}}",
+    "timedOut": "timed out",
+    "fix": "Ask for a fix ({{n}})",
+    "open": "See how it was tested",
+    "old": "The task got a new message after this proof.",
+    "back": "Back to the task",
+    "ready": "Proof ready",
+    "offer": "This work has not been proven yet.",
+    "hint": "Another model writes checks and tries to break the work. Viber Desktop itself runs every check on the old and the new code.",
+    "tester": "Model that tests",
+    "with": "with {{name}}",
+    "start": "Prove it",
+    "tools": {
+      "check": "check",
+      "leave_open": "left open",
+      "withdraw": "withdrew",
+      "point_out": "pointed out lines"
+    }
   }
 }

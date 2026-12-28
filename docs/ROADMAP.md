@@ -100,6 +100,18 @@ kendi abonelikleriyle çalıştırdığı için bu konuda daha güvenli yerde.
 | Dosya ve commit'e bağlı ortak hafıza                     | Var, dosya veya tanıma bağlı            | Var              |
 | Zamanlanmış otomasyon, uzak panel                        | Otomasyon var, uzak panel yok           | Uzak panel sonra |
 
+## Kanıt kartı (ADR-044)
+
+Amaç: iş "bitti" denince güvenmek yerine görmek. Kodu yazmayan model sınar, sonucu Viber Desktop ölçer.
+
+- [x] Her söz eski ve yeni kodda çalıştırılır, kart sonucu ve iki çıktıyı gösterir
+- [x] Bozma denemeleri, açık kalan sözler, bakılması gereken satırlar
+- [x] Kalan kontrolleri işi yazan modele geri gönderme
+- [ ] Arayüz işlerinde önce ve sonra ekran görüntüsü
+- [ ] Kanıtlanan sözlerin projede kalması ve sonraki görevlerde yeniden çalışması
+- [ ] Proje klasöründe (ayrı kopya olmadan) çalışan görevlerde kanıt
+- [ ] Model karnesi: hangi model hangi işte kanıttan geçiyor
+
 ## Bu geceden sonraya kalanlar
 
 Telefondan erişim, izlenebilen canlı tarayıcı, PR çakışmalarının kendiliğinden çözülmesi, Windows 11'de gerçek deneme, Gemini/Codex için canlı değerlendirici, wiki.

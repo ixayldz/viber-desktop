@@ -21,7 +21,7 @@ const busy = ['preparing', 'running', 'awaiting_approval'];
 
 type Deps = Omit<
   RpcRouterDeps,
-  'apps' | 'automations' | 'pipelines' | 'team' | 'terminals' | 'sandboxes' | 'pulls'
+  'apps' | 'automations' | 'pipelines' | 'team' | 'terminals' | 'sandboxes' | 'proofs' | 'pulls'
 >;
 const memberName = (m: Pick<TeamMember, 'provider' | 'model' | 'reasoningEffort'>) =>
   [m.provider, m.model, m.reasoningEffort && `effort ${m.reasoningEffort}`]
@@ -161,7 +161,7 @@ export class Team implements ToolServer {
   workers(leadId: string) {
     return this.ctx.storage
       .listThreads({ includeArchived: true })
-      .filter((t) => t.parentId === leadId && t.role === 'worker' && t.origin !== 'verify')
+      .filter((t) => t.parentId === leadId && t.role === 'worker' && t.origin === 'team')
       .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))
       .map((thread, i) => ({ id: `w${i + 1}`, thread }));
   }

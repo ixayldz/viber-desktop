@@ -60,9 +60,12 @@ describe('the process inside the sandbox', () => {
     expect(output).toBe('ğüş €');
     expect(await run(`node -e 'process.stdout.write("a\\"b $HOME")' > "a b.txt"`)).toBe(0);
     expect(existsSync(join(cwd, 'a b.txt'))).toBe(true);
-    const from = Date.now();
-    expect(await Promise.all([run('sleep 1'), run('sleep 1'), run('false')])).toEqual([0, 0, 1]);
-    expect(Date.now() - from).toBeLessThan(1900);
+    // Each of the two ends only while the other one runs.
+    const meet = (mine: string, other: string) =>
+      run(
+        `touch ${mine}; for i in $(seq 200); do [ -e ${other} ] && exit 0; sleep 0.1; done; exit 9`,
+      );
+    expect(await Promise.all([meet('a', 'b'), meet('b', 'a'), run('false')])).toEqual([0, 0, 1]);
     expect(await sandbox.has(['node', 'ls'])).toBe(true);
     expect(await sandbox.has(['node', 'no-such-program'])).toBe(false);
     await sandbox.close();

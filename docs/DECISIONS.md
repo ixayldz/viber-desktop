@@ -250,3 +250,16 @@ Proje MIT lisansıyla açık kaynaktır. AGPL kod alınmaz; dağıtılan pakete 
 - **Satır sonları:** `.gitattributes` her sistemde LF verir, `.cmd` dosyaları CRLF kalır.
 
 E2E, Ubuntu'da kurulu Chrome'u kullanır (`VIBER_DESKTOP_BROWSER=chrome`). Tarayıcı kontrolü yalıtımı açık tutar, Ubuntu bunu Playwright'ın indirdiği Chromium için engeller.
+
+## 2026-12-28 · ADR-044 · Kanıt kartı
+
+Biten bir işi, onu yazmayan bir model sınar ve sonuç konuşmaya kart olarak gelir. Amaç, bütün değişikliği okumak yerine neyin çalıştığını ve nereye bakılacağını görmek.
+
+- **Ölçülür, iddia edilmez:** Sınayan model yalnızca kontrolü yazar. Komutu Viber Desktop önce eski, sonra yeni kodda kendisi çalıştırır ve iki çıkış kodunu kaydeder. Eskide kalıp yenide geçen söz "kanıtlandı", ikisinde de geçen "korundu", yenide kalan "sorun" sayılır.
+- **Ayrı kopya:** Sınama işin kopyasında yapılır. Eski ve yeni kod arasında yalnızca değişen dosyalar gidip gelir, `node_modules` gibi klasörler yerinde kalır. Kontrol dosyaları `viber-proof` klasöründedir. Sınayan modelin proje dosyalarında yaptığı değişiklik her kontrolden önce geri alınır, yani model işi düzeltip "geçti" diyemez.
+- **İzin:** Kontrol bir komuttur ve komutlarla aynı kurallardan geçer. Otomatik izinde korumalı alanda çalışır; korumalı alan açılmazsa veya gereken programı içermiyorsa kullanıcıya sorulur. Söz yazmak veya satır göstermek soru sormaz.
+- **Kanıtlanamayan söylenir:** Sınanamayan söz nedeniyle birlikte açık kalır. Karttaki "senin bakman gereken" satırlar gerçekten değişen satırlarla karşılaştırılır, değişmeyen satır kabul edilmez.
+- **Düzeltme:** Kalan kontroller, dosyalarıyla birlikte işi yazan modele tek mesajla gider. Bunu kullanıcı başlatır, çünkü sınayan da isteği yanlış yorumlayabilir.
+- **İsteğe bağlı:** Ek kota ve süre harcadığı için kendiliğinden başlamaz. Önce işi yazandan başka bir sağlayıcı önerilir.
+
+Bir kontrolün geçmesi, kontrolün doğru şeyi ölçtüğü anlamına gelmez. Bu yüzden her satır açılınca komut ve iki çıktı görünür. İlk sürüm yalnızca kendi kopyasında çalışan görevlerde kullanılır; proje klasöründe çalışan görevde eski kodu geri getirmek kullanıcının dosyalarına dokunurdu.

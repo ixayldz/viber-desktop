@@ -26,6 +26,7 @@ import {
   AutomationIdSchema,
   CheckpointIdSchema,
   CommentIdSchema,
+  ItemIdSchema,
   ProjectIdSchema,
   RunIdSchema,
   TerminalIdSchema,
@@ -79,6 +80,8 @@ export const RPC_METHOD_SCOPES = {
   'comment.list': 'read',
   'review.send': 'control',
   'review.cross': 'control',
+  'proof.start': 'control',
+  'proof.fix': 'control',
   'mcp.list': 'read',
   'mcp.save': 'admin',
   'git.info': 'read',
@@ -695,6 +698,14 @@ export const ReviewStartSchema = z.object({
   model: RoleModelSchema.optional(),
 });
 export type ReviewStart = z.infer<typeof ReviewStartSchema>;
+export const ProofStartSchema = z.object({
+  threadId: ThreadIdSchema,
+  provider: ProviderIdSchema.optional(),
+  model: RoleModelSchema.optional(),
+});
+export type ProofStart = z.infer<typeof ProofStartSchema>;
+export const ProofFixSchema = z.object({ threadId: ThreadIdSchema, itemId: ItemIdSchema });
+export type ProofFix = z.infer<typeof ProofFixSchema>;
 export const ReviewSendSchema = z.object({
   threadId: ThreadIdSchema,
   commentIds: z

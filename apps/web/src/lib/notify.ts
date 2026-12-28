@@ -16,6 +16,9 @@ export function notify(event: DomainEvent, threads: () => Thread[], open: (id: s
   if (!waiting && !ended) return;
   const find = () => threads().find((t) => t.id === event.payload.threadId);
   const thread = find();
+  const tested =
+    ended && thread?.origin === 'proof' && threads().find((t) => t.id === thread.parentId);
+  if (tested) return tell(tested, event.payload.status, open, i18next.t('proof.ready'));
   // A finished worker reports to its lead, not to the person.
   if (!thread || (ended && (thread.role || thread.runId))) return;
   // A scheduled task that found nothing to do is archived a moment later. Stay quiet about it.

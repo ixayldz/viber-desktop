@@ -15,6 +15,7 @@ import { Permissions } from './components/permissions';
 import { ProjectMemory } from './components/project-memory';
 import { ProjectModal } from './components/project-modal';
 import { ProjectSetup, SetupBanner } from './components/project-setup';
+import { ProofBar } from './components/proof-card';
 import { PullStrip } from './components/pull-strip';
 import { RightPanel } from './components/right-panel';
 import { useModelLabel } from './components/run-options';
@@ -193,6 +194,11 @@ export function App() {
                   <SetupBanner key={'setup-' + activeThread.id} thread={activeThread} />
                   <WorkingLine thread={activeThread} items={activeItems} />
                   <TeamStrip lead={activeThread} />
+                  <ProofBar
+                    key={'proof-' + activeThread.id}
+                    thread={activeThread}
+                    items={activeItems}
+                  />
                   <PullStrip key={'pull-' + activeThread.id} thread={activeThread} />
                   {activeThread.status !== 'archived' && activeThread.role !== 'reviewer' && (
                     <Composer key={'input-' + activeThread.id} activeThread={activeThread} />

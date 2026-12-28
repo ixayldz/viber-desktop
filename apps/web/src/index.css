@@ -1985,3 +1985,169 @@ html.light .hl {
 .permission-list svg {
   width: 15px;
 }
+
+/* Proof */
+.proof {
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--panel);
+  padding: 13px 15px;
+  font-size: 13px;
+}
+.proof header {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+}
+.proof header > span,
+.proof li > button > span {
+  flex: 1;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.proof svg {
+  flex: none;
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+.proof .lucide-loader {
+  animation: spin 2s linear infinite;
+}
+.proof small {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+.proof em {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  max-width: 55%;
+  color: var(--muted);
+  font-size: 12px;
+  font-style: normal;
+}
+.proof h4 {
+  margin: 14px 0 2px;
+  color: var(--muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.proof li {
+  border-top: 1px solid var(--line);
+}
+.proof li > button {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 0;
+  text-align: left;
+}
+.proof li > button > svg {
+  margin-top: 2px;
+}
+/* Nothing to open is no reason to fade what the person has to test. */
+.proof li > button:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.proof li > ul {
+  padding-left: 26px;
+}
+.proof[data-tone="good"] > header > :is(svg, em),
+.proof li[data-tone="good"] > button > :is(svg:first-child, em) {
+  color: var(--color-emerald-300);
+}
+.proof[data-tone="bad"] > header > :is(svg, em),
+.proof li[data-tone="bad"] > button > :is(svg:first-child, em) {
+  color: var(--color-red-300);
+}
+.proof[data-tone="open"] > header > :is(svg, em),
+.proof li[data-tone="open"] > button > :is(svg:first-child, em) {
+  color: var(--color-amber-300);
+}
+.proof pre,
+.proof-runs > code {
+  display: block;
+  max-height: 240px;
+  margin: 4px 0 10px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  padding: 8px 11px;
+  color: var(--color-zinc-300);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.proof li > :is(pre, .proof-runs) {
+  margin-left: 26px;
+}
+.proof .ask {
+  margin-top: 11px;
+  background: var(--bg);
+}
+.proof footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 14px;
+  margin-top: 10px;
+}
+.proof footer:empty {
+  display: none;
+}
+.proof footer button {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.proof footer button:hover {
+  color: var(--ink);
+}
+.proof footer .primary {
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: var(--bg);
+  padding: 5px 13px;
+  color: var(--ink);
+}
+.proof-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  width: min(94%, 800px);
+  margin-inline: auto;
+  padding-top: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.proof-bar svg {
+  flex: none;
+  width: 15px;
+  height: 15px;
+}
+.proof-bar > span {
+  flex: 1;
+  min-width: 140px;
+}
+.proof-bar select,
+.proof-bar button {
+  border: 1px solid var(--line);
+  border-radius: 99px;
+  background: var(--panel);
+  padding: 4px 11px;
+  color: var(--ink);
+}
+.proof-bar p {
+  flex-basis: 100%;
+  color: var(--color-red-300);
+}

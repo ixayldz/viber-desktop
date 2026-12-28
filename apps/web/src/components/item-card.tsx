@@ -21,6 +21,7 @@ import {
   type LucideIcon,
   Pencil,
   Play,
+  ShieldCheck,
   Terminal as TerminalIcon,
   Wrench,
 } from 'lucide-react';
@@ -44,10 +45,11 @@ import { ApprovalCard } from './approval-card';
 import { Code } from './code';
 import { FileViewer } from './file-viewer';
 import { PlanSteps } from './plan-steps';
+import { ProofCard } from './proof-card';
 import { WorkerCard } from './team-view';
 import { UploadedImage } from './uploaded-image';
 
-const ownIcons = { browser: Globe, runner: Play };
+const ownIcons = { browser: Globe, runner: Play, proof: ShieldCheck };
 // One line that opens to show details. Keeps the conversation readable while tools run.
 function Step({
   icon: Icon,
@@ -436,6 +438,8 @@ export function ItemCard({
       );
     case 'subagent':
       return <WorkerCard threadId={item.childThreadId} title={item.description} />;
+    case 'proof':
+      return <ProofCard item={item} />;
     case 'approval': {
       const pending = pendingApprovals.find((a) => a.id === item.approvalId);
       if (pending) return <ApprovalCard approval={pending} />;

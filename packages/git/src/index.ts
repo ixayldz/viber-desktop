@@ -454,6 +454,28 @@ export async function changedFiles(cwd: string, from: string, to: string) {
     };
   });
 }
+// Puts the files of one snapshot in the place of another's. What belongs to neither stays, such as
+// installed dependencies and new files. Edits to files of the snapshots are lost.
+export async function switchFiles(cwd: string, from: string, to: string) {
+  const index = join(tmpdir(), 'viber-desktop-switch-' + randomUUID());
+  const env = { GIT_INDEX_FILE: index };
+  try {
+    await git(cwd, ['read-tree', from], env);
+    // Finds the files that already are as they should be. Only the others are written.
+    await git(cwd, ['update-index', '-q', '--refresh'], env);
+    await git(cwd, ['read-tree', '--reset', '-u', to], env);
+  } finally {
+    await rm(index, { force: true });
+  }
+}
+// The first and last new line of every change in one file.
+export async function changedRanges(cwd: string, from: string, to: string, path: string) {
+  const args = ['diff', '--no-ext-diff', '--no-textconv', '--no-color', '--no-renames', '-U0'];
+  const diff = await git(cwd, [...args, from, to, '--', `:(literal)${path}`]);
+  return [...diff.matchAll(/^@@ -\S+ \+(\d+)(?:,(\d+))? @@/gm)]
+    .map(([, start, count = '1']) => [Number(start), Number(start) + Number(count) - 1] as const)
+    .filter(([start, end]) => end >= start);
+}
 // Three-way merge of another worktree's snapshot into the files of this one, including changes
 // that are not committed yet. On a conflict nothing changes.
 export async function mergeSnapshot(thread: Thread, base: string, other: string, now: number) {

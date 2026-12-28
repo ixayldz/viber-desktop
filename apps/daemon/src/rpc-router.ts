@@ -41,6 +41,8 @@ import {
   ProjectAddParamsSchema,
   ProjectArchiveParamsSchema,
   ProjectUpdateParamsSchema,
+  ProofFixSchema,
+  ProofStartSchema,
   ProposalDecisionSchema,
   ProviderCommandsParamsSchema,
   ProviderLimitsParamsSchema,
@@ -125,6 +127,7 @@ import { describeMcp, saveMcp } from './mcp.js';
 import type { Pipelines } from './pipelines.js';
 import { policyStatus, savePolicy, testCommand } from './policy-rules.js';
 import { saveSetup, setupStatus } from './project-setup.js';
+import type { Proofs } from './proof.js';
 import { suggestions } from './proposals.js';
 import { createPullRequest } from './pull-request.js';
 import type { PullWatcher } from './pull-watch.js';
@@ -150,6 +153,7 @@ export interface RpcRouterDeps {
   terminals: Terminals;
   team: Team;
   sandboxes: Sandboxes;
+  proofs: Proofs;
   pulls: PullWatcher;
   worktreesDir: string;
   storage: SqliteCoreStorage;
@@ -190,6 +194,8 @@ export class RpcRouter {
         'thread.resumeSetup',
         'review.cross',
         'review.send',
+        'proof.start',
+        'proof.fix',
         'checkpoint.create',
         'checkpoint.restore',
         'git.commit',
@@ -236,6 +242,10 @@ export class RpcRouter {
         return startReview(this.ctx, parse(ReviewStartSchema));
       case 'review.send':
         return sendReview(this.ctx, parse(ReviewSendSchema));
+      case 'proof.start':
+        return this.ctx.proofs.start(parse(ProofStartSchema));
+      case 'proof.fix':
+        return this.ctx.proofs.fix(parse(ProofFixSchema));
       case 'comment.create':
       case 'comment.update':
       case 'comment.delete': {
@@ -1080,10 +1090,11 @@ export class RpcRouter {
           decideArchiveThread(state, { threadId, archived: true }, this.ctx.orchestratorDeps);
         const { events } = archive(params.threadId);
         await this.ctx.apps.stop(params.threadId);
-        // Workers leave with the task they belong to.
-        for (const { thread } of this.ctx.team.workers(params.threadId)) {
+        // Workers and those who test the work leave with the task they belong to.
+        for (const thread of this.ctx.storage.listThreads()) {
+          if (thread.parentId !== params.threadId || thread.role !== 'worker') continue;
           await this.ctx.apps.stop(thread.id);
-          if (!thread.archivedAt) events.push(...archive(thread.id).events);
+          events.push(...archive(thread.id).events);
         }
         const res = await this.ctx.eventStore.commit({ events, outbox: [] });
         this.ctx.terminals.closeFor(params.threadId);

@@ -47,7 +47,7 @@ export function TeamStrip({ lead }: { lead: Thread }) {
     return (
       <div className="team-strip">
         <button type="button" onClick={() => void open(parent.id)}>
-          ← {t('team.back')}: {parent.title}
+          ← {t(lead.origin === 'proof' ? 'proof.back' : 'team.back')}: {parent.title}
         </button>
       </div>
     );

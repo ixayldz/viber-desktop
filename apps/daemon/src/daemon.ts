@@ -25,6 +25,7 @@ import { registerEffectHandlers } from './effects.js';
 import { Fallback } from './fallback.js';
 import { openViberHome, type ViberPaths } from './paths.js';
 import { Pipelines } from './pipelines.js';
+import { Proofs } from './proof.js';
 import { PullWatcher } from './pull-watch.js';
 import { RpcRouter } from './rpc-router.js';
 import { Sandboxes } from './sandbox.js';
@@ -141,6 +142,8 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Run
       join(paths.runDir, 'sandbox-client.cjs'),
     );
     adapterHost.sandboxes = sandboxes;
+    const proofs = new Proofs({ ...context, sandboxes });
+    adapterHost.proofs = proofs;
     const pipelines = new Pipelines({ ...context, team });
     await pipelines.recover();
     const automations = new Automations(context);
@@ -165,6 +168,7 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Run
       pipelines,
       team,
       sandboxes,
+      proofs,
       pulls,
     });
 
@@ -180,7 +184,7 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Run
       paths,
       tokenStore,
       rpcRouter,
-      toolServers: [team, tasks, apps, sandboxes],
+      toolServers: [team, tasks, apps, sandboxes, proofs],
       sandboxes,
       version: '0.1.1',
       webDistDir: options.webDistDir,
@@ -193,6 +197,7 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Run
     apps.baseUrl = team.baseUrl;
     tasks.baseUrl = team.baseUrl;
     sandboxes.baseUrl = team.baseUrl;
+    proofs.baseUrl = team.baseUrl;
     effectWorker.start();
     automations.start();
     pulls.start();

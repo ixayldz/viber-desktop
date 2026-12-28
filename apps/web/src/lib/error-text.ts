@@ -83,6 +83,9 @@ export const turkish: Record<string, string> = {
   'A team needs a task with its own worktree':
     'Ekip için ayrı kopyada çalışan bir görev gerekir. Projede Git’i başlat.',
   'Worktree required': 'Bu işlem yalnızca ayrı kopyada çalışan görevlerde yapılabilir.',
+  'This work is already being tested': 'Bu iş zaten sınanıyor.',
+  'This task has not changed any file':
+    'Bu görev hiçbir dosyayı değiştirmedi, kanıtlanacak bir şey yok.',
   'Active worktree required': 'Bu işlem yalnızca ayrı kopyada çalışan görevlerde yapılabilir.',
   'This thread is read-only': 'Bu görev yalnızca okuma modunda.',
   'This task may not change files': 'Bu görev dosya değiştiremez.',

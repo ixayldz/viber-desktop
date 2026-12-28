@@ -639,5 +639,49 @@
     "auto": "Hataları kendiliğinden düzelt",
     "autoHint": "GitHub kontrolü kalırsa veya inceleme yorumu gelirse model düzeltir. Viber Desktop sonucu sormadan “{{branch}}” dalına gönderir. En çok 3 deneme yapar.",
     "refresh": "GitHub’dan yenile"
+  },
+  "proof": {
+    "title": "Kanıt",
+    "by": "{{writer}} yazdı, {{tester}} sınadı",
+    "running": "Sınanıyor",
+    "stopped": "Yarıda kaldı",
+    "nothing": "Sonuç yok",
+    "sum": {
+      "proven": "{{n}} kanıtlandı",
+      "kept": "{{n}} korundu",
+      "open": "{{n}} açık",
+      "broken": "{{n}} sorun"
+    },
+    "promises": "Ne değişti",
+    "attacks": "Bozma denemeleri",
+    "held": "{{n}} denemeye dayandı",
+    "look": "Senin bakman gereken: {{n}} satır (toplam {{all}})",
+    "pill": {
+      "proven": "Önce kaldı, şimdi geçti",
+      "kept": "Önce de geçiyordu",
+      "broken": "Kaldı",
+      "lost": "Önce geçiyordu, şimdi kaldı",
+      "open": "Kanıtlanamadı"
+    },
+    "oldCode": "Eski kodda",
+    "newCode": "Yeni kodda",
+    "exit": "çıkış kodu {{code}}",
+    "timedOut": "süre doldu",
+    "fix": "Düzeltilmesini iste ({{n}})",
+    "open": "Nasıl sınandığını gör",
+    "old": "Bu kanıttan sonra göreve yeni mesaj gönderildi.",
+    "back": "Göreve dön",
+    "ready": "Kanıt hazır",
+    "offer": "Bu iş henüz kanıtlanmadı.",
+    "hint": "Başka bir model kontroller yazar ve işi bozmayı dener. Viber Desktop her kontrolü eski ve yeni kodda kendisi çalıştırır.",
+    "tester": "Sınayacak model",
+    "with": "{{name}} ile",
+    "start": "Kanıtla",
+    "tools": {
+      "check": "kontrol",
+      "leave_open": "açık bıraktı",
+      "withdraw": "geri aldı",
+      "point_out": "satır gösterdi"
+    }
   }
 }

@@ -28,11 +28,26 @@ Kısa görevler, geçici projeler. Claude için Haiku, Gemini için Helium, Code
 | Ekipte worker                                | ✔                 | ✔               | ✔                |
 | Konuşma ortasında sağlayıcı değiştirme       | ✔ Claude → Gemini | ✔               | ✔ Codex → Claude |
 
-Otomatik izin (küçük bir düzeltme, testler korumalı alanda): Claude 22 saniyede, Gemini 29,5 saniyede soru sormadan bitirdi. Codex denenemedi, çünkü 5 saatlik kotası doluydu.
+Otomatik izin (küçük bir düzeltme, testler korumalı alanda): Claude 22 saniyede, Gemini 29,5 saniyede soru sormadan bitirdi. Codex (GPT-6-Luna) da soru sormadan bitirdi.
+
+### Kanıt kartı
+
+Dört satırlık bir `slug.mjs` dosyasına Türkçe harf desteği eklendi ve iş başka modellere sınatıldı (`node scripts/live-proof.mjs`). İlk satırda kontroller onayla, ötekilerde korumalı alanda sorusuz çalıştı.
+
+| Yazan          | Sınayan         | Sonuç                                                                                                     |
+| -------------- | --------------- | --------------------------------------------------------------------------------------------------------- |
+| Claude (Haiku) | Claude (Haiku)  | 10 kontrol geçti, `foo-bar` → `foobar` kararı kullanıcıya gösterildi                                      |
+| Claude (Haiku) | Gemini (Helium) | 12 kontrol, 2 sorun. Biri gerçek bir gerileme: `hello-world` önceden tireli kalıyordu, artık `helloworld` |
+| Codex (Luna)   | Claude (Haiku)  | 7 kontrol geçti                                                                                           |
+| Codex (Luna)   | Codex (Luna)    | 4 kontrol, 1 sorun (kelime içindeki tire siliniyor mu). Kalan kontrol geri gönderildi, Codex düzeltti     |
+
+İlk deneme iki eksiği gösterdi ve ikisi de düzeltildi: korumalı alan açılmazsa kontrol düşüyordu, artık komut gibi soruluyor. Sonuçsuz biten sınama yeniden başlatılabiliyor.
+
+İstek belirsizse sınayanlar farklı yorumlayabilir: Gemini tirenin silinmesini, Codex silinmemesini sorun saydı. Bu yüzden düzeltme kendiliğinden gönderilmez, karar kullanıcınındır.
 
 ### Otomatik testler
 
-28 Aralık 2026, 13:45: 363 birim testi ve 15 tarayıcı testi geçti, 1 test atlandı. Tip denetimi temiz, biçim denetiminde hata yok (174 uyarı).
+28 Aralık 2026, 15:50: 369 birim testi ve 16 tarayıcı testi geçti, 1 test atlandı. Tip denetimi temiz, biçim denetiminde hata yok (174 uyarı).
 
 ### Yapılanlar (M0)
 

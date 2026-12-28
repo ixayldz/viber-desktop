@@ -6,6 +6,7 @@ if (process.env.VIBER_DESKTOP_LIVE !== '1') {
   console.log('Skipped. Set VIBER_DESKTOP_LIVE=1 to check local provider sessions.');
 } else {
   for (const adapter of [new CodexAdapter(), new ClaudeAdapter(), new AntigravityAdapter()]) {
+    adapter.register();
     const { installed, authenticated } = await adapter.detect();
     const models = authenticated ? (await adapter.listModels()).length : undefined;
     const quota = authenticated && adapter.capacity ? await adapter.capacity() : undefined;

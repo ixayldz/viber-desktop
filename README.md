@@ -16,32 +16,33 @@ Gerekenler: Windows x64, [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/
 
 ## Neler yapabilirsiniz
 
-| İş                        | Nasıl                                                                                                                                                                              |
-| ------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Model seçme               | Mesaj kutusundaki listede üç sağlayıcının bütün modelleri var. Konuşmanın ortasında model veya sağlayıcı değiştirebilirsiniz. Yeni sağlayıcı konuşmanın kaydını alır.              |
-| Ekip kurma                | **Ekip** düğmesiyle worker modellerini seçin. Seçili model orkestratör olur, işi böler ve sonuçları birleştirir.                                                                   |
-| Bitmeden kontrol          | **Araçlar → Kurulum** ekranına `pnpm test` gibi bir kontrol yazın. Model dosya değiştirince çalışır, kalırsa çıktısı modele verilir. Tur kontroller geçince biter.                 |
-| Onay verme                | Komut veya dosya değişikliği kartta tam hâliyle görünür. İzin verin, reddedin ya da nedenini yazın. **Bu projede hep izin ver** aynı türden komutları bir daha sormaz.             |
-| Beceri ve komutlar        | `/` yazınca Viber Desktop'un komutları ile seçili modelin becerileri ve kayıtlı komutları listelenir.                                                                              |
-| Yönlendirme               | Model çalışırken yeni mesaj yazın. Destekleniyorsa hemen iletilir, desteklenmiyorsa sıraya girer. Esc durdurur.                                                                    |
-| Plan                      | **Plan** açıkken model dosya değiştirmeden plan yazar.                                                                                                                             |
-| Görsel                    | Yapıştırın, sürükleyin veya görsel düğmesiyle seçin.                                                                                                                               |
-| Değişiklikler             | Sağ panelde renkli kodla satır satır inceleyin. Satıra tıklayıp not yazın, Shift ile birkaç satır seçin, notları topluca modele gönderin; dosyayı veya bölümü geri alın.           |
-| Teslim                    | **Projeye aktar** değişiklikleri proje klasörünüze taşır. **Commit oluştur** ayrı bir dala kaydeder. Uzak depo varsa push ve pull request de açabilir.                             |
-| Terminal ve önizleme      | Sağ panelde görevin kendi dizininde PowerShell ve `localhost` önizlemesi var.                                                                                                      |
-| Dallandırma               | **Ayrıntılar → Dallandır** konuşmayı ve dosyalarını kopyalar. Kopyada başka bir yol veya model deneyebilirsiniz.                                                                   |
-| Dosya ve görsel ekleme    | Mesaj kutusuna sürükleyin, yapıştırın veya ataşa basın. PDF, CSV, günlük dosyası dahil her tür dosya olur, en çok 20 MB.                                                           |
-| Eski mesajı düzenleme     | Mesajın üzerine gelip kaleme basın. O mesajdan önceki konuşma ve dosyalarla bir kopya açılır, asıl görev olduğu gibi kalır.                                                        |
-| Kota bitince              | Hata satırındaki **Claude ile devam et** gibi bir düğme aynı konuşmayı başka modelle sürdürür. Kalan kota **Ayarlar**’da görünür.                                                  |
-| Tarayıcı                  | Üç model de web sayfası açar, tıklar, yazar ve ekran görüntüsünü sohbete koyar. Kurulum istemez. **Araçlar → MCP araçları** altından kapatılır.                                    |
-| Yedek model               | **Ayarlar → Kota bitince devam et** altında sırayı seçin. Kota dolunca görev, dosyaları ve konuşmasıyla sıradaki modele geçer.                                                     |
-| Pull request takibi       | PR açılınca GitHub kontrolleri sohbetin üstünde görünür. **Hataları kendiliğinden düzelt** açıksa kalan kontrol ve inceleme yorumları modele gider, düzeltme aynı dala gönderilir. |
-| Görevler arası çalışma    | Modele başka bir görevin sonucunu sorabilir veya yeni görev başlatmasını isteyebilirsiniz. Mesaj göndermeden ve görev başlatmadan önce size sorar.                                 |
-| Uygulamayı çalıştırma     | Modelden isteyin ya da sağdaki **Önizleme** sekmesinde **Çalıştır**'a basın. Uygulama tur bitince kapanmaz, sayfa sohbetin yanında açılır.                                         |
-| Zamanlanmış görevler      | **Araçlar** altında. İsteğiniz seçtiğiniz saatte çalışır. Viber Desktop açık olmalıdır.                                                                                            |
-| MCP araçları              | **Araçlar** altında bir kez ekleyin, üç sağlayıcı da kullansın. Projedeki `.mcp.json` da okunur.                                                                                   |
-| Kota                      | **Ayarlar** kalan kotayı ve yenilenme saatini gösterir. Kota azalınca mesaj kutusunun altında uyarı çıkar.                                                                         |
-| Karşılaştırma ve pipeline | **Arena** aynı işi birden çok modele yaptırır. **Pipeline** planlama, üretim ve değerlendirmeyi ayrı modellere verir.                                                              |
+| İş                        | Nasıl                                                                                                                                                                                                    |
+| ------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Model seçme               | Mesaj kutusundaki listede üç sağlayıcının bütün modelleri var. Konuşmanın ortasında model veya sağlayıcı değiştirebilirsiniz. Yeni sağlayıcı konuşmanın kaydını alır.                                    |
+| Ekip kurma                | **Ekip** düğmesiyle worker modellerini seçin. Seçili model orkestratör olur, işi böler ve sonuçları birleştirir.                                                                                         |
+| Bitmeden kontrol          | **Araçlar → Kurulum** ekranına `pnpm test` gibi bir kontrol yazın. Model dosya değiştirince çalışır, kalırsa çıktısı modele verilir. Tur kontroller geçince biter.                                       |
+| Kanıt kartı               | Biten görevde **Kanıtla**'ya basın. Başka bir model işi sınar, her kontrol eski ve yeni kodda çalıştırılır. Kart neyin kanıtlandığını, neyin kaldığını ve hangi satırlara bakmanız gerektiğini gösterir. |
+| Onay verme                | Komut veya dosya değişikliği kartta tam hâliyle görünür. İzin verin, reddedin ya da nedenini yazın. **Bu projede hep izin ver** aynı türden komutları bir daha sormaz.                                   |
+| Beceri ve komutlar        | `/` yazınca Viber Desktop'un komutları ile seçili modelin becerileri ve kayıtlı komutları listelenir.                                                                                                    |
+| Yönlendirme               | Model çalışırken yeni mesaj yazın. Destekleniyorsa hemen iletilir, desteklenmiyorsa sıraya girer. Esc durdurur.                                                                                          |
+| Plan                      | **Plan** açıkken model dosya değiştirmeden plan yazar.                                                                                                                                                   |
+| Görsel                    | Yapıştırın, sürükleyin veya görsel düğmesiyle seçin.                                                                                                                                                     |
+| Değişiklikler             | Sağ panelde renkli kodla satır satır inceleyin. Satıra tıklayıp not yazın, Shift ile birkaç satır seçin, notları topluca modele gönderin; dosyayı veya bölümü geri alın.                                 |
+| Teslim                    | **Projeye aktar** değişiklikleri proje klasörünüze taşır. **Commit oluştur** ayrı bir dala kaydeder. Uzak depo varsa push ve pull request de açabilir.                                                   |
+| Terminal ve önizleme      | Sağ panelde görevin kendi dizininde PowerShell ve `localhost` önizlemesi var.                                                                                                                            |
+| Dallandırma               | **Ayrıntılar → Dallandır** konuşmayı ve dosyalarını kopyalar. Kopyada başka bir yol veya model deneyebilirsiniz.                                                                                         |
+| Dosya ve görsel ekleme    | Mesaj kutusuna sürükleyin, yapıştırın veya ataşa basın. PDF, CSV, günlük dosyası dahil her tür dosya olur, en çok 20 MB.                                                                                 |
+| Eski mesajı düzenleme     | Mesajın üzerine gelip kaleme basın. O mesajdan önceki konuşma ve dosyalarla bir kopya açılır, asıl görev olduğu gibi kalır.                                                                              |
+| Kota bitince              | Hata satırındaki **Claude ile devam et** gibi bir düğme aynı konuşmayı başka modelle sürdürür. Kalan kota **Ayarlar**’da görünür.                                                                        |
+| Tarayıcı                  | Üç model de web sayfası açar, tıklar, yazar ve ekran görüntüsünü sohbete koyar. Kurulum istemez. **Araçlar → MCP araçları** altından kapatılır.                                                          |
+| Yedek model               | **Ayarlar → Kota bitince devam et** altında sırayı seçin. Kota dolunca görev, dosyaları ve konuşmasıyla sıradaki modele geçer.                                                                           |
+| Pull request takibi       | PR açılınca GitHub kontrolleri sohbetin üstünde görünür. **Hataları kendiliğinden düzelt** açıksa kalan kontrol ve inceleme yorumları modele gider, düzeltme aynı dala gönderilir.                       |
+| Görevler arası çalışma    | Modele başka bir görevin sonucunu sorabilir veya yeni görev başlatmasını isteyebilirsiniz. Mesaj göndermeden ve görev başlatmadan önce size sorar.                                                       |
+| Uygulamayı çalıştırma     | Modelden isteyin ya da sağdaki **Önizleme** sekmesinde **Çalıştır**'a basın. Uygulama tur bitince kapanmaz, sayfa sohbetin yanında açılır.                                                               |
+| Zamanlanmış görevler      | **Araçlar** altında. İsteğiniz seçtiğiniz saatte çalışır. Viber Desktop açık olmalıdır.                                                                                                                  |
+| MCP araçları              | **Araçlar** altında bir kez ekleyin, üç sağlayıcı da kullansın. Projedeki `.mcp.json` da okunur.                                                                                                         |
+| Kota                      | **Ayarlar** kalan kotayı ve yenilenme saatini gösterir. Kota azalınca mesaj kutusunun altında uyarı çıkar.                                                                                               |
+| Karşılaştırma ve pipeline | **Arena** aynı işi birden çok modele yaptırır. **Pipeline** planlama, üretim ve değerlendirmeyi ayrı modellere verir.                                                                                    |
 
 Kısayollar: Ctrl+J yeni görev, Ctrl+K arama, Ctrl+B kenar çubuğu, Shift+Enter yeni satır. `/` komutları, `@` dosyaları listeler; ok tuşları ve Enter ile seçilir.
 
@@ -124,7 +125,7 @@ pnpm install --frozen-lockfile
 | `pnpm dev`                          | Geliştirme modu                                                                                          |
 | `pnpm desktop:build -Package -Test` | EXE, ZIP ve açılış testi                                                                                 |
 
-Gerçek modellerle denemeler `VIBER_DESKTOP_LIVE=1` ister ve kotanızı kullanır: `node scripts/live-tools.mjs claude|codex|acp [model]` araçları, `node scripts/live-team.mjs` ekibi dener.
+Gerçek modellerle denemeler `VIBER_DESKTOP_LIVE=1` ister ve kotanızı kullanır: `node scripts/live-tools.mjs claude|codex|acp [model]` araçları, `node scripts/live-team.mjs` ekibi, `node scripts/live-proof.mjs` kanıt kartını dener.
 
 Hata bildirimi ve öneriler için GitHub'da issue açın. Güvenlik açığını issue yerine deponun **Security → Report a vulnerability** sayfasından bildirin.
 
