@@ -28,7 +28,7 @@ function inspectTrust(root: string, memoryRoot: string) {
     const base = name === SETUP_FILE ? memoryRoot : root;
     const path = join(base, name);
     if (!existsSync(path)) continue;
-    const rel = relative(base, realpathSync.native(path));
+    const rel = relative(realpathSync.native(base), realpathSync.native(path));
     const stat = lstatSync(path);
     if (!stat.isFile() || stat.size > 1024 * 1024 || isAbsolute(rel) || rel.startsWith('..'))
       throw new ViberError('POLICY_DENIED', 'Invalid project configuration: ' + name);

@@ -1,4 +1,4 @@
-import { mkdirSync } from 'node:fs';
+import { mkdirSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
@@ -56,4 +56,14 @@ export function ensureViberDirectories(paths: ViberPaths): void {
   for (const dir of dirs) {
     mkdirSync(dir, { recursive: true });
   }
+}
+
+// Programs report the real path of the folder they run in. If the home is reached through a link or
+// a short Windows name (RUNNER~1), the files of a task would seem to lie outside of the task.
+export function openViberHome(homeOverride?: string): ViberPaths {
+  const given = resolveViberPaths(homeOverride);
+  ensureViberDirectories(given);
+  const paths = resolveViberPaths(realpathSync.native(given.homeDir));
+  // People move this folder to a larger drive and leave a link behind.
+  return { ...paths, worktreesDir: realpathSync.native(paths.worktreesDir) };
 }

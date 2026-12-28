@@ -46,7 +46,9 @@ export function resolveDefaultWebDistDir(): string | null {
 }
 
 export async function createDaemonServer(options: HttpServerOptions): Promise<FastifyInstance> {
-  const app = Fastify({ logger: false });
+  // By the time the server closes, all work has ended. Without this, closing waits for an answer that
+  // is still being written, and then for its kept-alive connection to time out after 72 seconds.
+  const app = Fastify({ logger: false, forceCloseConnections: true });
   const rateLimiter = new AuthRateLimiter(10);
 
   await app.register(fastifyWebsocket);

@@ -137,7 +137,9 @@ describe('setup commands', () => {
     expect((await run('echo çalıştı')).output.trim()).toBe('çalıştı');
     const quoted = await run(`${node("console.log('a & b | c ^ !x! 100%')")} && echo "d"`);
     expect(quoted).toMatchObject({ exitCode: 0 });
-    expect(quoted.output.replace(/\s+/g, ' ')).toContain('a & b | c ^ !x! 100% "d"');
+    // The echo of cmd prints the quotes, a POSIX shell takes them off.
+    const d = process.platform === 'win32' ? '"d"' : 'd';
+    expect(quoted.output.replace(/\s+/g, ' ').trim()).toBe(`a & b | c ^ !x! 100% ${d}`);
     const missing = await run('viber-desktop-missing-command');
     expect(missing.exitCode).toBeGreaterThan(0);
     expect(missing.output).toContain('viber-desktop-missing-command');

@@ -32,7 +32,7 @@ Otomatik izin (küçük bir düzeltme, testler korumalı alanda): Claude 22 sani
 
 ### Otomatik testler
 
-28 Aralık 2026, 13:10: 360 birim testi ve 15 tarayıcı testi geçti, 1 test atlandı. Tip denetimi temiz, biçim denetiminde hata yok (174 uyarı).
+28 Aralık 2026, 13:45: 363 birim testi ve 15 tarayıcı testi geçti, 1 test atlandı. Tip denetimi temiz, biçim denetiminde hata yok (174 uyarı).
 
 ### Yapılanlar (M0)
 
@@ -80,4 +80,4 @@ Otomatik izin (küçük bir düzeltme, testler korumalı alanda): Claude 22 sani
 - Pipeline'da her ölçüt için bağımsız kanıt denetimi ve sunucu gerektiren uygulamaların kontrolü.
 - Arena'da `node --test` dışındaki test komutları ve çakışma çözüm ekranı.
 - Hafıza derleyicisinde skill ve MCP hedefleri, dışarıdaki düzenlemeleri içe aktarma.
-- CI: ilk koşu üç sistemde de kaldı. Düzeltme ayrı bir dalda sürüyor.
+- CI: ilk koşular üç sistemde de kaldı, hatalar düzeltildi (ADR-043). Koşuların sonucu GitHub Actions sayfasındadır.

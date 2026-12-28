@@ -114,6 +114,15 @@ export async function projectState(root: string) {
   const commit = ['commit-tree', tree, '-p', head, '-m', message];
   return { baseRef: await git(root, [...author, ...commit]), includesLocal: true };
 }
+// To add or remove a worktree, Git reads the entries of all others. It fails on one that another
+// process is still writing ("failed to read .git/worktrees/…/commondir"), so these take turns.
+const turns = new Map<string, Promise<unknown>>();
+function changeWorktrees(root: string, args: string[]): Promise<string> {
+  const run = () => git(root, ['worktree', ...args]);
+  const turn = (turns.get(root) ?? Promise.resolve()).then(run, run);
+  turns.set(root, turn);
+  return turn;
+}
 export async function createWorktree(root: string, thread: Thread) {
   const { path, branch, baseRef } = thread.workspace;
   // A follow-up thread may finish creating the worktree of the thread it continues.
@@ -124,7 +133,7 @@ export async function createWorktree(root: string, thread: Thread) {
   if (!/^[0-9a-f]{40,64}$/.test(base.baseRef))
     throw new ViberError('GIT_ERROR', 'Invalid base commit');
   await mkdir(dirname(path), { recursive: true });
-  await git(root, ['worktree', 'add', '-b', branch, '--', path, base.baseRef]);
+  await changeWorktrees(root, ['add', '-b', branch, '--', path, base.baseRef]);
   return base;
 }
 // Refuses to follow links so that neither side can leave its own directory.
@@ -146,20 +155,21 @@ export async function copyIgnoredFiles(root: string, worktree: string, names: st
   const results: CopyResult[] = [];
   for (const path of names) {
     const source = await plainFile(root, path);
+    // Asked before Git, which refuses to look behind a link and then seems to say "not ignored".
+    const linked = (await plainFile(worktree, path)) === 'unsafe';
     const inGit = path.split('/').some((p) => /^\.git$/i.test(p.replace(/[. ]+$/, '')));
     const ignored =
       source === 'file' &&
+      !linked &&
       !inGit &&
       (await git(worktree, ['check-ignore', '-q', '--', path]).then(
         () => true,
         () => false,
       ));
-    if (source !== 'file' || inGit) {
+    if (source !== 'file' || linked || inGit) {
       results.push({ path, result: source === 'missing' ? 'missing' : 'unsafe' });
     } else if (!ignored) {
       results.push({ path, result: 'not_ignored' });
-    } else if ((await plainFile(worktree, path)) === 'unsafe') {
-      results.push({ path, result: 'unsafe' });
     } else {
       await mkdir(dirname(join(worktree, path)), { recursive: true });
       await copyFile(join(root, path), join(worktree, path));
@@ -414,7 +424,7 @@ export async function collectWorktree(
   // outside the worktree. Node removes only the link itself.
   for (const path of installed)
     await rm(join(thread.workspace.path, path), { recursive: true, force: true, maxRetries: 3 });
-  await git(projectRoot, ['worktree', 'remove', '--', thread.workspace.path]);
+  await changeWorktrees(projectRoot, ['remove', '--', thread.workspace.path]);
   return true;
 }
 

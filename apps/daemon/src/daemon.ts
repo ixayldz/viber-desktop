@@ -23,7 +23,7 @@ import { ensureLocalToken } from './auth.js';
 import { Automations } from './automations.js';
 import { registerEffectHandlers } from './effects.js';
 import { Fallback } from './fallback.js';
-import { ensureViberDirectories, resolveViberPaths, type ViberPaths } from './paths.js';
+import { openViberHome, type ViberPaths } from './paths.js';
 import { Pipelines } from './pipelines.js';
 import { PullWatcher } from './pull-watch.js';
 import { RpcRouter } from './rpc-router.js';
@@ -63,8 +63,7 @@ export interface RunningDaemon {
 }
 
 export async function startDaemon(options: StartDaemonOptions = {}): Promise<RunningDaemon> {
-  const paths = resolveViberPaths(options.homeDir);
-  ensureViberDirectories(paths);
+  const paths = openViberHome(options.homeDir);
 
   const logger = pino({ level: process.env.LOG_LEVEL ?? 'silent' });
   const host = options.host ?? '127.0.0.1';

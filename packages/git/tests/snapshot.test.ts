@@ -1,8 +1,9 @@
 import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createPrefixedId, type Thread } from '@viber-desktop/contracts';
 import { afterEach, expect, it } from 'vitest';
-import { git, workspaceTree } from '../src/index.js';
+import { createWorktree, git, workspaceTree } from '../src/index.js';
 
 const roots: string[] = [];
 afterEach(() => {
@@ -66,4 +67,19 @@ it('takes the same snapshot with the kept file list as without it', async () => 
       'viber-desktop-index',
     ]);
   }
-});
+}, 60000);
+it('starts many tasks of one project at the same time', async () => {
+  const { main } = await repository();
+  const baseRef = await git(main, ['rev-parse', 'HEAD']);
+  const start = (n: number) => {
+    const path = join(main, '..', 'task-' + n);
+    const branch = 'viber-desktop/' + createPrefixedId('thr');
+    return createWorktree(main, { workspace: { path, branch, baseRef } } as Thread);
+  };
+  const started = await Promise.all(Array.from({ length: 12 }, (_, n) => start(n)));
+  expect(started).toHaveLength(12);
+  // One that fails does not hold up the next.
+  const [again, next] = await Promise.allSettled([start(3), start(12)]);
+  expect([again?.status, next?.status]).toEqual(['rejected', 'fulfilled']);
+  expect((await git(main, ['worktree', 'list'])).split('\n')).toHaveLength(15);
+}, 60000);

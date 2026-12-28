@@ -17,6 +17,8 @@ const kill = (child) => {
   if (process.platform === 'win32')
     spawnSync(path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'taskkill.exe'),
       ['/PID', String(child.pid), '/T', '/F'], { windowsHide: true, stdio: 'ignore' });
+  // The shell leads a group of its own, see detached below.
+  else return void works(() => process.kill(-child.pid, 'SIGKILL'));
   child.kill('SIGKILL');
 };
 function start({ id, command, has }) {
@@ -25,6 +27,7 @@ function start({ id, command, has }) {
     : 'c=$VIBER_DESKTOP_COMMAND; unset VIBER_DESKTOP_COMMAND; eval "$c"';
   const child = spawn(shell, ['-c', script, 'viber-desktop', ...(has || [])], {
     windowsHide: true,
+    detached: process.platform !== 'win32',
     env: { ...process.env, ...(has ? {} : { VIBER_DESKTOP_COMMAND: command }) },
     stdio: ['ignore', 'pipe', 'pipe'],
   });

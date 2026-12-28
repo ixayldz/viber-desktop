@@ -235,3 +235,17 @@ Uygulamanın adı Viber Desktop oldu; eski adı Dümen'di. Teknik adların hepsi
 ## 2026-12-28 · ADR-042 · Lisans
 
 Proje MIT lisansıyla açık kaynaktır. AGPL kod alınmaz; dağıtılan pakete MPL lisanslı kütüphane girmez.
+
+## 2026-12-28 · ADR-043 · Üç sistemde CI
+
+İlk koşular üç sistemde de kaldı. Hataların çoğu testte değil üründeydi:
+
+- **Aynı anda başlayan görevler:** Git bir çalışma kopyası eklerken bütün kopyaların kaydını okur ve o sırada yazılmakta olan bir kayda rastlarsa durur (`failed to read …/commondir`). Arena'da ve ekipte bir görev bu yüzden başlamayabiliyordu. Kopya ekleme ve silme artık depo başına sırayla yapılır.
+- **Kapanış:** Bir araç çağrısının yanıtı beklenirken uygulama kapanırsa bağlantı 72 saniye açık kalabiliyordu. Sunucu, bütün işler bittikten sonra açık bağlantıları keser.
+- **Bağlantı arkasındaki klasör:** Ev klasörü bir bağlantı ya da kısa Windows adı (`RUNNER~1`) üzerinden açılırsa görevin dosyaları görevin dışında sayılıyordu. Uygulama ev klasörünü açılışta gerçek yoluna çevirir.
+- **`better-sqlite3`:** Hazır dosyaları paketin içindedir. pnpm yine de derlemeye çalışıyor ve Visual Studio arıyordu. Derlenmeyecek paketler listesine alındı.
+- **macOS terminali:** `node-pty` yardımcı programını çalıştırma izni olmadan dağıtıyor. İzin ilk terminalde verilir.
+- **Linux ve macOS'ta durdurma:** Kabuk kendi süreç grubunda açılır ve grup birlikte kapatılır. Windows'ta `taskkill /T` kullanılır.
+- **Satır sonları:** `.gitattributes` her sistemde LF verir, `.cmd` dosyaları CRLF kalır.
+
+E2E, Ubuntu'da kurulu Chrome'u kullanır (`VIBER_DESKTOP_BROWSER=chrome`). Tarayıcı kontrolü yalıtımı açık tutar, Ubuntu bunu Playwright'ın indirdiği Chromium için engeller.
