@@ -1,6 +1,7 @@
 {
-  "name": "@dumen/adapter-mock",
+  "name": "@viber-desktop/adapter-mock",
   "version": "0.1.0",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "main": "./dist/index.js",
@@ -17,8 +18,8 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@dumen/adapter-sdk": "workspace:*",
-    "@dumen/contracts": "workspace:*",
+    "@viber-desktop/adapter-sdk": "workspace:*",
+    "@viber-desktop/contracts": "workspace:*",
     "zod": "^4.6.7"
   }
 }

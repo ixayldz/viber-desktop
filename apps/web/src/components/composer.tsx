@@ -1,4 +1,4 @@
-import type { GitInfo, TeamMember, Thread, UploadId } from '@dumen/contracts';
+import type { GitInfo, TeamMember, Thread, UploadId } from '@viber-desktop/contracts';
 import { ArrowUp, FileText, Paperclip, SlidersHorizontal, Square, Users, X } from 'lucide-react';
 import { type KeyboardEvent, useCallback, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -87,6 +87,16 @@ export function Composer({ activeThread }: { activeThread: Thread | null }) {
   const mention = /(?:^|\s)@([^\s@]{0,256})$/.exec(text)?.[1];
   const queued = activeThread ? (queuedByThread[activeThread.id] ?? []) : [];
 
+  // The model of a resting task starts while the person still writes.
+  const warmed = useRef({ key: '', at: 0 });
+  function warm() {
+    if (!activeThread || isRunning) return;
+    const key = `${activeThread.id} ${planOnly}`;
+    if (warmed.current.key === key && Date.now() - warmed.current.at < 60_000) return;
+    warmed.current = { key, at: Date.now() };
+    // Without it the start only takes longer.
+    void rpcClient.call('thread.warm', { threadId: activeThread.id, planOnly }).catch(() => {});
+  }
   function change(next: Partial<RunOptions>) {
     setError('');
     if (!activeThread) {
@@ -327,7 +337,10 @@ export function Composer({ activeThread }: { activeThread: Thread | null }) {
           rows={activeThread ? 2 : 3}
           disabled={pending}
           value={text}
-          onChange={(e) => setText(e.target.value)}
+          onChange={(e) => {
+            setText(e.target.value);
+            if (e.target.value) warm();
+          }}
           onKeyDown={handleKeyDown}
           onPaste={(e) => {
             if (!e.clipboardData.files.length) return;

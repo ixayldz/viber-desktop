@@ -1,4 +1,4 @@
-import type { DomainEvent } from '@dumen/contracts';
+import type { DomainEvent } from '@viber-desktop/contracts';
 
 export type NotificationHandler = (method: string, params: unknown) => void;
 
@@ -38,7 +38,7 @@ export class DaemonRpcClient {
       const data = JSON.parse(String(event.data)) as {
         id?: number;
         result?: unknown;
-        error?: { message: string; data?: { dumenCode?: string } };
+        error?: { message: string; data?: { viberCode?: string } };
         method?: string;
         params?: unknown;
       };
@@ -48,7 +48,7 @@ export class DaemonRpcClient {
           this.pending.delete(data.id);
           if (data.error) {
             pending.reject(
-              Object.assign(new Error(data.error.message), { code: data.error.data?.dumenCode }),
+              Object.assign(new Error(data.error.message), { code: data.error.data?.viberCode }),
             );
           } else {
             pending.resolve(data.result);
@@ -72,7 +72,7 @@ export class DaemonRpcClient {
     });
 
     return await this.call<{ serverVersion: string; scopes: string[] }>('hello', {
-      clientName: 'dumen-web',
+      clientName: 'viber-desktop-web',
       protocolVersion: 1,
       token,
     });

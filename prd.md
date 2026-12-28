@@ -1,4 +1,4 @@
-# Dümen: Kişisel Çoklu-Agent Harness'ı (PRD)
+# Viber Desktop: Kişisel Çoklu-Agent Harness'ı (PRD)
 
 Sürüm 1.1 · 12 Aralık 2026 · Sahibi: Isa
 
@@ -21,7 +21,7 @@ Sürüm 1.1 · 12 Aralık 2026 · Sahibi: Isa
 
 Gerçek API farklıysa ona uy. §7'deki normalize sözleşmeyi değiştirme: farkı adaptör emer. Farkı `DECISIONS.md`'ye yaz.
 
-0.4 **Canlı testler.** Gerçek sağlayıcı testleri yalnızca `DUMEN_LIVE=1` iken çalışır. Varsayılan testler `mock` adaptörüyle çalışır ve ağ ya da API anahtarı istemez. `codex` veya `claude` kurulu değilse ya da oturum açık değilse canlı testleri atla; işi durdurma.
+0.4 **Canlı testler.** Gerçek sağlayıcı testleri yalnızca `VIBER_DESKTOP_LIVE=1` iken çalışır. Varsayılan testler `mock` adaptörüyle çalışır ve ağ ya da API anahtarı istemez. `codex` veya `claude` kurulu değilse ya da oturum açık değilse canlı testleri atla; işi durdurma.
 
 0.5 **Yasaklar:**
 - Secret commit etmek.
@@ -35,17 +35,17 @@ Gerçek API farklıysa ona uy. §7'deki normalize sözleşmeyi değiştirme: far
 
 0.7 UX ayrıntısı belirsizse: Türkçe arayüz, sade ve yoğun bilgi gösteren düzen, koyu tema varsayılan. Örnek olarak Claude Code Desktop'ın kenar çubuğunu ve Warp'ın diff review panelini al.
 
-0.8 M6'dan sonra her değişikliği önce mock testleriyle doğrula. Gerçek sağlayıcıyla doğrulama yalnızca `DUMEN_LIVE=1` testlerinde yapılır.
+0.8 M6'dan sonra her değişikliği önce mock testleriyle doğrula. Gerçek sağlayıcıyla doğrulama yalnızca `VIBER_DESKTOP_LIVE=1` testlerinde yapılır.
 
 ---
 
 ## 1. Ürün özeti
 
-**Dümen**, tek kullanıcılı ve yerel öncelikli bir **meta-harness / kontrol düzlemi**dir. Kullanıcı birden çok AI coding agent'ını tek yerden, paralel, güvenli ve doğrulanmış şekilde yönetir: Codex, Claude Code ve ACP uyumlu agent'lar (OpenCode, Grok Build, Gemini CLI/Antigravity `agy`).
+**Viber Desktop**, tek kullanıcılı ve yerel öncelikli bir **meta-harness / kontrol düzlemi**dir. Kullanıcı birden çok AI coding agent'ını tek yerden, paralel, güvenli ve doğrulanmış şekilde yönetir: Codex, Claude Code ve ACP uyumlu agent'lar (OpenCode, Grok Build, Gemini CLI/Antigravity `agy`).
 
-Dümen kendi LLM agent loop'unu yazmaz. Modellerin birlikte eğitildiği yerel harness'ları adaptörlerle sürer. Hiçbir ürünün bir arada sunmadığı dört katmanı ekler:
+Viber Desktop kendi LLM agent loop'unu yazmaz. Modellerin birlikte eğitildiği yerel harness'ları adaptörlerle sürer. Hiçbir ürünün bir arada sunmadığı dört katmanı ekler:
 
-1. **Birleşik hafıza ve skill derleyicisi.** Proje kuralları, kararlar ve skill'ler tek kaynakta (`.dumen/`) tutulur. Her agent'ın kendi formatına derlenir.
+1. **Birleşik hafıza ve skill derleyicisi.** Proje kuralları, kararlar ve skill'ler tek kaynakta (`.viber-desktop/`) tutulur. Her agent'ın kendi formatına derlenir.
 2. **Doğrulama hattı.** Planner → generator → evaluator döngüsü, artifact'ler, tarayıcıyla gerçek test ve farklı sağlayıcıyla çapraz review.
 3. **Birleşik ve katmanlı güvenlik.** Tek politika modeli. Kurallar motoru, sağlayıcının kendi sandbox'ı ve worktree izolasyonu.
 4. **Üst düzey review ve her yerden yönetim.** Satır yorumlarını toplu gönderme, hunk geri alma, tek tıkla PR. Telefondan onay ve bildirim.
@@ -79,7 +79,7 @@ Dümen kendi LLM agent loop'unu yazmaz. Modellerin birlikte eğitildiği yerel h
    - `full` modu hiçbir zaman varsayılan değildir.
 5. **Her harness bileşeni sökülebilir.** Bileşenler `features.*` bayraklarıyla kapatılabilir. Her bileşen modelin bir eksikliği hakkında bir varsayımdır; model geliştikçe sökülür.
 6. **Kullanıcının repo'su kirletilmez.**
-   - Dümen'in yazdığı dosyalar işaretli bloklarda tutulur.
+   - Viber Desktop'un yazdığı dosyalar işaretli bloklarda tutulur.
    - Geçici dizinler `.git/info/exclude`'a eklenir.
    - Kullanıcının branch'ine checkpoint commit'i atılmaz.
 7. **Windows birinci sınıftır.** Yol, kabuk, PTY, uzun yol ve `.cmd` shim'leri baştan doğru ele alınır.
@@ -113,12 +113,12 @@ Dümen kendi LLM agent loop'unu yazmaz. Modellerin birlikte eğitildiği yerel h
 | S3 | Telefondan onay | Dışarıdayken push bildirimi gelir. PWA'da onay kartı açılır, onay veya ret verilir. |
 | S4 | Build pipeline | Tek cümlelik hedef → spec ve özellik listesi → sprint contract → kod → evaluator uygulamayı tarayıcıda test eder → başarısızsa en fazla 3 tur yeniden deneme → insan review'u. |
 | S5 | Çapraz review | Codex'in yazdığı kodu Claude read-only olarak inceler. Bulgular diff yorumu olarak gelir. Seçilenler Codex'e gönderilir. |
-| S6 | Ortak hafıza | `.dumen/` güncellenir. AGENTS.md, CLAUDE.md ve skill dizinleri otomatik derlenir. Hangi agent açılırsa aynı kuralları görür. |
+| S6 | Ortak hafıza | `.viber-desktop/` güncellenir. AGENTS.md, CLAUDE.md ve skill dizinleri otomatik derlenir. Hangi agent açılırsa aynı kuralları görür. |
 | S7 | Geri dönüş | Kötü giden bir turn'den sonra önceki checkpoint'e dönülür. Bu işlem de geri alınabilir. |
 | S8 | Otomasyon | Her sabah 08:30'da çalışan bir görev: "Bağımlılıkları kontrol et, güncelle, testleri koş." Değişiklik varsa bildirim gelir. |
 | S9 | Harness'lar arası devir | Claude'daki uzun bir thread'in bağlamı handoff özetiyle yeni bir Codex thread'ine aktarılır. |
 | S10 | Arena | Aynı prompt üç sağlayıcıya paralel verilir. Diff'ler yan yana karşılaştırılır ve kazanan seçilir. |
-| S11 | Dış agent erişimi | Claude Code (Dümen dışında çalışan) Dümen MCP'si üzerinden bir Codex thread'i başlatır. |
+| S11 | Dış agent erişimi | Claude Code (Viber Desktop dışında çalışan) Viber Desktop MCP'si üzerinden bir Codex thread'i başlatır. |
 | S12 | Eval | Kendi görev setinde sağlayıcı/model kombinasyonları karşılaştırılır. Yönlendirme önerisi üretilir. |
 
 ---
@@ -127,11 +127,11 @@ Dümen kendi LLM agent loop'unu yazmaz. Modellerin birlikte eğitildiği yerel h
 
 ```
 ┌──────────────────── İstemciler ────────────────────┐
-│ Web / PWA (React)     Electron kabuğu     dumen CLI │        Dış agent'lar
+│ Web / PWA (React)     Electron kabuğu     viber-desktop CLI │        Dış agent'lar
 └───────────────┬────────────────────────────────────┘             │
                 │ WebSocket JSON-RPC 2.0 (+ token)                  │ MCP (stdio / HTTP)
 ┌───────────────▼───────────────────────────────────────────────────▼───┐
-│ dumen daemon (Node 24)                                                 │
+│ viber-desktop daemon (Node 24)                                                 │
 │                                                                        │
 │  RPC katmanı ─► Orchestrator.decide(state, command) ─► events[]        │
 │                      │                                                 │
@@ -150,13 +150,13 @@ Dümen kendi LLM agent loop'unu yazmaz. Modellerin birlikte eğitildiği yerel h
    │ JSON-RPC stdio │ stream-json     │ ACP stdio              │ süreç içi
  codex app-server  Claude Code CLI   opencode / grok / gemini   mock
    │                │                  │
-   └──── cwd = thread çalışma alanı (~/.dumen/worktrees/<proje>/<thread>) ────┘
+   └──── cwd = thread çalışma alanı (~/.viber-desktop/worktrees/<proje>/<thread>) ────┘
 ```
 
 ### 5.1 Süreçler
 
-- **`dumen daemon`:** HTTP + WebSocket sunucusu, `127.0.0.1:7420` üzerinde. Web arayüzünün derlenmiş statik dosyalarını da sunar.
-- **Codex:** Her Dümen thread'i için ayrı bir `codex app-server` alt süreci açılır. Böylece süreç izole olur ve çöktüğünde yalnız o thread etkilenir.
+- **`viber-desktop daemon`:** HTTP + WebSocket sunucusu, `127.0.0.1:7420` üzerinde. Web arayüzünün derlenmiş statik dosyalarını da sunar.
+- **Codex:** Her Viber Desktop thread'i için ayrı bir `codex app-server` alt süreci açılır. Böylece süreç izole olur ve çöktüğünde yalnız o thread etkilenir.
 - **Claude** — Her turda yerel CLI açılır ve kayıtlı oturum kimliğiyle devam edilir.
 - **ACP:** Her thread için bir ACP agent alt süreci.
 - **Süreç takibi** — Daemon tek yazıcı kilidi alır. Yalnız sahipliği doğrulanan alt süreçler kapatılabilir. Eski bir PID tek başına yeterli kanıt sayılmaz.
@@ -340,11 +340,11 @@ Her event aynı zarfla gelir: `{ seq, streamId, streamVersion, type, ts, payload
 ## 8. Kalıcılık
 
 **Konumlar:**
-- Veri kökü: `~/.dumen/` (Windows'ta `%USERPROFILE%\.dumen`). `DUMEN_HOME` ile değiştirilebilir.
+- Veri kökü: `~/.viber-desktop/` (Windows'ta `%USERPROFILE%\.viber-desktop`). `VIBER_DESKTOP_HOME` ile değiştirilebilir.
 
 ```
-~/.dumen/
-  dumen.db            # SQLite
+~/.viber-desktop/
+  viber-desktop.db            # SQLite
   config.jsonc        # global ayarlar (§18.1)
   policy.jsonc        # global kurallar
   memory/user.md      # global kullanıcı hafızası
@@ -433,7 +433,7 @@ CREATE TABLE eval_results (id TEXT PRIMARY KEY, run_id TEXT NOT NULL, task_id TE
 - Protokol JSON-RPC 2.0'dır.
 - İlk çağrı `hello {token?, clientName, protocolVersion: 1}`, yanıtı `{serverVersion, scopes, capabilities}`.
 
-**Hata formatı:** `{ code, message, data: { dumenCode } }`. `dumenCode` şu değerleri alabilir: `UNAUTHORIZED`, `FORBIDDEN_SCOPE`, `NOT_FOUND`, `INVALID_STATE`, `PROVIDER_UNAVAILABLE`, `POLICY_DENIED`, `GIT_ERROR`, `VALIDATION`.
+**Hata formatı:** `{ code, message, data: { viberCode } }`. `viberCode` şu değerleri alabilir: `UNAUTHORIZED`, `FORBIDDEN_SCOPE`, `NOT_FOUND`, `INVALID_STATE`, `PROVIDER_UNAVAILABLE`, `POLICY_DENIED`, `GIT_ERROR`, `VALIDATION`.
 
 **Scope'lar:**
 - `read`: get, list, subscribe, diff ve dosya okuma.
@@ -547,7 +547,7 @@ interface SessionOptions {
   cwd: string; model?: string; reasoningEffort?: string;
   policy: EffectivePolicy;            // §12.2
   systemPromptAppend: string;         // §13.6
-  mcpServers: McpServerConfig[];      // .dumen/mcp.json + dahili dumen MCP
+  mcpServers: McpServerConfig[];      // .viber-desktop/mcp.json + dahili viber-desktop MCP
   env: Record<string, string>;        // filtrelenmiş ortam (§12.6)
 }
 
@@ -570,9 +570,9 @@ interface AdapterSink {
 Her adaptörün paketi şunları içerir:
 1. Adaptör kodu.
 2. Ham event → normalize event dönüşümünü test eden fixture testleri (`fixtures/<provider>/*.jsonl` → beklenen snapshot).
-3. `DUMEN_LIVE=1` ile çalışan duman testi (smoke test).
+3. `VIBER_DESKTOP_LIVE=1` ile çalışan duman testi (smoke test).
 
-`DUMEN_RECORD=1` açıkken canlı oturumların ham event'leri fixture olarak kaydedilir.
+`VIBER_DESKTOP_RECORD=1` açıkken canlı oturumların ham event'leri fixture olarak kaydedilir.
 
 ### 10.2 Codex adaptörü
 
@@ -585,7 +585,7 @@ Her adaptörün paketi şunları içerir:
 
 **Event eşlemesi (beklenen; üretilen şemadan doğrula):**
 
-| Codex | Dümen |
+| Codex | Viber Desktop |
 |---|---|
 | `thread/started` | `providerSessionId` kaydı |
 | `turn/started` | `turn.started` |
@@ -594,7 +594,7 @@ Her adaptörün paketi şunları içerir:
 | `item/commandExecution/outputDelta` | `item.delta` (output) |
 | `item/completed` | `item.completed` |
 | `turn/plan/updated` | `plan` item'ı (turn başına tek; güncellenir) |
-| `turn/diff/updated` | `diffHint` → Dümen kendi diff'ini hesaplar (§11.4) |
+| `turn/diff/updated` | `diffHint` → Viber Desktop kendi diff'ini hesaplar (§11.4) |
 | `thread/tokenUsage/updated` | `usage` |
 | `turn/completed` | `turnCompleted(status)` |
 | Sunucudan istek: `item/commandExecution/requestApproval` | `requestApproval(kind: command)` → yanıt `accept` / `acceptForSession` / `decline` |
@@ -605,11 +605,11 @@ Her adaptörün paketi şunları içerir:
 
 - Yerel Claude Code süreci stream-json ile haberleşir. Oturum kimliği --resume ile sürdürülür. Aktif tura ek giriş sıraya alınır.
 - Giriş resmi claude auth login akışıyla yapılır. API anahtarı ortamdan aktarılmaz. Hesap koşulları sağlayıcıya bağlıdır.
-- Salt okunur tur Read, Grep ve Glob ile sınırlıdır. Üretimde Edit, Write ve Bash eklenir. Yazma ve komut talepleri stdio onay akışına gider. Oturum izinlerini CLI değil Dümen hatırlar. CLI kendi salt okunur komut listesini sormadan çalıştırır.
+- Salt okunur tur Read, Grep ve Glob ile sınırlıdır. Üretimde Edit, Write ve Bash eklenir. Yazma ve komut talepleri stdio onay akışına gider. Oturum izinlerini CLI değil Viber Desktop hatırlar. CLI kendi salt okunur komut listesini sormadan çalıştırır.
 - Her komut görev dizininde başlar (`CLAUDE_BASH_MAINTAIN_PROJECT_WORKING_DIR`). Arka plan komutları kapalıdır, çünkü CLI tur bitince kapanır. Durdurma ve tur sonu bütün alt süreç ağacını kapatır.
 - Aşağıdaki genişletilmiş olay haritası gelecekteki araçları da içerir. Desteklenen araçlar yukarıdaki izin listesiyle sınırlıdır.
 
-| CLI | Dümen |
+| CLI | Viber Desktop |
 |---|---|
 | `system` / `init` | `providerSessionId`, model, tool listesi |
 | `stream_event` text delta | `agent_message` delta |
@@ -628,10 +628,10 @@ Her adaptörün paketi şunları içerir:
 
 - Agent kayıt defteri §18.1'deki `providers.acp.agents`'tadır. Her kayıt `{id, label, command, args, env}` alanlarını içerir.
 - **Akış:** `initialize` (istemci yetenekleri: `fs.readTextFile` ve `fs.writeTextFile` true, `terminal` false) → `session/new {cwd, mcpServers}`. Devam ettirme, agent destekliyorsa `session/load` ile yapılır. Turn `session/prompt` ile başlar, kesme `session/cancel` ile yapılır.
-- **Dosya erişimi:** `fs/*` istekleri Dümen'den geçer. Yazma yalnızca thread çalışma alanında serbesttir; dışına yazma isteği reddedilir.
+- **Dosya erişimi:** `fs/*` istekleri Viber Desktop'tan geçer. Yazma yalnızca thread çalışma alanında serbesttir; dışına yazma isteği reddedilir.
 - **Event eşlemesi:**
 
-| ACP | Dümen |
+| ACP | Viber Desktop |
 |---|---|
 | `session/update` `agent_message_chunk` | `agent_message` delta |
 | `session/update` `agent_thought_chunk` | `reasoning` |
@@ -643,7 +643,7 @@ Her adaptörün paketi şunları içerir:
 | `session/request_permission` | `requestApproval` → seçenek id'sine eşle |
 | `session/prompt` yanıtı (`stopReason`) | `turnCompleted` |
 
-- **Varsayılan kayıtlar** (`dumen doctor` hepsini dener; doğrula):
+- **Varsayılan kayıtlar** (`viber-desktop doctor` hepsini dener; doğrula):
   - `opencode` → `opencode acp`
   - `grok` → `grok` + ACP bayrağı (Grok Build CLI dokümanından doğrula)
   - `gemini` → `agy acp`, giriş için `agy acp --login`
@@ -662,23 +662,23 @@ Her adaptörün paketi şunları içerir:
 
 ### 11.1 Worktree
 
-1. Yol: `~/.dumen/worktrees/<proje-slug>/<thread-id>`. Branch: `dumen/<başlık-slug>-<thread-id son 6 karakter>`. Başlangıç noktası: `baseRef` (varsayılan: proje klasörünün o anki hâli, commit edilmemiş dosyalar dahil; ADR-017).
+1. Yol: `~/.viber-desktop/worktrees/<proje-slug>/<thread-id>`. Branch: `viber-desktop/<başlık-slug>-<thread-id son 6 karakter>`. Başlangıç noktası: `baseRef` (varsayılan: proje klasörünün o anki hâli, commit edilmemiş dosyalar dahil; ADR-017).
 2. Komut: `git worktree add -b <branch> <path> <baseRef>`. Windows'ta önce repo'ya `git config core.longpaths true` uygulanır.
-3. `.dumen/config.jsonc` içindeki `worktree.copy` listesinde olan, git'e dahil olmayan dosyalar (ör. `.env.local`) kopyalanır.
+3. `.viber-desktop/config.jsonc` içindeki `worktree.copy` listesinde olan, git'e dahil olmayan dosyalar (ör. `.env.local`) kopyalanır.
 4. Proje `setup` komutları sırayla çalıştırılır. Çıktı thread zaman çizelgesinde `command` item'ı olarak görünür. Bu sırada thread durumu `preparing`'dir. Setup hata verirse thread `error` durumuna geçer; "Yeniden dene" ve "Setup'sız devam et" seçenekleri sunulur.
-5. Çalışma alanının `.git/info/exclude` dosyasına `.dumen-artifacts/` eklenir.
+5. Çalışma alanının `.git/info/exclude` dosyasına `.viber-desktop-artifacts/` eklenir.
 6. **Local mod:** Thread doğrudan proje kökünde çalışır. Aynı projede aynı anda yalnızca bir local thread `running` olabilir.
 
 ### 11.2 Checkpoint (gizli ref; kullanıcının branch'ine commit atılmaz)
 
 ```
 capture(ws, threadId, n, kind):
-  tmpIndex = <git-dir>/dumen-index-<ulid>
+  tmpIndex = <git-dir>/viber-desktop-index-<ulid>
   GIT_INDEX_FILE=tmpIndex git read-tree HEAD
   GIT_INDEX_FILE=tmpIndex git add -A                # .gitignore'a uyar, untracked dosyalar dahil
   tree   = GIT_INDEX_FILE=tmpIndex git write-tree
-  commit = git commit-tree <tree> -p HEAD -m "dumen <threadId> #<n> <kind>"
-  git update-ref refs/dumen/checkpoints/<threadId>/<n>-<kind> <commit>
+  commit = git commit-tree <tree> -p HEAD -m "viber-desktop <threadId> #<n> <kind>"
+  git update-ref refs/viber-desktop/checkpoints/<threadId>/<n>-<kind> <commit>
   tmpIndex silinir
 
 restore(ws, target):
@@ -779,7 +779,7 @@ istek → normalize (ApprovalRequest)
 
 ### 12.4 Kurallar motoru
 
-Global kurallar `~/.dumen/policy.jsonc`'te, proje kuralları `<repo>/.dumen/policy.jsonc`'tedir.
+Global kurallar `~/.viber-desktop/policy.jsonc`'te, proje kuralları `<repo>/.viber-desktop/policy.jsonc`'tedir.
 
 ```jsonc
 {
@@ -806,7 +806,7 @@ Global kurallar `~/.dumen/policy.jsonc`'te, proje kuralları `<repo>/.dumen/poli
 |---|---|---|
 | `builtin-rm-root` | deny | `rm -rf` / `Remove-Item -Recurse`; hedef `/`, `~`, `C:\` veya ev dizini kökü |
 | `builtin-force-push-protected` | deny | Korumalı branch'e `git push --force` / `-f` / `+ref` |
-| `builtin-secrets-read` | deny | `~/.ssh/**`, `~/.aws/**`, `~/.dumen/dumen.db`, `~/.dumen/vapid.json`, `**/id_rsa*` okuma |
+| `builtin-secrets-read` | deny | `~/.ssh/**`, `~/.aws/**`, `~/.viber-desktop/viber-desktop.db`, `~/.viber-desktop/vapid.json`, `**/id_rsa*` okuma |
 | `builtin-outside-write` | ask | Thread çalışma alanı dışına yazma |
 | `builtin-pipe-shell` | ask | `curl ... \| sh` ve `iwr ... \| iex` desenleri |
 | `builtin-readonly-commands` | allow | `ls`, `cat`, `head`, `tail`, `rg`, `grep`, `find` (`-delete` ve `-exec` hariç), `git status/diff/log/show/branch`, `pwd`, `echo`, `wc`, `which`, `Get-ChildItem`, `Get-Content` |
@@ -829,9 +829,9 @@ Global kurallar `~/.dumen/policy.jsonc`'te, proje kuralları `<repo>/.dumen/poli
 ### 12.7 Daemon güvenliği ve uzak erişim
 
 - Daemon yalnızca `127.0.0.1`'e bağlanır. `--host` ile değiştirilirse büyük bir uyarı gösterilir ve TLS olmadan reddedilir.
-- **İlk çalıştırma:** `admin` scope'lu yerel token üretilir. Token'ın kendisi `~/.dumen/local-token`'da tutulur (dosya izni 600). Veritabanında yalnızca SHA-256 hash'i saklanır.
-- **Uzak erişim:** `tailscale serve --bg 7420` ile HTTPS üzerinden. `dumen pair` bunu kontrol eder ve yönlendirir.
-- **`dumen pair --scopes read,control,approve --label telefon`:** Yeni token üretir ve terminalde QR olarak `https://<tailscale-adı>/#pair=<token>` adresini basar. PWA bu fragment'i okur, `localStorage`'a yazar ve URL'den siler.
+- **İlk çalıştırma:** `admin` scope'lu yerel token üretilir. Token'ın kendisi `~/.viber-desktop/local-token`'da tutulur (dosya izni 600). Veritabanında yalnızca SHA-256 hash'i saklanır.
+- **Uzak erişim:** `tailscale serve --bg 7420` ile HTTPS üzerinden. `viber-desktop pair` bunu kontrol eder ve yönlendirir.
+- **`viber-desktop pair --scopes read,control,approve --label telefon`:** Yeni token üretir ve terminalde QR olarak `https://<tailscale-adı>/#pair=<token>` adresini basar. PWA bu fragment'i okur, `localStorage`'a yazar ve URL'den siler.
 - **Hız sınırı:** Başarısız token denemelerinde IP başına dakikada 10 deneme.
 - **CSP:** Web arayüzü sıkı Content-Security-Policy ile sunulur. Artifact HTML'leri `sandbox` iframe'de ve ayrı origin olmadan, script kapalı gösterilir.
 
@@ -844,7 +844,7 @@ Global kurallar `~/.dumen/policy.jsonc`'te, proje kuralları `<repo>/.dumen/poli
 ### 13.1 Tek kaynak
 
 ```
-<repo>/.dumen/
+<repo>/.viber-desktop/
   config.jsonc               # proje ayarları (§18.2)
   policy.jsonc
   mcp.json                   # sağlayıcıdan bağımsız MCP sunucuları: {"servers": {"ad": {command, args, env} | {url}}}
@@ -857,58 +857,58 @@ Global kurallar `~/.dumen/policy.jsonc`'te, proje kuralları `<repo>/.dumen/poli
   eval-rubric.md             # opsiyonel evaluator kalibrasyonu
 ```
 
-`.dumen/` git'e dahildir (ekiple paylaşılabilir). `.dumen/.compiled.json` ise `.git/info/exclude`'a eklenir ve derleme manifestini tutar: üretilen dosyaların yolları ve hash'leri.
+`.viber-desktop/` git'e dahildir (ekiple paylaşılabilir). `.viber-desktop/.compiled.json` ise `.git/info/exclude`'a eklenir ve derleme manifestini tutar: üretilen dosyaların yolları ve hash'leri.
 
 ### 13.2 Derleme hedefleri
 
 | Hedef | İçerik |
 |---|---|
-| `AGENTS.md` | Yönetilen blok: `project.md` + `conventions.md` + kararlar dizini (yalnızca başlık ve yol) + skill dizini (ad, açıklama, yol) + "Ayrıntı için `.dumen/` altındaki ilgili dosyayı oku." |
-| `CLAUDE.md` | Yönetilen blok: `@AGENTS.md` importu (doğrula; desteklenmiyorsa içerik kopyalanır) + Claude'a özel notlar (`.dumen/memory/claude.md` varsa) |
-| `.agents/skills/<ad>/` | Skill dizininin kopyası + `.dumen-managed` işaret dosyası |
+| `AGENTS.md` | Yönetilen blok: `project.md` + `conventions.md` + kararlar dizini (yalnızca başlık ve yol) + skill dizini (ad, açıklama, yol) + "Ayrıntı için `.viber-desktop/` altındaki ilgili dosyayı oku." |
+| `CLAUDE.md` | Yönetilen blok: `@AGENTS.md` importu (doğrula; desteklenmiyorsa içerik kopyalanır) + Claude'a özel notlar (`.viber-desktop/memory/claude.md` varsa) |
+| `.agents/skills/<ad>/` | Skill dizininin kopyası + `.viber-desktop-managed` işaret dosyası |
 | `.claude/skills/<ad>/` | Aynı şekilde |
-| `.mcp.json` | `.dumen/mcp.json` sunucuları birleştirilir. Yalnızca manifestte kayıtlı anahtarlara dokunulur. |
+| `.mcp.json` | `.viber-desktop/mcp.json` sunucuları birleştirilir. Yalnızca manifestte kayıtlı anahtarlara dokunulur. |
 
 **Yönetilen blok sınırları:**
 ```
-<!-- dumen:begin — otomatik üretilir; düzenlemeyi .dumen/ altında yap -->
+<!-- viber-desktop:begin — otomatik üretilir; düzenlemeyi .viber-desktop/ altında yap -->
 ...
-<!-- dumen:end -->
+<!-- viber-desktop:end -->
 ```
 
 - Blok dışındaki kullanıcı içeriği korunur. Dosya yoksa oluşturulur.
 - Symlink kullanılmaz; Windows uyumluluğu için kopyalanır.
-- Öksüz kalan skill dizinleri yalnızca `.dumen-managed` işareti varsa silinir.
+- Öksüz kalan skill dizinleri yalnızca `.viber-desktop-managed` işareti varsa silinir.
 - **Boyut bütçesi:** `AGENTS.md` yönetilen bloğu 12 KB'ı aşarsa UI uyarır.
 
 ### 13.3 Senkronizasyon
 
-- `.dumen/` değişikliği `chokidar` ile izlenir ve 500 ms debounce sonrası yeniden derlenir (`features.autoCompile`). Her thread başlamadan önce derlemenin güncel olduğu kontrol edilir.
-- **Drift:** Yönetilen bloğun hash'i manifestle uyuşmuyorsa `memory.drift` event'i yayınlanır. UI iki seçenek sunar: "Değişiklikleri `.dumen/`e al" (blok içeriği diff olarak gösterilir) veya "Üzerine yaz".
-- Worktree thread'leri `.dumen/`i kendi branch'lerinden okur. Ana repo'daki `.dumen/` değişiklikleri yeni thread'lere yansır.
+- `.viber-desktop/` değişikliği `chokidar` ile izlenir ve 500 ms debounce sonrası yeniden derlenir (`features.autoCompile`). Her thread başlamadan önce derlemenin güncel olduğu kontrol edilir.
+- **Drift:** Yönetilen bloğun hash'i manifestle uyuşmuyorsa `memory.drift` event'i yayınlanır. UI iki seçenek sunar: "Değişiklikleri `.viber-desktop/`e al" (blok içeriği diff olarak gösterilir) veya "Üzerine yaz".
+- Worktree thread'leri `.viber-desktop/`i kendi branch'lerinden okur. Ana repo'daki `.viber-desktop/` değişiklikleri yeni thread'lere yansır.
 
 ### 13.4 İçe aktarma
 
-`dumen memory import` veya UI üzerinden çalışır.
+`viber-desktop memory import` veya UI üzerinden çalışır.
 - **Kaynaklar:** `AGENTS.md`, `CLAUDE.md`, `GEMINI.md`, `.cursor/rules/*.mdc`, `.github/copilot-instructions.md`, `.claude/skills/*`, `.agents/skills/*`, `.mcp.json`.
 - **Ayrıştırma:** Heuristik ayrıştırıcı başlıklara göre içeriği `project.md`'ye (mimari, dizin, komut başlıkları) ve `conventions.md`'ye (kalanlar) böler. Skill'ler doğrudan kopyalanır.
 - **Önizleme:** Önerilen dosyalar diff olarak gösterilir. Uygulama kullanıcı onayıyla (veya `--yes` ile) yapılır.
 
 ### 13.5 Hafıza önerileri
 
-- Agent'lar kalıcı bir proje bilgisi öğrendiğinde bunu `.dumen-artifacts/memory-proposals.md`'ye yazar (§13.6).
+- Agent'lar kalıcı bir proje bilgisi öğrendiğinde bunu `.viber-desktop-artifacts/memory-proposals.md`'ye yazar (§13.6).
 - Turn sonunda bu dosya ayrıştırılır (madde başına bir öneri) ve `memory.proposal` event'i yayınlanır. UI'da "Hafıza önerileri" rozeti görünür.
 - Kabul edilen öneri, kullanıcının seçtiği hedef dosyaya eklenir: `conventions.md`, `project.md` veya yeni bir ADR.
 
 ### 13.6 Oturum enjeksiyonu (`systemPromptAppend`)
 
-Her Dümen thread'ine eklenen metin (İngilizce, olduğu gibi kullan):
+Her Viber Desktop thread'ine eklenen metin (İngilizce, olduğu gibi kullan):
 
 ~~~text
-You are running inside Dümen, a harness that manages several coding agents in parallel.
+You are running inside Viber Desktop, a harness that manages several coding agents in parallel.
 - Workspace: {{cwd}} ({{workspaceMode}}{{#branch}}, branch {{branch}}{{/branch}}). Stay inside it.
-- Put plans, reports, screenshots and other material meant for the human in ./.dumen-artifacts/ (git-ignored). Prefer Markdown.
-- If you learn a durable fact about this project that future agents should know, append it as one bullet to ./.dumen-artifacts/memory-proposals.md with a one-line justification. Never edit the managed blocks in AGENTS.md or CLAUDE.md.
+- Put plans, reports, screenshots and other material meant for the human in ./.viber-desktop-artifacts/ (git-ignored). Prefer Markdown.
+- If you learn a durable fact about this project that future agents should know, append it as one bullet to ./.viber-desktop-artifacts/memory-proposals.md with a one-line justification. Never edit the managed blocks in AGENTS.md or CLAUDE.md.
 - Reply to the human in {{language}}.
 {{#globalMemory}}
 User notes:
@@ -916,7 +916,7 @@ User notes:
 {{/globalMemory}}
 ~~~
 
-`globalMemory` = `~/.dumen/memory/user.md` (en fazla 4 KB; fazlası kırpılır ve uyarı verilir).
+`globalMemory` = `~/.viber-desktop/memory/user.md` (en fazla 4 KB; fazlası kırpılır ve uyarı verilir).
 
 ### 13.7 Handoff (sağlayıcılar arası devir)
 
@@ -928,7 +928,7 @@ Yeni konuşma aynı çalışma alanında parentId ile açılır. Salt okunur kay
 
 ### 14.1 Artifact'ler
 
-- **Toplama:** Turn sonunda çalışma alanındaki `.dumen-artifacts/` taranır. Yeni ya da değişmiş dosyalar `~/.dumen/data/artifacts/<threadId>/<turnSeq>/` altına kopyalanır ve `artifact.created` yayınlanır.
+- **Toplama:** Turn sonunda çalışma alanındaki `.viber-desktop-artifacts/` taranır. Yeni ya da değişmiş dosyalar `~/.viber-desktop/data/artifacts/<threadId>/<turnSeq>/` altına kopyalanır ve `artifact.created` yayınlanır.
 - **Tür tespiti:** Dosya adına göre: `plan*.md` → plan, `spec.md` → spec, `features.json`, `sprint-*-contract.md`, `sprint-*-eval.json`, `walkthrough*.md`, görseller → screenshot, `handoff.md`, diğerleri → other.
 - **Görüntüleme:** Markdown (mermaid dahil), görsel galerisi, JSON ağacı, HTML (script'siz sandbox iframe).
 - **Yorumlar:**
@@ -1026,10 +1026,10 @@ type ContractReview = { approved: boolean; changes: string[] };
 ~~~text
 You are the PLANNER in a planner → generator → evaluator pipeline. Do not write application code.
 Goal from the human: {{goal}}
-Read AGENTS.md and the relevant files under .dumen/ and the codebase first.
+Read AGENTS.md and the relevant files under .viber-desktop/ and the codebase first.
 Return both sections inline without writing files. The host stores them after validation.
-1. ./.dumen-artifacts/spec.md: goal, users, in scope, out of scope, user flows, data model, technical approach that fits the existing codebase, risks.
-2. ./.dumen-artifacts/features.json: a JSON array of features matching this schema: {{featureSchema}}
+1. ./.viber-desktop-artifacts/spec.md: goal, users, in scope, out of scope, user flows, data model, technical approach that fits the existing codebase, risks.
+2. ./.viber-desktop-artifacts/features.json: a JSON array of features matching this schema: {{featureSchema}}
    - Each feature is independently testable and has 2-6 acceptance criteria phrased as observable behavior (what a user sees or what a command outputs).
    - Order by dependency. Assign sprint numbers with at most {{sprintSize}} features per sprint.
 Aim for a high-quality product, but do not invent requirements that contradict the goal. Write prose in {{language}}.
@@ -1039,7 +1039,7 @@ End with a 5-line summary.
 **contract.md** (generator)
 ~~~text
 You are the GENERATOR. Before writing code for sprint {{n}}, propose a sprint contract.
-Write ./.dumen-artifacts/sprint-{{n}}-contract.md containing, for each feature in sprint {{n}} of ./.dumen-artifacts/features.json:
+Write ./.viber-desktop-artifacts/sprint-{{n}}-contract.md containing, for each feature in sprint {{n}} of ./.viber-desktop-artifacts/features.json:
 - the acceptance criteria (refined if needed, never weakened),
 - exactly how an evaluator will verify each one (URLs, clicks, inputs, expected outputs, or commands),
 - the files you expect to touch.
@@ -1049,17 +1049,17 @@ Do not write code yet.
 
 **contract-review.md** (evaluator)
 ~~~text
-You are the EVALUATOR. Review ./.dumen-artifacts/sprint-{{n}}-contract.md against ./.dumen-artifacts/spec.md and features.json.
+You are the EVALUATOR. Review ./.viber-desktop-artifacts/sprint-{{n}}-contract.md against ./.viber-desktop-artifacts/spec.md and features.json.
 Reject the contract if any criterion is vague, untestable, weaker than the spec, or if verification steps are missing.
 Do not modify files. End your reply with a ```json block: {"approved": boolean, "changes": string[]}
 ~~~
 
 **generator.md**
 ~~~text
-Implement sprint {{n}} according to the approved contract ./.dumen-artifacts/sprint-{{n}}-contract.md. Follow AGENTS.md.
+Implement sprint {{n}} according to the approved contract ./.viber-desktop-artifacts/sprint-{{n}}-contract.md. Follow AGENTS.md.
 Run the project checks and make them pass: {{checks}}
 Do not commit; the harness snapshots your work.
-When done, update ./.dumen-artifacts/progress.md (done / remaining / known issues) and reply with a short summary.
+When done, update ./.viber-desktop-artifacts/progress.md (done / remaining / known issues) and reply with a short summary.
 {{#feedback}}
 The evaluator rejected the previous attempt. Fix every failed criterion and bug below without breaking the ones that passed:
 {{feedback}}
@@ -1070,7 +1070,7 @@ The evaluator rejected the previous attempt. Fix every failed criterion and bug 
 ~~~text
 You are the EVALUATOR. You did not write this code, and your job is to find what does not work. Be skeptical.
 Do not modify source files.
-The app is running at {{url}}. Contract: ./.dumen-artifacts/sprint-{{n}}-contract.md. Rubric: .dumen/eval-rubric.md (if present).
+The app is running at {{url}}. Contract: ./.viber-desktop-artifacts/sprint-{{n}}-contract.md. Rubric: .viber-desktop/eval-rubric.md (if present).
 1. Use the Playwright tools to exercise every acceptance criterion as a real user would: navigate, click, type, submit, check the result, and check the browser console for errors. Save screenshots of key states.
 2. Run these commands and record their exit codes: {{checks}}
 A criterion passes only with direct evidence from the running app or a command output. "Implemented in code" is not evidence. If you could not test a criterion, mark it not_tested.
@@ -1131,11 +1131,11 @@ Tüm yorumları ele al. Ele almadığın varsa nedenini yaz.
 - **Zamanlama:** `croner` ile cron ifadesi ve IANA saat dilimi (varsayılan sistem saat dilimi).
 - **Kaçırılan tetiklemeler:** Daemon kapalıyken kaçırılan son tetikleme, aradan `catch_up_hours` geçmediyse açılışta bir kez çalıştırılır.
 - **Eşzamanlılık:** Aynı otomasyonun önceki çalışması hâlâ sürüyorsa yeni tetikleme atlanır ve bu durum loglanır.
-- **NOOP:** Prompt'a şu ek otomatik eklenir: "If there is nothing to do, make no changes and end your reply with DUMEN_NOOP." Turn sonunda diff boşsa ve mesaj `DUMEN_NOOP` içeriyorsa thread otomatik arşivlenir ve bildirim gönderilmez.
+- **NOOP:** Prompt'a şu ek otomatik eklenir: "If there is nothing to do, make no changes and end your reply with VIBER_DESKTOP_NOOP." Turn sonunda diff boşsa ve mesaj `VIBER_DESKTOP_NOOP` içeriyorsa thread otomatik arşivlenir ve bildirim gönderilmez.
 - **Bildirim:** Değişiklik varsa "Otomasyon bitti: <ad> (N dosya)" bildirimi gönderilir.
-- **Servis kurulumu:** `dumen service install` / `dumen service uninstall`. Daemon'u kullanıcı oturumunda otomatik başlatır:
+- **Servis kurulumu:** `viber-desktop service install` / `viber-desktop service uninstall`. Daemon'u kullanıcı oturumunda otomatik başlatır:
   - Windows: Task Scheduler, "oturum açılışında".
-  - macOS: `~/Library/LaunchAgents/dev.dumen.daemon.plist`.
+  - macOS: `~/Library/LaunchAgents/dev.viber-desktop.daemon.plist`.
   - Linux: `systemd --user` unit'i.
 
 ---
@@ -1240,7 +1240,7 @@ Bildirime tıklayınca ilgili derin bağlantı açılır. Bildirim üzerinden on
 
 ### 16.8 Electron kabuğu
 
-- **Açılış:** Daemon kilit dosyası ve `/api/health` kontrol edilir. Daemon çalışmıyorsa sistemdeki `node` ile `dumen daemon` ayrık (detached) süreç olarak başlatılır. Node 24 bulunamazsa kurulum talimatını gösteren bir dialog açılır.
+- **Açılış:** Daemon kilit dosyası ve `/api/health` kontrol edilir. Daemon çalışmıyorsa sistemdeki `node` ile `viber-desktop daemon` ayrık (detached) süreç olarak başlatılır. Node 24 bulunamazsa kurulum talimatını gösteren bir dialog açılır.
 - `BrowserWindow`, `http://127.0.0.1:7420`'yi yükler. Yerel token preload üzerinden verilir.
 - Native klasör seçici (`project.add`).
 - Tray ikonu: onay sayısı rozeti; menüde "Göster" ve "Çık".
@@ -1262,21 +1262,21 @@ Koyu tema varsayılan, açık tema seçeneği var. Yazı tipleri Inter ve JetBra
 
 ---
 
-## 17. CLI (`dumen`)
+## 17. CLI (`viber-desktop`)
 
 | Komut | İşlev |
 |---|---|
-| `dumen up` | Daemon'u başlatır (çalışmıyorsa) ve tarayıcıda arayüzü açar |
-| `dumen daemon [--port]` | Daemon'u ön planda çalıştırır |
-| `dumen stop` | Daemon'u kapatır (çalışan turn'leri keser, durumu kaydeder) |
-| `dumen doctor` | Node, git (≥ 2.40), codex, claude, gh, tailscale ve ACP agent'larını denetler; sürüm ve kimlik doğrulama tablosu basar |
-| `dumen pair [--scopes] [--label]` | Uzak cihaz token'ı + QR |
-| `dumen run "<prompt>" [--provider] [--model] [--local] [--mode] [--wait]` | Başsız thread başlatır; `--wait` ile bitince özet basar, çıkış kodu turn durumunu yansıtır |
-| `dumen memory sync \| import \| status` | Hafıza işlemleri (çalışılan dizinin projesi için) |
-| `dumen gc` | Worktree GC |
-| `dumen service install \| uninstall` | Otomatik başlatma |
-| `dumen mcp` | Dümen'i stdio MCP sunucusu olarak açar (M14) |
-| `dumen eval run <glob> --matrix <p:m,...> [--repeat N]` | Eval çalıştırır (M15) |
+| `viber-desktop up` | Daemon'u başlatır (çalışmıyorsa) ve tarayıcıda arayüzü açar |
+| `viber-desktop daemon [--port]` | Daemon'u ön planda çalıştırır |
+| `viber-desktop stop` | Daemon'u kapatır (çalışan turn'leri keser, durumu kaydeder) |
+| `viber-desktop doctor` | Node, git (≥ 2.40), codex, claude, gh, tailscale ve ACP agent'larını denetler; sürüm ve kimlik doğrulama tablosu basar |
+| `viber-desktop pair [--scopes] [--label]` | Uzak cihaz token'ı + QR |
+| `viber-desktop run "<prompt>" [--provider] [--model] [--local] [--mode] [--wait]` | Başsız thread başlatır; `--wait` ile bitince özet basar, çıkış kodu turn durumunu yansıtır |
+| `viber-desktop memory sync \| import \| status` | Hafıza işlemleri (çalışılan dizinin projesi için) |
+| `viber-desktop gc` | Worktree GC |
+| `viber-desktop service install \| uninstall` | Otomatik başlatma |
+| `viber-desktop mcp` | Viber Desktop'u stdio MCP sunucusu olarak açar (M14) |
+| `viber-desktop eval run <glob> --matrix <p:m,...> [--repeat N]` | Eval çalıştırır (M15) |
 
 CLI, daemon'a WebSocket istemcisi olarak bağlanır ve yerel token'ı kullanır. Daemon yoksa `run`, `memory` ve `eval` gibi komutlar onu otomatik başlatır.
 
@@ -1284,7 +1284,7 @@ CLI, daemon'a WebSocket istemcisi olarak bağlanır ve yerel token'ı kullanır.
 
 ## 18. Konfigürasyon
 
-### 18.1 `~/.dumen/config.jsonc`
+### 18.1 `~/.viber-desktop/config.jsonc`
 
 ```jsonc
 {
@@ -1305,7 +1305,7 @@ CLI, daemon'a WebSocket istemcisi olarak bağlanır ve yerel token'ı kullanır.
     "policyWorktree": "auto_edits", "policyLocal": "supervised", "network": "off"
   },
   "utility": { "provider": "claude", "model": "haiku" },
-  "worktree": { "root": "~/.dumen/worktrees", "retentionDays": 7, "maxTotalGB": 50 },
+  "worktree": { "root": "~/.viber-desktop/worktrees", "retentionDays": 7, "maxTotalGB": 50 },
   "pipeline": {
     "planner":   { "provider": "claude", "model": "opus" },
     "generator": { "provider": "codex" },
@@ -1325,7 +1325,7 @@ CLI, daemon'a WebSocket istemcisi olarak bağlanır ve yerel token'ı kullanır.
 - ACP argümanlarını doğrula (§10.4).
 - `defaultModel: null` → sağlayıcının kendi varsayılanı.
 
-### 18.2 `<repo>/.dumen/config.jsonc`
+### 18.2 `<repo>/.viber-desktop/config.jsonc`
 
 ```jsonc
 {
@@ -1369,8 +1369,8 @@ CLI, daemon'a WebSocket istemcisi olarak bağlanır ve yerel token'ı kullanır.
 
 ### 19.3 Repo wiki (M16)
 
-- "Wiki'yi güncelle" (manuel veya haftalık otomasyon) `read_only` bir thread başlatır. Bu thread `.dumen/wiki/` altına `index.md`, `architecture.md` (mermaid diyagramlı) ve modül başına sayfalar yazar.
-- `read_only` modda yazma yapılamadığı için wiki içeriği önce artifact olarak üretilir. Kullanıcı onaylayınca daemon dosyaları `.dumen/wiki/`e kopyalar.
+- "Wiki'yi güncelle" (manuel veya haftalık otomasyon) `read_only` bir thread başlatır. Bu thread `.viber-desktop/wiki/` altına `index.md`, `architecture.md` (mermaid diyagramlı) ve modül başına sayfalar yazar.
+- `read_only` modda yazma yapılamadığı için wiki içeriği önce artifact olarak üretilir. Kullanıcı onaylayınca daemon dosyaları `.viber-desktop/wiki/`e kopyalar.
 - `AGENTS.md`'ye yalnızca wiki dizininin yolu eklenir. Agent'lar ihtiyaç duyduklarında okur.
 - **"Projeye sor":** Wiki'yi işaret eden bir `read_only` thread açar.
 
@@ -1381,13 +1381,13 @@ CLI, daemon'a WebSocket istemcisi olarak bağlanır ve yerel token'ı kullanır.
 ### 20.1 Yapı
 
 ```
-dumen/
+viber-desktop/
   AGENTS.md  README.md  package.json  pnpm-workspace.yaml  turbo.json
   biome.json  tsconfig.base.json  vitest.workspace.ts  playwright.config.ts
   .github/workflows/ci.yml
   apps/
     daemon/          # composition root: Fastify, RPC router, modüllerin bağlanması
-    cli/             # `dumen` bin'i; daemon'u içe aktarır; web build'ini dist/web'e kopyalar
+    cli/             # `viber-desktop` bin'i; daemon'u içe aktarır; web build'ini dist/web'e kopyalar
     web/             # React UI + PWA
     desktop/         # Electron kabuğu
   packages/
@@ -1410,12 +1410,12 @@ dumen/
   docs/  ARCHITECTURE.md  PROGRESS.md  DECISIONS.md
 ```
 
-Paket adları `@dumen/<ad>` biçimindedir.
+Paket adları `@viber-desktop/<ad>` biçimindedir.
 
 ### 20.2 Kod standartları
 
 - Default export kullanılmaz. Dosya adları kebab-case'tir. Generated dosyalar dışında `any` kullanılmaz.
-- **Hatalar:** `DumenError {code, message, details}` sınıfı kullanılır. RPC katmanı bunu JSON-RPC hatasına çevirir.
+- **Hatalar:** `ViberError {code, message, details}` sınıfı kullanılır. RPC katmanı bunu JSON-RPC hatasına çevirir.
 - **Saf orkestrasyon:** `core` paketindeki `decide` fonksiyonları I/O yapmaz. Saat ve ID üretimi enjekte edilir; testlerde deterministiktir.
 - **Yollar:** Tüm dosya yolu işlemleri `node:path` ile yapılır, elle `/` birleştirmesi yoktur. Git'e giden yollar POSIX'e normalize edilir.
 - **Süreçler:** Tüm süreçler `cross-spawn` ile, `shell: false` olarak başlatılır. Kullanıcının `setup`/`check`/`run` komutları istisnadır: bunlar platform kabuğunda çalışır (Windows'ta `cmd /d /s /c`, diğerlerinde `sh -c`).
@@ -1425,7 +1425,7 @@ Paket adları `@dumen/<ad>` biçimindedir.
 ### 20.3 Projenin `AGENTS.md`'si (repo köküne olduğu gibi yaz)
 
 ~~~markdown
-# Dümen — agent kılavuzu
+# Viber Desktop — agent kılavuzu
 
 Spesifikasyon: docs/../prd.md (kökte). Karar kaydı: docs/DECISIONS.md. İlerleme: docs/PROGRESS.md.
 
@@ -1433,7 +1433,7 @@ Spesifikasyon: docs/../prd.md (kökte). Karar kaydı: docs/DECISIONS.md. İlerle
 - Kurulum: `pnpm install`
 - Hepsi: `pnpm check` (typecheck + biome + vitest)
 - E2E: `pnpm e2e` (mock sağlayıcı ile)
-- Canlı sağlayıcı testleri: `DUMEN_LIVE=1 pnpm test:live`
+- Canlı sağlayıcı testleri: `VIBER_DESKTOP_LIVE=1 pnpm test:live`
 - Geliştirme: `pnpm dev` (daemon + web, hot reload)
 
 ## Kurallar
@@ -1456,7 +1456,7 @@ Spesifikasyon: docs/../prd.md (kökte). Karar kaydı: docs/DECISIONS.md. İlerle
 | Adaptör sözleşmesi | Vitest + fixture'lar | ham akış → normalize event snapshot'ı; onay gidiş-dönüşü |
 | Integration | Vitest + gerçek daemon + mock + WS istemcisi | thread yaşam döngüsü, onay, kesme, steer/kuyruk, daemon yeniden başlatma ve replay, scope zorlaması |
 | E2E | Playwright + mock | S1, S2, S3 (390 px görünüm), S7, pipeline (mock senaryolarıyla), arena |
-| Live | `DUMEN_LIVE=1` | Codex/Claude/OpenCode için: geçici repo'da "hello.txt oluştur" → dosya var, diff görünür, checkpoint restore çalışır; supervised modda onay gidiş-dönüşü |
+| Live | `VIBER_DESKTOP_LIVE=1` | Codex/Claude/OpenCode için: geçici repo'da "hello.txt oluştur" → dosya var, diff görünür, checkpoint restore çalışır; supervised modda onay gidiş-dönüşü |
 | CI | GitHub Actions | `windows-latest`, `macos-latest`, `ubuntu-latest`: `pnpm check`. E2E yalnızca ubuntu'da. Electron paketleri M10'dan sonra üç OS'ta artifact olarak yüklenir. |
 
 ---
@@ -1472,11 +1472,11 @@ Sürüm hedefleri:
 ### M0: İskelet
 - Monorepo, Biome, tsconfig, Vitest, Playwright iskeleti ve üç OS'ta CI kurulur.
 - `packages/contracts` içinde §7'deki tüm şemalar tanımlanır.
-- `dumen doctor` yazılır.
+- `viber-desktop doctor` yazılır.
 
 **AC:**
 1. CI üç OS'ta yeşil.
-2. `dumen doctor` eksik araçları doğru raporlar (PATH manipülasyonuyla test edilir).
+2. `viber-desktop doctor` eksik araçları doğru raporlar (PATH manipülasyonuyla test edilir).
 3. Contracts şemaları geçerli ve geçersiz örneklerle test edilmiş.
 
 ### M1: Çekirdek daemon, event store, mock adaptörü, UI iskeleti
@@ -1542,17 +1542,17 @@ Sürüm hedefleri:
 - Thread başına terminal (xterm + node-pty).
 - Web Push + ntfy.
 - PWA manifest + service worker + mobil yerleşim.
-- `dumen pair`, token yönetimi, scope zorlaması.
-- `dumen up/stop/run`.
+- `viber-desktop pair`, token yönetimi, scope zorlaması.
+- `viber-desktop up/stop/run`.
 
 **AC:**
 1. Terminal üç OS'ta çalışır (CI'da node-pty duman testi).
 2. `push.test` bildirim gönderir (web-push mock'lanır).
 3. `read` scope'lu token onay veremez, thread başlatamaz.
 4. 390 px e2e: thread listesi, onay verme, yorum ekleme.
-5. `dumen run --wait` mock ile doğru çıkış kodunu döner.
+5. `viber-desktop run --wait` mock ile doğru çıkış kodunu döner.
 
-→ **v0.1.** README'ye kurulum (`pnpm i && pnpm build && pnpm --filter @dumen/cli link --global`), Tailscale ile uzak erişim ve ilk kullanım adımları yazılır.
+→ **v0.1.** README'ye kurulum (`pnpm i && pnpm build && pnpm --filter @viber-desktop/cli link --global`), Tailscale ile uzak erişim ve ilk kullanım adımları yazılır.
 
 ### M7: Hafıza derleyicisi ve handoff
 - §13 eksiksiz uygulanır.
@@ -1574,7 +1574,7 @@ Sürüm hedefleri:
 2. Markdown, görsel, JSON ve HTML (script'siz) görüntülenir.
 3. Artifact yorumları turn mesajına dönüşür.
 4. Plan modu turn'ü `read_only` çalışır; "Planı uygula" normal moda geçer.
-5. `.dumen-artifacts/` exclude dosyasında yer alır.
+5. `.viber-desktop-artifacts/` exclude dosyasında yer alır.
 
 ### M9: Build pipeline, evaluator, çapraz review
 - §14.3–14.6 ve pipeline UI.
@@ -1628,7 +1628,7 @@ Sürüm hedefleri:
 3. Fork: N. turn'ün after-checkpoint'inden yeni worktree açılır; handoff özeti ilk mesaja eklenir.
 
 ### M14: MCP sunucusu ve agent'lar arası mesajlaşma
-- **`dumen mcp` (stdio) ve `/mcp` (HTTP, token ister).** Tool'lar:
+- **`viber-desktop mcp` (stdio) ve `/mcp` (HTTP, token ister).** Tool'lar:
   - `list_projects`, `list_threads`
   - `start_thread {projectPath, prompt, provider?, model?}`
   - `get_thread {threadId}` (özet + son mesaj)
@@ -1638,7 +1638,7 @@ Sürüm hedefleri:
   - MCP ile açılan thread'ler her zaman worktree'de ve en fazla `auto_edits` modunda çalışır; `origin: mcp` etiketi taşır.
   - Eşzamanlı en fazla 10 MCP kaynaklı aktif thread.
   - `control` scope'u gerekir.
-- **Agent'lar arası mesajlaşma** (`features.agentMessaging`): Her Dümen thread'ine dahili `dumen` MCP sunucusu enjekte edilir. Tool'lar: `list_sibling_threads` (aynı run veya proje), `send_to_thread {threadId, text}` (hedef boştaysa yeni turn, çalışıyorsa kuyruk), `read_thread_summary`.
+- **Agent'lar arası mesajlaşma** (`features.agentMessaging`): Her Viber Desktop thread'ine dahili `viber-desktop` MCP sunucusu enjekte edilir. Tool'lar: `list_sibling_threads` (aynı run veya proje), `send_to_thread {threadId, text}` (hedef boştaysa yeni turn, çalışıyorsa kuyruk), `read_thread_summary`.
 - **Döngü koruması:** Run veya proje başına saatte en fazla 20 agent'tan agent'a mesaj. Mesajlar zaman çizelgesinde "X thread'inden" etiketiyle görünür.
 
 **AC:**
@@ -1662,7 +1662,7 @@ Sürüm hedefleri:
 - §19.3 ve §12.5.
 
 **AC:**
-1. Wiki thread'i artifact üretir; onaylanınca `.dumen/wiki/` dosyaları yazılır; AGENTS.md'de wiki dizini görünür.
+1. Wiki thread'i artifact üretir; onaylanınca `.viber-desktop/wiki/` dosyaları yazılır; AGENTS.md'de wiki dizini görünür.
 2. Guardian yalnızca izinli kategorilerde çağrılır; `escalate` kullanıcıya düşer; hiçbir zaman tek başına reddetmez (test edilir).
 
 → **v0.4.**
@@ -1680,7 +1680,7 @@ Sürüm hedefleri:
 | Başlangıç | Daemon soğuk açılış ≤ 2 sn (1.000 thread'lik veritabanında) |
 | Gizlilik | Tüm veri yerelde. Daemon'un kendi dış ağ trafiği yalnızca web push, ntfy ve gh'den oluşur. Telemetri yok. |
 | Erişilebilirlik | Klavye ile tam gezinme; odak halkaları; kontrast WCAG AA |
-| Yedekleme | `~/.dumen` kopyalanarak yedeklenir. Ayarlarda "Veritabanını dışa aktar" seçeneği. |
+| Yedekleme | `~/.viber-desktop` kopyalanarak yedeklenir. Ayarlarda "Veritabanını dışa aktar" seçeneği. |
 
 ---
 

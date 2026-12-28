@@ -2,31 +2,33 @@ import { createWriteStream, existsSync, readFileSync, rmSync } from 'node:fs';
 import { extname, join, resolve } from 'node:path';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
+import fastifyMultipart from '@fastify/multipart';
+import fastifyStatic from '@fastify/static';
+import fastifyWebsocket from '@fastify/websocket';
 import {
   createPrefixedId,
-  DumenError,
   HelloParamsSchema,
   JsonRpcRequestSchema,
   LOCAL_LAUNCH_PATH,
   toJsonRpcError,
-} from '@dumen/contracts';
-import type { TokenStore } from '@dumen/db';
-import fastifyMultipart from '@fastify/multipart';
-import fastifyStatic from '@fastify/static';
-import fastifyWebsocket from '@fastify/websocket';
+  ViberError,
+} from '@viber-desktop/contracts';
+import type { TokenStore } from '@viber-desktop/db';
 import Fastify, { type FastifyInstance } from 'fastify';
 import { AuthRateLimiter, extractBearerToken } from './auth.js';
-import type { DumenPaths } from './paths.js';
+import type { ViberPaths } from './paths.js';
 import type { RpcClientContext, RpcRouter } from './rpc-router.js';
+import { SANDBOX_PATH, type Sandboxes } from './sandbox.js';
 import { answerMcp, type ToolServer } from './tool-server.js';
 
 export interface HttpServerOptions {
   host?: string;
   port?: number;
-  paths: DumenPaths;
+  paths: ViberPaths;
   tokenStore: TokenStore;
   rpcRouter: RpcRouter;
   toolServers: ToolServer[];
+  sandboxes: Sandboxes;
   version: string;
   webDistDir?: string | false;
   redeemLaunch?: (ticket: string) => string | undefined;
@@ -84,12 +86,12 @@ export async function createDaemonServer(options: HttpServerOptions): Promise<Fa
     const token = extractBearerToken(authHeader);
     if (!token) {
       rateLimiter.recordFailure(ip);
-      throw new DumenError('UNAUTHORIZED', 'Missing bearer token');
+      throw new ViberError('UNAUTHORIZED', 'Missing bearer token');
     }
     const verified = options.tokenStore.verifyToken(token);
     if (!verified) {
       rateLimiter.recordFailure(ip);
-      throw new DumenError('UNAUTHORIZED', 'Invalid token');
+      throw new ViberError('UNAUTHORIZED', 'Invalid token');
     }
     rateLimiter.reset(ip);
     return verified;
@@ -128,7 +130,7 @@ export async function createDaemonServer(options: HttpServerOptions): Promise<Fa
       );
       return { uploadId, filename: data.filename, mime: data.mimetype, size };
     } catch (err) {
-      if (err instanceof DumenError && err.code === 'UNAUTHORIZED') {
+      if (err instanceof ViberError && err.code === 'UNAUTHORIZED') {
         return reply.code(401).send({ error: err.message });
       }
       return reply.code(500).send({ error: 'Upload failed' });
@@ -154,7 +156,7 @@ export async function createDaemonServer(options: HttpServerOptions): Promise<Fa
       reply.type(meta.mime);
       return readFileSync(filePath);
     } catch (err) {
-      if (err instanceof DumenError && err.code === 'UNAUTHORIZED') {
+      if (err instanceof ViberError && err.code === 'UNAUTHORIZED') {
         return reply.code(401).send({ error: err.message });
       }
       return reply.code(500).send({ error: 'Failed to read upload' });
@@ -195,6 +197,25 @@ export async function createDaemonServer(options: HttpServerOptions): Promise<Fa
       handler: async (_request, reply) => reply.code(405).send(),
     });
   }
+
+  // The shell of a CLI asks for the approved command to be run in the sandbox.
+  app.post(SANDBOX_PATH, { bodyLimit: 256 }, async (request, reply) => {
+    const job = await options.sandboxes.redeem(extractBearerToken(request.headers.authorization));
+    if (!job) return reply.code(401).send({ error: 'Unauthorized' });
+    const abort = new AbortController();
+    // The CLI ends this connection when its time limit is reached or the person stops the turn.
+    reply.raw.once('close', () => abort.abort());
+    reply.hijack();
+    reply.raw.writeHead(200, {
+      'Content-Type': 'application/x-ndjson',
+      'Cache-Control': 'no-store',
+    });
+    reply.raw.flushHeaders();
+    const say = (message: object) => reply.raw.write(`${JSON.stringify(message)}\n`);
+    const exit = await job.sandbox.run(job.command, (output) => say({ output }), abort.signal);
+    say({ exit: exit ?? null });
+    reply.raw.end();
+  });
 
   app.get('/rpc', { websocket: true }, (socket, request) => {
     const ip = request.ip;
@@ -263,7 +284,7 @@ export async function createDaemonServer(options: HttpServerOptions): Promise<Fa
         const parsedJson = JSON.parse(text) as unknown;
         const parsedReq = JsonRpcRequestSchema.safeParse(parsedJson);
         if (!parsedReq.success) {
-          throw new DumenError('VALIDATION', 'Invalid JSON-RPC 2.0 request', {
+          throw new ViberError('VALIDATION', 'Invalid JSON-RPC 2.0 request', {
             issues: parsedReq.error.issues,
           });
         }
@@ -274,7 +295,7 @@ export async function createDaemonServer(options: HttpServerOptions): Promise<Fa
         if (req.method === 'hello') {
           const helloParsed = HelloParamsSchema.safeParse(req.params ?? {});
           if (!helloParsed.success) {
-            throw new DumenError('VALIDATION', 'Invalid hello params', {
+            throw new ViberError('VALIDATION', 'Invalid hello params', {
               issues: helloParsed.error.issues,
             });
           }
@@ -284,12 +305,12 @@ export async function createDaemonServer(options: HttpServerOptions): Promise<Fa
             const rawToken = helloParsed.data.token;
             if (!rawToken) {
               rateLimiter.recordFailure(ip);
-              throw new DumenError('UNAUTHORIZED', 'Token required');
+              throw new ViberError('UNAUTHORIZED', 'Token required');
             }
             const verified = options.tokenStore.verifyToken(rawToken);
             if (!verified) {
               rateLimiter.recordFailure(ip);
-              throw new DumenError('UNAUTHORIZED', 'Invalid token');
+              throw new ViberError('UNAUTHORIZED', 'Invalid token');
             }
             rateLimiter.reset(ip);
             client.auth = verified;
@@ -304,7 +325,7 @@ export async function createDaemonServer(options: HttpServerOptions): Promise<Fa
         }
 
         if (!client.auth) {
-          throw new DumenError('UNAUTHORIZED', 'Send hello with valid token first');
+          throw new ViberError('UNAUTHORIZED', 'Send hello with valid token first');
         }
 
         const result = await options.rpcRouter.dispatch(client, req.method, req.params);

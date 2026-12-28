@@ -1,4 +1,4 @@
-import type { Thread } from '@dumen/contracts';
+import type { Thread } from '@viber-desktop/contracts';
 import { X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';

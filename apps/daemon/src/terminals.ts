@@ -1,6 +1,11 @@
 import { existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { createPrefixedId, DumenError, type TerminalId, type TerminalView } from '@dumen/contracts';
+import {
+  createPrefixedId,
+  type TerminalId,
+  type TerminalView,
+  ViberError,
+} from '@viber-desktop/contracts';
 import type { IPty } from 'node-pty';
 import type { RpcClientContext } from './rpc-router.js';
 
@@ -31,7 +36,7 @@ export class Terminals {
     if (terminal) terminal.pty.resize(cols, rows);
     else {
       if (this.byKey.size >= 12)
-        throw new DumenError('INVALID_STATE', 'Close a terminal before opening another one');
+        throw new ViberError('INVALID_STATE', 'Close a terminal before opening another one');
       terminal = this.start(key, { cwd, cols, rows });
     }
     const { id, clients, output } = terminal;
@@ -44,7 +49,9 @@ export class Terminals {
     // Loaded on first use, so that a missing native module only affects the terminal.
     const { spawn } = createRequire(import.meta.url)('node-pty') as typeof import('node-pty');
     const env = Object.fromEntries(
-      Object.entries(process.env).filter(([name]) => !/^(DUMEN_|npm_|NODE_ENV$)/i.test(name)),
+      Object.entries(process.env).filter(
+        ([name]) => !/^(VIBER_DESKTOP_|npm_|NODE_ENV$)/i.test(name),
+      ),
     );
     const [file, args] = shell();
     const pty = spawn(file, args, { ...size, name: 'xterm-256color', env });
@@ -72,7 +79,7 @@ export class Terminals {
 
   get(id: TerminalId): IPty {
     const terminal = [...this.byKey.values()].find((x) => x.id === id);
-    if (!terminal) throw new DumenError('NOT_FOUND', 'The terminal has ended');
+    if (!terminal) throw new ViberError('NOT_FOUND', 'The terminal has ended');
     return terminal.pty;
   }
   close(id: TerminalId) {

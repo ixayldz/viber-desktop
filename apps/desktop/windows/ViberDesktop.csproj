@@ -10,9 +10,9 @@
     <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
     <PublishDir>../release/</PublishDir>
     <DebugType>none</DebugType>
-    <AssemblyName>Dumen</AssemblyName>
-    <RootNamespace>Dumen</RootNamespace>
-    <Product>Dümen</Product>
+    <AssemblyName>ViberDesktop</AssemblyName>
+    <RootNamespace>ViberDesktop</RootNamespace>
+    <Product>Viber Desktop</Product>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <NuGetAudit>false</NuGetAudit>

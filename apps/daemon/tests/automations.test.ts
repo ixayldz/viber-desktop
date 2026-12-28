@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { AdapterSink } from '@dumen/adapter-sdk';
-import type { Automation } from '@dumen/contracts';
+import type { AdapterSink } from '@viber-desktop/adapter-sdk';
+import type { Automation } from '@viber-desktop/contracts';
 import { expect, it, vi } from 'vitest';
 import { Automations } from '../src/automations.js';
 import { type Loose, open, repo, ScriptedAdapter } from './helpers.js';
@@ -72,7 +72,7 @@ it('runs at the chosen local time, once, and catches up only while it is recent'
   const { thread, items } = await settled(id);
   expect(thread).toMatchObject({ title: 'Morning check', policy: 'auto_edits', status: 'idle' });
   expect(thread.workspace.mode).toBe('worktree');
-  expect(items[0]).toMatchObject({ text: expect.stringContaining('DUMEN_NOOP') });
+  expect(items[0]).toMatchObject({ text: expect.stringContaining('VIBER_DESKTOP_NOOP') });
   expect(now()).toMatchObject({ nextRunAt: at('2030-01-08T05:30:00Z'), lastRunAt: clock.now });
 
   // Closed for three days, back 4 hours after the newest missed time: one run, not three.
@@ -116,7 +116,7 @@ it('skips a run while the last one still works', async () => {
 it('archives a run without work, but not one that changed files', async () => {
   const { automations, create, now, daemon, settled } = await setup((cwd, text, say) => {
     if (text.includes('Write')) writeFileSync(join(cwd, 'new.txt'), 'x');
-    say('All good. DUMEN_NOOP');
+    say('All good. VIBER_DESKTOP_NOOP');
   });
   await create();
   await automations.runNow(now().id);

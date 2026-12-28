@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-export const DumenErrorCodeSchema = z.enum([
+export const ViberErrorCodeSchema = z.enum([
   'UNAUTHORIZED',
   'FORBIDDEN_SCOPE',
   'NOT_FOUND',
@@ -11,9 +11,9 @@ export const DumenErrorCodeSchema = z.enum([
   'VALIDATION',
 ]);
 
-export type DumenErrorCode = z.infer<typeof DumenErrorCodeSchema>;
+export type ViberErrorCode = z.infer<typeof ViberErrorCodeSchema>;
 
-const JSON_RPC_CODE_MAP: Record<DumenErrorCode, number> = {
+const JSON_RPC_CODE_MAP: Record<ViberErrorCode, number> = {
   UNAUTHORIZED: -32001,
   FORBIDDEN_SCOPE: -32003,
   NOT_FOUND: -32004,
@@ -24,38 +24,38 @@ const JSON_RPC_CODE_MAP: Record<DumenErrorCode, number> = {
   VALIDATION: -32602,
 };
 
-export class DumenError extends Error {
-  readonly code: DumenErrorCode;
+export class ViberError extends Error {
+  readonly code: ViberErrorCode;
   readonly details?: Record<string, unknown>;
 
-  constructor(code: DumenErrorCode, message: string, details?: Record<string, unknown>) {
+  constructor(code: ViberErrorCode, message: string, details?: Record<string, unknown>) {
     super(message);
-    this.name = 'DumenError';
+    this.name = 'ViberError';
     this.code = code;
     this.details = details;
   }
 }
 
-export function isDumenError(err: unknown): err is DumenError {
-  return err instanceof DumenError;
+export function isViberError(err: unknown): err is ViberError {
+  return err instanceof ViberError;
 }
 
 export interface JsonRpcErrorObject {
   code: number;
   message: string;
   data: {
-    dumenCode: DumenErrorCode;
+    viberCode: ViberErrorCode;
     details?: Record<string, unknown>;
   };
 }
 
 export function toJsonRpcError(err: unknown): JsonRpcErrorObject {
-  if (isDumenError(err)) {
+  if (isViberError(err)) {
     return {
       code: JSON_RPC_CODE_MAP[err.code],
       message: err.message,
       data: {
-        dumenCode: err.code,
+        viberCode: err.code,
         ...(err.details ? { details: err.details } : {}),
       },
     };
@@ -65,7 +65,7 @@ export function toJsonRpcError(err: unknown): JsonRpcErrorObject {
     code: -32603,
     message,
     data: {
-      dumenCode: 'INVALID_STATE',
+      viberCode: 'INVALID_STATE',
     },
   };
 }

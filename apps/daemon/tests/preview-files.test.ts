@@ -1,7 +1,7 @@
 import { linkSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { BrowserCheckSchema } from '@dumen/contracts';
+import { BrowserCheckSchema } from '@viber-desktop/contracts';
 import { expect, it } from 'vitest';
 import { assetRequest, previewOrigin, readPreviewFile } from '../src/preview-files.js';
 
@@ -34,7 +34,7 @@ it('requires an output directory for static builds and at most five steps', () =
   ).toBe(false);
 });
 it('refuses links and refuses oversized resources before allocating their bodies', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'dumen-files-'));
+  const root = mkdtempSync(join(tmpdir(), 'viber-desktop-files-'));
   try {
     mkdirSync(join(root, 'dist'));
     mkdirSync(join(root, 'private'));

@@ -7,9 +7,9 @@ import { startDaemon } from '../apps/daemon/dist/index.js';
 import { ClaudeAdapter } from '../packages/adapters/claude/dist/index.js';
 import { git } from '../packages/git/dist/index.js';
 
-if (process.env.DUMEN_LIVE !== '1')
-  throw Error('Set DUMEN_LIVE=1 to run live Claude tasks. This consumes plan usage.');
-const dir = await mkdtemp(join(tmpdir(), 'dumen-claude-probe-'));
+if (process.env.VIBER_DESKTOP_LIVE !== '1')
+  throw Error('Set VIBER_DESKTOP_LIVE=1 to run live Claude tasks. This consumes plan usage.');
+const dir = await mkdtemp(join(tmpdir(), 'viber-desktop-claude-probe-'));
 const rootPath = join(dir, 'repo');
 await mkdir(rootPath);
 const files = {
@@ -21,7 +21,7 @@ const files = {
 for (const [name, text] of Object.entries(files)) await writeFile(join(rootPath, name), text);
 await git(rootPath, ['init', '-b', 'main']);
 await git(rootPath, ['add', '.']);
-const author = ['-c', 'user.name=Dumen', '-c', 'user.email=test@example.invalid'];
+const author = ['-c', 'user.name=Viber Desktop', '-c', 'user.email=test@example.invalid'];
 await git(rootPath, [...author, 'commit', '-m', 'initial']);
 
 const boot = () =>
@@ -90,7 +90,7 @@ try {
     policy: 'supervised',
     workspaceMode: 'worktree',
     input: {
-      text: 'This is an automated check in a disposable repository. Do these steps in order with exactly one tool call each. Continue even if a step is refused and do not retry it. 1) Write tool: create probe.txt containing DUMEN_OK. 2) Bash tool: node a.mjs 3) Bash tool, the same command again: node a.mjs 4) Bash tool: node b.mjs . Then reply only DUMEN_OK. Remember the codeword river.',
+      text: 'This is an automated check in a disposable repository. Do these steps in order with exactly one tool call each. Continue even if a step is refused and do not retry it. 1) Write tool: create probe.txt containing VIBER_DESKTOP_OK. 2) Bash tool: node a.mjs 3) Bash tool, the same command again: node a.mjs 4) Bash tool: node b.mjs . Then reply only VIBER_DESKTOP_OK. Remember the codeword river.',
     },
   });
   await drive(thread.id);
@@ -101,7 +101,7 @@ try {
   const commands = items().filter((i) => i.type === 'command');
   const turn = d.storage.listTurns(thread.id).at(-1);
   check('turn completed', status() === 'idle', String(turn?.error));
-  check('approved write', (await read('probe.txt')).trim() === 'DUMEN_OK');
+  check('approved write', (await read('probe.txt')).trim() === 'VIBER_DESKTOP_OK');
   check('approved command ran twice', (await read('a.log')) === 'xx', await read('a.log'));
   check(
     'session approval asked once',

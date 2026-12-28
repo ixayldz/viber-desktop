@@ -15,19 +15,19 @@ import type {
   Turn,
   Usage,
   UserInput,
-} from '@dumen/contracts';
-import { AutomationSchema } from '@dumen/contracts';
+} from '@viber-desktop/contracts';
+import { AutomationSchema } from '@viber-desktop/contracts';
 import type {
   CoreStorage,
   CoreTx,
   NewOutboxEntry,
   OutboxEntry,
   ThreadQueryFilter,
-} from '@dumen/core';
-import { applyEventProjection } from '@dumen/core';
+} from '@viber-desktop/core';
+import { applyEventProjection } from '@viber-desktop/core';
 import type Database from 'better-sqlite3';
 import { and, asc, desc, eq, gt, inArray, isNull, lte, or } from 'drizzle-orm';
-import type { DumenDatabase } from './migrate.js';
+import type { ViberDatabase } from './migrate.js';
 import {
   approvalsTable,
   artifactsTable,
@@ -81,6 +81,7 @@ function rowToThread(row: typeof threadsTable.$inferSelect): Thread {
     status: row.status as Thread['status'],
     ...(row.providerSessionId ? { providerSessionId: row.providerSessionId } : {}),
     ...(row.team ? { team: JSON.parse(row.team) as Thread['team'] } : {}),
+    ...(row.pull ? { pull: JSON.parse(row.pull) as Thread['pull'] } : {}),
     usage: JSON.parse(row.usage) as Usage,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -99,6 +100,7 @@ function rowToTurn(row: typeof turnsTable.$inferSelect): Turn {
     ...(row.checkpointAfter ? { checkpointAfter: row.checkpointAfter } : {}),
     ...(row.usage ? { usage: JSON.parse(row.usage) as Usage } : {}),
     ...(row.error ? { error: row.error } : {}),
+    ...(row.verification ? { verification: row.verification as Turn['verification'] } : {}),
     startedAt: row.startedAt,
     ...(row.endedAt !== null ? { endedAt: row.endedAt } : {}),
   };
@@ -158,7 +160,7 @@ function stripItemMeta(item: Item): ItemBody {
 }
 
 class SqliteCoreTx implements CoreTx {
-  constructor(private readonly db: DumenDatabase) {}
+  constructor(private readonly db: ViberDatabase) {}
 
   getHeadSeq(): number {
     const row = this.db
@@ -272,6 +274,7 @@ class SqliteCoreTx implements CoreTx {
         status: thread.status,
         providerSessionId: thread.providerSessionId ?? null,
         team: thread.team ? JSON.stringify(thread.team) : null,
+        pull: thread.pull ? JSON.stringify(thread.pull) : null,
         usage: JSON.stringify(thread.usage),
         queued: '[]',
         createdAt: thread.createdAt,
@@ -293,6 +296,7 @@ class SqliteCoreTx implements CoreTx {
           status: thread.status,
           providerSessionId: thread.providerSessionId ?? null,
           team: thread.team ? JSON.stringify(thread.team) : null,
+          pull: thread.pull ? JSON.stringify(thread.pull) : null,
           usage: JSON.stringify(thread.usage),
           updatedAt: thread.updatedAt,
           archivedAt: thread.archivedAt ?? null,
@@ -346,6 +350,7 @@ class SqliteCoreTx implements CoreTx {
         checkpointAfter: turn.checkpointAfter ?? null,
         usage: turn.usage ? JSON.stringify(turn.usage) : null,
         error: turn.error ?? null,
+        verification: turn.verification ?? null,
         startedAt: turn.startedAt,
         endedAt: turn.endedAt ?? null,
       })
@@ -356,6 +361,7 @@ class SqliteCoreTx implements CoreTx {
           checkpointAfter: turn.checkpointAfter ?? null,
           usage: turn.usage ? JSON.stringify(turn.usage) : null,
           error: turn.error ?? null,
+          verification: turn.verification ?? null,
           endedAt: turn.endedAt ?? null,
         },
       })
@@ -537,7 +543,7 @@ class SqliteCoreTx implements CoreTx {
 export class SqliteCoreStorage implements CoreStorage {
   constructor(
     private readonly sqlite: Database.Database,
-    private readonly db: DumenDatabase,
+    private readonly db: ViberDatabase,
   ) {}
 
   listCheckpoints(threadId: string): Checkpoint[] {

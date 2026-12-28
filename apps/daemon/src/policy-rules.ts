@@ -1,19 +1,19 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { resolve } from 'node:path';
 import {
-  DumenError,
   PolicyFileSchema,
   type PolicyRule,
   type PolicyStatus,
   type PolicyTestResult,
-} from '@dumen/contracts';
-import { readProjectFile, writeProjectFile } from '@dumen/memory';
-import { commandGuard, compile, evaluateRules } from '@dumen/policy';
+  ViberError,
+} from '@viber-desktop/contracts';
+import { readProjectFile, writeProjectFile } from '@viber-desktop/memory';
+import { commandGuard, compile, evaluateRules } from '@viber-desktop/policy';
 import { isPlainJson, parseJsonc } from './project-setup.js';
 
 // The person's rules live outside every project, so no agent can grant itself anything.
 const PERSONAL = 'policy.jsonc';
-export const PROJECT_RULES = '.dumen/policy.jsonc';
+export const PROJECT_RULES = '.viber-desktop/policy.jsonc';
 
 export function parseRules(text: string, name: string): PolicyRule[] {
   const { rules } = parseJsonc(text, PolicyFileSchema, name);
@@ -21,7 +21,7 @@ export function parseRules(text: string, name: string): PolicyRule[] {
     try {
       compile(rule);
     } catch {
-      throw new DumenError('POLICY_DENIED', `Invalid permission rule in ${name}: ${rule.id}`);
+      throw new ViberError('POLICY_DENIED', `Invalid permission rule in ${name}: ${rule.id}`);
     }
   return rules;
 }
@@ -71,7 +71,7 @@ export function policyStatus(home: string, root: string): PolicyStatus {
 }
 function store(home: string, raw: string | undefined, rules: PolicyRule[]) {
   if (raw !== undefined && !isPlainJson(raw))
-    throw new DumenError('INVALID_STATE', `${PERSONAL} contains comments. Edit it by hand.`);
+    throw new ViberError('INVALID_STATE', `${PERSONAL} contains comments. Edit it by hand.`);
   const text = `${JSON.stringify({ rules }, null, 2)}\n`;
   parseRules(text, PERSONAL);
   writeProjectFile(home, PERSONAL, text, raw);
@@ -80,7 +80,7 @@ function store(home: string, raw: string | undefined, rules: PolicyRule[]) {
 export function savePolicy(home: string, root: string, revision: string, next: PolicyRule[]) {
   const { raw, rules } = load(home);
   if (revisionOf(raw) !== revision)
-    throw new DumenError('INVALID_STATE', 'Rules changed. Reload before saving.');
+    throw new ViberError('INVALID_STATE', 'Rules changed. Reload before saving.');
   store(home, raw, [...rules.filter((rule) => !appliesTo(rule, root)), ...next]);
 }
 export function allowInProject(

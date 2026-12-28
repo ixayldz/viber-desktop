@@ -1,15 +1,28 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { lstatSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import {
+  type Anchor,
+  anchoredNotes,
+  anchorHash,
+  anchorName,
+  formatNote,
+  parseAnchor,
+  parseNote,
+  type ReadCode,
+} from './anchors.js';
 
-const begin = '<!-- dumen:begin — otomatik üretilir; düzenlemeyi .dumen/ altında yap -->';
-const end = '<!-- dumen:end -->';
+export { type AnchoredNote, currentNotes, withoutHashes } from './anchors.js';
+
+const begin =
+  '<!-- viber-desktop:begin — otomatik üretilir; düzenlemeyi .viber-desktop/ altında yap -->';
+const end = '<!-- viber-desktop:end -->';
 const sources = {
-  project: '.dumen/memory/project.md',
-  conventions: '.dumen/memory/conventions.md',
+  project: '.viber-desktop/memory/project.md',
+  conventions: '.viber-desktop/memory/conventions.md',
 };
 const targets = ['AGENTS.md', 'CLAUDE.md'];
-const manifest = '.dumen/.compiled.json';
+const manifest = '.viber-desktop/.compiled.json';
 const hash = (s: string) => createHash('sha256').update(s).digest('hex');
 function read(root: string, name: string) {
   let path = root;
@@ -44,13 +57,23 @@ function put(root: string, name: string, content: string, expected?: string) {
 }
 
 export { put as writeProjectFile, read as readProjectFile };
+// Links, folders and very large files count as absent, like a file that does not exist.
+export const codeOf =
+  (root: string): ReadCode =>
+  (path) => {
+    try {
+      return read(root, path);
+    } catch {
+      return undefined;
+    }
+  };
 
 function validate(project: string, conventions: string) {
   const text = project + '\n' + conventions;
   if (project.trimEnd().split(/\r?\n/).length > 150)
     throw Error('Project memory exceeds 150 lines');
   if (
-    /<!--\s*dumen:|\0|-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:sk-[\w-]{20,}|gh[pousr]_\w{20,}|dmn_[\w-]{20,})/i.test(
+    /<!--\s*viber-desktop:|\0|-----BEGIN [A-Z ]*PRIVATE KEY-----|\b(?:sk-[\w-]{20,}|gh[pousr]_\w{20,}|vbd_[\w-]{20,})/i.test(
       text,
     )
   )
@@ -83,10 +106,12 @@ function inspect(root: string) {
   const originals = targets.map((name) => {
     const old = read(root, name);
     const text = old ?? '';
-    const match = /<!-- dumen:begin[^\r\n]*?-->[\s\S]*?<!-- dumen:end -->/.exec(text);
+    const match = /<!-- viber-desktop:begin[^\r\n]*?-->[\s\S]*?<!-- viber-desktop:end -->/.exec(
+      text,
+    );
     const existing = match?.[0] ?? '';
     const expected = data.blocks[name];
-    const markers = text.match(/<!--\s*dumen:(?:begin|end)/g) ?? [];
+    const markers = text.match(/<!--\s*viber-desktop:(?:begin|end)/g) ?? [];
     if (
       markers.length !== (match ? 2 : 0) ||
       (existing !== block && (existing || expected) && expected !== hash(existing))
@@ -111,7 +136,72 @@ function inspect(root: string) {
   };
 }
 export function memoryStatus(root: string) {
-  return inspect(root).status;
+  const { status } = inspect(root);
+  const code = codeOf(root);
+  const notes = (['project', 'conventions'] as const).flatMap((document) =>
+    anchoredNotes(status[document], code).map((note) => ({ document, ...note })),
+  );
+  return { ...status, notes };
+}
+// Adds an accepted note. One about the same code that is out of date makes room for it.
+export function addNote(
+  root: string,
+  params: { document: keyof typeof sources; revision: string; text: string; anchor?: string },
+  // The files the note was written from. They may still be ahead of the project.
+  from = root,
+) {
+  const old = memoryStatus(root);
+  const target = params.anchor ? parseAnchor(params.anchor) : undefined;
+  const hash = target && (anchorHash(codeOf(from), target) ?? anchorHash(codeOf(root), target));
+  const line = target ? formatNote(params.text, { ...target, hash }) : `- ${params.text}`;
+  const replaced = new Set(
+    old.notes
+      .filter(
+        (n) =>
+          n.document === params.document &&
+          target &&
+          n.state !== 'fresh' &&
+          anchorName(n) === anchorName(target),
+      )
+      .map((n) => n.line),
+  );
+  const lines = old[params.document].split(/\r?\n/).filter((l) => !replaced.has(l));
+  while (lines.at(-1) === '') lines.pop();
+  if (!lines.includes(line)) lines.push(line);
+  return saveMemory(root, {
+    document: params.document,
+    revision: params.revision,
+    text: `${lines.join('\n')}\n`,
+  });
+}
+// The person looked at a doubtful note: it still holds for the code of today, or it goes.
+export function reviewNote(
+  root: string,
+  params: {
+    document: keyof typeof sources;
+    revision: string;
+    line: string;
+    action: 'confirm' | 'remove';
+  },
+) {
+  const text = memoryStatus(root)[params.document];
+  const note = parseNote(params.line);
+  const lines = text.split(/\r?\n/);
+  const at = lines.indexOf(params.line);
+  if (!note || at < 0) throw Error('Memory changed. Reload before saving.');
+  const anchor: Anchor = { path: note.path, symbol: note.symbol };
+  const hash = anchorHash(codeOf(root), anchor);
+  if (params.action === 'confirm' && !hash) throw Error('The code of this note no longer exists');
+  lines.splice(
+    at,
+    1,
+    ...(params.action === 'confirm' ? [formatNote(note.text, { ...anchor, hash })] : []),
+  );
+  return saveMemory(root, {
+    document: params.document,
+    revision: params.revision,
+    text: lines.join('\n'),
+  });
 }
 function checked(root: string, revision: string) {
   const snapshot = inspect(root);
@@ -145,10 +235,13 @@ export function compileMemory(root: string, revision: string) {
 }
 
 export function readProposals(root: string) {
-  const notes = new Map<string, { id: string; text: string; justification: string }>();
+  const notes = new Map<
+    string,
+    { id: string; text: string; justification: string; anchor?: string }
+  >();
   let raw: string;
   try {
-    raw = read(root, '.dumen-artifacts/memory-proposals.md') ?? '';
+    raw = read(root, '.viber-desktop-artifacts/memory-proposals.md') ?? '';
   } catch {
     return undefined;
   }
@@ -161,8 +254,10 @@ export function readProposals(root: string) {
     )
       continue;
     const match = /^[-*] +(.+?) +\| +(.+)$/.exec(line);
-    const text = match?.[1]?.trim(),
-      justification = match?.[2]?.trim();
+    const text = match?.[1]?.trim();
+    const parts = match?.[2]?.split(' | ') ?? [];
+    const place = parts.length > 1 ? parseAnchor(parts.at(-1) ?? '') : undefined;
+    const justification = (place ? parts.slice(0, -1) : parts).join(' | ').trim();
     if (!text || !justification || text.length > 500) continue;
     try {
       validate('', line);
@@ -170,7 +265,12 @@ export function readProposals(root: string) {
       continue;
     }
     const id = hash(text.normalize('NFC'));
-    notes.set(id, { id, text, justification });
+    notes.set(id, {
+      id,
+      text,
+      justification,
+      ...(place ? { anchor: anchorName(place) } : {}),
+    });
   }
   return notes;
 }

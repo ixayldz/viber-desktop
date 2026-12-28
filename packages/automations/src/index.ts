@@ -1,1 +1,1 @@
-export const AUTOMATIONS_PACKAGE = '@dumen/automations';
+export const AUTOMATIONS_PACKAGE = '@viber-desktop/automations';

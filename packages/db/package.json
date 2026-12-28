@@ -1,6 +1,7 @@
 {
-  "name": "@dumen/db",
+  "name": "@viber-desktop/db",
   "version": "0.1.0",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "main": "./dist/index.js",
@@ -18,8 +19,8 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@dumen/contracts": "workspace:*",
-    "@dumen/core": "workspace:*",
+    "@viber-desktop/contracts": "workspace:*",
+    "@viber-desktop/core": "workspace:*",
     "better-sqlite3": "^13.2.0",
     "drizzle-orm": "^0.45.4"
   },

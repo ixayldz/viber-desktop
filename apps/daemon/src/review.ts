@@ -1,12 +1,17 @@
-import { DumenError, type ReviewSend, type ReviewStart, type Thread } from '@dumen/contracts';
+import {
+  type ReviewSend,
+  type ReviewStart,
+  type Thread,
+  ViberError,
+} from '@viber-desktop/contracts';
 import {
   decideStartThread,
   decideStartTurn,
   type OrchestratorDeps,
   type PendingDomainEvent,
-} from '@dumen/core';
-import type { SqliteCoreStorage } from '@dumen/db';
-import { reviewFindings, reviewMessage, reviewPrompt } from '@dumen/verify';
+} from '@viber-desktop/core';
+import type { SqliteCoreStorage } from '@viber-desktop/db';
+import { reviewFindings, reviewMessage, reviewPrompt } from '@viber-desktop/verify';
 import type { RpcRouterDeps } from './rpc-router.js';
 import { requireTrust } from './trust.js';
 
@@ -58,9 +63,9 @@ function sourceThread(ctx: RpcRouterDeps, id: string, review = true) {
     source.status !== 'idle' ||
     (review && (source.workspace.mode !== 'worktree' || !source.workspace.baseRef))
   )
-    throw new DumenError('INVALID_STATE', 'Select an idle worktree with a pinned base');
+    throw new ViberError('INVALID_STATE', 'Select an idle worktree with a pinned base');
   const project = ctx.storage.getProject(source.projectId);
-  if (!project || project.archivedAt) throw new DumenError('NOT_FOUND', 'Project unavailable');
+  if (!project || project.archivedAt) throw new ViberError('NOT_FOUND', 'Project unavailable');
   if (source.provider !== 'mock')
     requireTrust(
       source.workspace.path,
@@ -75,7 +80,7 @@ export async function startReview(ctx: RpcRouterDeps, p: ReviewStart) {
     p.provider ??
     (source.provider === 'mock' ? 'mock' : source.provider === 'claude' ? 'codex' : 'claude');
   if ((provider === 'mock') !== (source.provider === 'mock'))
-    throw new DumenError('POLICY_DENIED', 'Keep mock and live reviews separate');
+    throw new ViberError('POLICY_DENIED', 'Keep mock and live reviews separate');
   ctx.adapterHost.getAdapter(provider);
   const ws = source.workspace;
   const { decision, thread } = decideStartThread(
@@ -116,9 +121,9 @@ export async function sendReview(ctx: RpcRouterDeps, p: ReviewSend) {
         c.targetRef === ref,
     );
   if (comments.length !== p.commentIds.length)
-    throw new DumenError('INVALID_STATE', 'Stale or unknown review findings');
+    throw new ViberError('INVALID_STATE', 'Stale or unknown review findings');
   if (source.policy === 'read_only')
-    throw new DumenError('POLICY_DENIED', 'This thread is read-only');
+    throw new ViberError('POLICY_DENIED', 'This thread is read-only');
   const { decision, turn } = decideStartTurn(
     ctx.adapterHost.buildStateView(source.id),
     { threadId: source.id, input: { text: reviewMessage(comments, p.extraText) } },

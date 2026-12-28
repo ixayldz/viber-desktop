@@ -4,8 +4,8 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
-import type { AdapterSink } from '@dumen/adapter-sdk';
-import type { NetworkMode } from '@dumen/contracts';
+import type { AdapterSink } from '@viber-desktop/adapter-sdk';
+import type { NetworkMode } from '@viber-desktop/contracts';
 import { afterEach, expect, it } from 'vitest';
 import { describeMcp, mcpServers, saveMcp } from '../src/mcp.js';
 import { open, repo, ScriptedAdapter, temp } from './helpers.js';
@@ -87,16 +87,18 @@ it('can be turned off but not replaced, and ignores a project that uses its name
   const names = () => mcpServers(home, root, {}, 'on').map((s) => s.name);
   writeFileSync(
     join(root, '.mcp.json'),
-    JSON.stringify({ mcpServers: { Dumen_Browser: { command: 'node' }, db: { command: 'x' } } }),
+    JSON.stringify({
+      mcpServers: { Viber_Desktop_Browser: { command: 'node' }, db: { command: 'x' } },
+    }),
   );
-  expect(names()).toEqual(['dumen_browser', 'db']);
+  expect(names()).toEqual(['viber_desktop_browser', 'db']);
   expect(mcpServers(home, root).map((s) => s.name)).toEqual(['db']);
-  expect(() => saveMcp(home, 'dumen_browser', { command: 'node' })).toThrow('reserved');
-  saveMcp(home, 'dumen_browser', { disabled: true });
+  expect(() => saveMcp(home, 'viber_desktop_browser', { command: 'node' })).toThrow('reserved');
+  saveMcp(home, 'viber_desktop_browser', { disabled: true });
   expect(names()).toEqual(['db']);
   expect(describeMcp(home, root)[0]).toMatchObject({ source: 'builtin', enabled: false });
-  saveMcp(home, 'dumen_browser', { disabled: false });
-  expect(names()).toEqual(['dumen_browser', 'db']);
+  saveMcp(home, 'viber_desktop_browser', { disabled: false });
+  expect(names()).toEqual(['viber_desktop_browser', 'db']);
 });
 
 it('keeps the pictures a tool returned and leaves out anything that is not a picture', async () => {
@@ -104,7 +106,13 @@ it('keeps the pictures a tool returned and leaves out anything that is not a pic
     sink.emit({
       type: 'itemCompleted',
       itemId: 'itm_shot' as never,
-      body: { type: 'tool_call', server: 'dumen_browser', tool: 'x', input: {}, readOnly: false },
+      body: {
+        type: 'tool_call',
+        server: 'viber_desktop_browser',
+        tool: 'x',
+        input: {},
+        readOnly: false,
+      },
       images: [
         { data: Buffer.from('picture').toString('base64'), mimeType: 'image/png' },
         { data: 'AA==', mimeType: 'text/html' },

@@ -13,7 +13,7 @@ using System.Windows.Media;
 using Microsoft.Web.WebView2.Core;
 using Microsoft.Web.WebView2.Wpf;
 using J = System.Text.Json.JsonElement;
-namespace Dumen;
+namespace ViberDesktop;
 
 // One window around the React client. The page only reaches the local engine and the few
 // native actions in Handle. It never sees the file system or starts programs by itself.
@@ -33,12 +33,12 @@ public sealed class ShellWindow : Window
     {
         this.test = test;
         engine = new Engine(test);
-        Title = "Dümen"; MinWidth = 420; MinHeight = 480; Width = 1360; Height = 860;
+        Title = "Viber Desktop"; MinWidth = 420; MinHeight = 480; Width = 1360; Height = 860;
         WindowStartupLocation = WindowStartupLocation.CenterScreen;
         Background = new SolidColorBrush(Color.FromRgb(16, 19, 22));
         Icon = Compass();
         ShowActivated = !test;
-        status.Text = "Dümen açılıyor…";
+        status.Text = "Viber Desktop açılıyor…";
         retry.Style = (Style)Application.Current.FindResource("Primary");
         retry.Click += async (_, _) => await Start();
         splash.Children.Add(status); splash.Children.Add(retry);
@@ -95,20 +95,20 @@ public sealed class ShellWindow : Window
         starting = true;
         try
         {
-            Say("Dümen açılıyor…", false);
+            Say("Viber Desktop açılıyor…", false);
             await engine.Connect();
             if (!await ServesPages())
             {
                 // An engine from an older version keeps running after an update.
-                if (await Busy()) throw new Exception("Dümen'in eski sürümü arka planda bir görev çalıştırıyor. Görev bitince yeniden dene.");
+                if (await Busy()) throw new Exception("Viber Desktop'un eski sürümü arka planda bir görev çalıştırıyor. Görev bitince yeniden dene.");
                 await engine.StopServer(); await engine.Connect();
-                if (!await ServesPages()) throw new Exception("Arayüz dosyaları bulunamadı. Dümen klasörünün tamamını koruyarak yeniden aç.");
+                if (!await ServesPages()) throw new Exception("Arayüz dosyaları bulunamadı. Viber Desktop klasörünün tamamını koruyarak yeniden aç.");
             }
             origin = $"http://127.0.0.1:{engine.Port}";
             if (view.CoreWebView2 is null) await Prepare();
             view.CoreWebView2!.Navigate(origin + "/#pair=" + Uri.EscapeDataString(engine.Token));
         }
-        catch (WebView2RuntimeNotFoundException) { Say("Microsoft Edge WebView2 bulunamadı. Windows Update ile Edge'i güncelle ya da Dumen.exe --classic ile eski ekranı aç.", true); }
+        catch (WebView2RuntimeNotFoundException) { Say("Microsoft Edge WebView2 bulunamadı. Windows Update ile Edge'i güncelle ya da ViberDesktop.exe --classic ile eski ekranı aç.", true); }
         catch (Exception e) { Say(e.Message, true); if (test) throw; }
         finally { starting = false; }
     }
@@ -127,7 +127,7 @@ public sealed class ShellWindow : Window
         var environment = await CoreWebView2Environment.CreateAsync(null, Path.Combine(Engine.Home, "webview"));
         await view.EnsureCoreWebView2Async(environment);
         var core = view.CoreWebView2;
-        core.Settings.AreDevToolsEnabled = Environment.GetEnvironmentVariable("DUMEN_DEVTOOLS") == "1";
+        core.Settings.AreDevToolsEnabled = Environment.GetEnvironmentVariable("VIBER_DESKTOP_DEVTOOLS") == "1";
         core.Settings.AreBrowserAcceleratorKeysEnabled = false;
         core.Settings.AreHostObjectsAllowed = false;
         core.Settings.IsStatusBarEnabled = false;
@@ -194,7 +194,7 @@ public sealed class ShellWindow : Window
         catch (Exception ex) { Debug.WriteLine(ex.Message); }
         await Dispatcher.InvokeAsync(Close);
     }
-    internal static string InstanceName => "Dumen-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Engine.Home.ToLowerInvariant())))[..16];
+    internal static string InstanceName => "ViberDesktop-" + Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(Engine.Home.ToLowerInvariant())))[..16];
 
     async Task Smoke()
     {

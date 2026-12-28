@@ -1,7 +1,7 @@
 import type { Request } from './index.js';
 
-// The browser that Dümen gives to every model. The name is reserved for it.
-export const BROWSER_SERVER = 'dumen_browser';
+// The browser that Viber Desktop gives to every model. The name is reserved for it.
+export const BROWSER_SERVER = 'viber_desktop_browser';
 const prefix = `mcp__${BROWSER_SERVER}__browser_`;
 // These look at the page or arrange the window. They do not act on the site.
 const looking =

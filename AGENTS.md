@@ -1,4 +1,4 @@
-# Dümen — agent kılavuzu
+# Viber Desktop — agent kılavuzu
 
 Spesifikasyon: docs/../prd.md (kökte). Karar kaydı: docs/DECISIONS.md. İlerleme: docs/PROGRESS.md.
 
@@ -7,7 +7,7 @@ Spesifikasyon: docs/../prd.md (kökte). Karar kaydı: docs/DECISIONS.md. İlerle
 - Kurulum: `pnpm install`
 - Hepsi: `pnpm check` (typecheck + biome + vitest)
 - E2E: `pnpm e2e` (mock sağlayıcı ile)
-- Canlı sağlayıcı testleri: `DUMEN_LIVE=1 pnpm test:live`
+- Canlı sağlayıcı testleri: `VIBER_DESKTOP_LIVE=1 pnpm test:live`
 - Geliştirme: `pnpm dev` (daemon + web, hot reload)
 
 ## Kurallar

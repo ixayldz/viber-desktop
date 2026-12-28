@@ -12,9 +12,9 @@ afterEach(() => {
   }
 });
 
-describe('dumen doctor', () => {
+describe('viber-desktop doctor', () => {
   it('reports all tools missing when PATH points to an empty directory', async () => {
-    const emptyDir = mkdtempSync(join(tmpdir(), 'dumen-empty-path-'));
+    const emptyDir = mkdtempSync(join(tmpdir(), 'viber-desktop-empty-path-'));
     tempDirs.push(emptyDir);
 
     const env: NodeJS.ProcessEnv = {

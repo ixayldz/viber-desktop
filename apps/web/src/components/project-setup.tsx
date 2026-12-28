@@ -1,4 +1,4 @@
-import type { SetupStatus, Thread } from '@dumen/contracts';
+import type { SetupStatus, Thread } from '@viber-desktop/contracts';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { messageOf } from '../lib/error-text';
@@ -11,11 +11,13 @@ const lines = (text: string) =>
     .map((line) => line.trim())
     .filter(Boolean);
 const fields = [
+  ['verify', 'pnpm check'],
   ['commands', 'pnpm install'],
   ['copy', '.env.local'],
 ] as const;
-type Drafts = Record<'commands' | 'copy', string>;
+type Drafts = Record<(typeof fields)[number][0], string>;
 const drafted = (s: SetupStatus): Drafts => ({
+  verify: s.verify.join('\n'),
   commands: s.commands.join('\n'),
   copy: s.copy.join('\n'),
 });
@@ -23,7 +25,7 @@ const drafted = (s: SetupStatus): Drafts => ({
 export function ProjectSetup({ projectId }: { projectId: string | null }) {
   const { t } = useTranslation();
   const [status, setStatus] = useState<SetupStatus>();
-  const [draft, setDraft] = useState<Drafts>({ commands: '', copy: '' });
+  const [draft, setDraft] = useState<Drafts>({ verify: '', commands: '', copy: '' });
   const [error, setError] = useState('');
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -56,6 +58,7 @@ export function ProjectSetup({ projectId }: { projectId: string | null }) {
       const next = await rpcClient.call<SetupStatus>('setup.save', {
         projectId,
         revision: status.revision,
+        verify: lines(draft.verify),
         commands: lines(draft.commands),
         copy: lines(draft.copy),
       });

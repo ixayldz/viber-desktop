@@ -3,6 +3,7 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import {
   ApprovalRespondParamsSchema,
+  AppSettingsSchema,
   AppStartParamsSchema,
   ArenaIntegrateSchema,
   ArenaPickSchema,
@@ -18,7 +19,6 @@ import {
   CommitSnapshotSchema,
   createPrefixedId,
   DiffGetParamsSchema,
-  DumenError,
   EventsSubscribeParamsSchema,
   EventsUnsubscribeParamsSchema,
   FileQuerySchema,
@@ -32,6 +32,7 @@ import {
   McpSaveParamsSchema,
   MemoryRevisionSchema,
   MemorySaveSchema,
+  NoteReviewSchema,
   PipelineControlSchema,
   PipelineHandoffSchema,
   PipelineStartSchema,
@@ -44,6 +45,7 @@ import {
   ProviderCommandsParamsSchema,
   ProviderLimitsParamsSchema,
   ProviderModelsParamsSchema,
+  PullConfigureParamsSchema,
   QueueUpdateParamsSchema,
   RestorePartSchema,
   ReviewDraftSchema,
@@ -63,12 +65,14 @@ import {
   ThreadListParamsSchema,
   ThreadRenameParamsSchema,
   ThreadStartParamsSchema,
+  ThreadWarmParamsSchema,
   TrustParamsSchema,
   TurnInterruptParamsSchema,
   TurnStartParamsSchema,
   TurnSteerParamsSchema,
+  ViberError,
   WorkspaceQuerySchema,
-} from '@dumen/contracts';
+} from '@viber-desktop/contracts';
 import {
   decideAddProject,
   decideArchiveProject,
@@ -85,8 +89,8 @@ import {
   type EventStore,
   type LiveBus,
   type OrchestratorDeps,
-} from '@dumen/core';
-import type { SqliteCoreStorage, VerifiedToken } from '@dumen/db';
+} from '@viber-desktop/core';
+import type { SqliteCoreStorage, VerifiedToken } from '@viber-desktop/db';
 import {
   applyToProject,
   checkpoint,
@@ -102,8 +106,14 @@ import {
   verifyWorktree,
   git as workGit,
   workspaceTree,
-} from '@dumen/git';
-import { compileMemory, memoryStatus, saveMemory } from '@dumen/memory';
+} from '@viber-desktop/git';
+import {
+  addNote,
+  compileMemory,
+  memoryStatus,
+  reviewNote,
+  saveMemory,
+} from '@viber-desktop/memory';
 import type { AdapterHost } from './adapter-host.js';
 import type { AppRunner } from './app-runner.js';
 import { pickArena, planArena, startArena } from './arena.js';
@@ -117,7 +127,10 @@ import { policyStatus, savePolicy, testCommand } from './policy-rules.js';
 import { saveSetup, setupStatus } from './project-setup.js';
 import { suggestions } from './proposals.js';
 import { createPullRequest } from './pull-request.js';
+import type { PullWatcher } from './pull-watch.js';
 import { sendReview, startReview } from './review.js';
+import type { Sandboxes } from './sandbox.js';
+import { readSettings, saveSettings } from './settings.js';
 import type { Team } from './team.js';
 import type { Terminals } from './terminals.js';
 import { fingerprint, requireTrust } from './trust.js';
@@ -136,6 +149,8 @@ export interface RpcRouterDeps {
   apps: AppRunner;
   terminals: Terminals;
   team: Team;
+  sandboxes: Sandboxes;
+  pulls: PullWatcher;
   worktreesDir: string;
   storage: SqliteCoreStorage;
   eventStore: EventStore;
@@ -150,7 +165,7 @@ export class RpcRouter {
 
   async dispatch(client: RpcClientContext, method: string, rawParams: unknown): Promise<unknown> {
     if (!(method in RPC_METHOD_SCOPES)) {
-      throw new DumenError('NOT_FOUND', `Unknown RPC method: ${method}`, { method });
+      throw new ViberError('NOT_FOUND', `Unknown RPC method: ${method}`, { method });
     }
     const requiredScope = RPC_METHOD_SCOPES[method as RpcMethodName];
     assertScope(client.auth, requiredScope);
@@ -162,7 +177,7 @@ export class RpcRouter {
     }): T => {
       const res = schema.safeParse(rawParams ?? {});
       if (!res.success) {
-        throw new DumenError('VALIDATION', `Invalid params for ${method}`, {
+        throw new ViberError('VALIDATION', `Invalid params for ${method}`, {
           issues: res.error.issues,
         });
       }
@@ -193,7 +208,7 @@ export class RpcRouter {
       const { threadId } = parse(ThreadGetParamsSchema);
       const thread = this.ctx.storage.getThread(threadId);
       if (thread?.role === 'reviewer' && !['thread.archive', 'thread.unarchive'].includes(method))
-        throw new DumenError('INVALID_STATE', 'Review sessions are single use');
+        throw new ViberError('INVALID_STATE', 'Review sessions are single use');
       if (
         thread?.origin === 'arena' &&
         method === 'thread.archive' &&
@@ -201,9 +216,9 @@ export class RpcRouter {
           .listPipelines('arena')
           .some((r) => r.id === thread.runId && r.state === 'comparing')
       )
-        throw new DumenError('INVALID_STATE', 'Select a winner first');
+        throw new ViberError('INVALID_STATE', 'Select a winner first');
       if (thread && this.snapshotLocks.has(thread.workspace.path))
-        throw new DumenError('INVALID_STATE', 'Snapshot operation in progress');
+        throw new ViberError('INVALID_STATE', 'Snapshot operation in progress');
       if (
         thread?.runId &&
         this.ctx.storage
@@ -214,7 +229,7 @@ export class RpcRouter {
               !['needs_human', 'final_review', 'aborted'].includes(r.state),
           )
       )
-        throw new DumenError('INVALID_STATE', 'Pipeline controls this workspace');
+        throw new ViberError('INVALID_STATE', 'Pipeline controls this workspace');
     }
     switch (method) {
       case 'review.cross':
@@ -228,9 +243,9 @@ export class RpcRouter {
         const source = this.ctx.storage.getThread(threadId);
         const targetRef = this.ctx.storage.listTurns(threadId).at(-1)?.id;
         if (source?.status !== 'idle' || !targetRef)
-          throw new DumenError('INVALID_STATE', 'Wait until the task has finished');
+          throw new ViberError('INVALID_STATE', 'Wait until the task has finished');
         const ts = this.ctx.orchestratorDeps.now();
-        let comment: import('@dumen/contracts').Comment;
+        let comment: import('@viber-desktop/contracts').Comment;
         if (method === 'comment.create') {
           const p = parse(CommentCreateParamsSchema);
           if (
@@ -240,7 +255,7 @@ export class RpcRouter {
             !p.startLine ||
             (p.endLine && p.endLine < p.startLine)
           )
-            throw new DumenError('VALIDATION', 'Select a current file and line');
+            throw new ViberError('VALIDATION', 'Select a current file and line');
           comment = {
             ...p,
             id: this.ctx.orchestratorDeps.createId('cmt'),
@@ -253,9 +268,9 @@ export class RpcRouter {
           const old = this.ctx.storage
             .listComments(threadId)
             .find((c) => c.id === p.commentId && c.status === 'draft' && c.targetRef === targetRef);
-          if (!old) throw new DumenError('INVALID_STATE', 'Draft unavailable');
+          if (!old) throw new ViberError('INVALID_STATE', 'Draft unavailable');
           if (method === 'comment.update' && (!p.body || old.author !== 'user'))
-            throw new DumenError('VALIDATION', 'Only personal draft comments are editable');
+            throw new ViberError('VALIDATION', 'Only personal draft comments are editable');
           comment =
             method === 'comment.delete'
               ? { ...old, status: 'dismissed' }
@@ -299,14 +314,14 @@ export class RpcRouter {
             ? parse(RestorePartSchema)
             : undefined;
         if (part && (part.hunk !== undefined) !== (method === 'diff.revertHunk'))
-          throw new DumenError('VALIDATION', 'Invalid hunk');
+          throw new ViberError('VALIDATION', 'Invalid hunk');
         const params =
           method === 'checkpoint.restore'
             ? parse(CheckpointRestoreParamsSchema)
             : parse(CheckpointCreateParamsSchema);
         const thread = this.ctx.storage.getThread(params.threadId);
         if (thread?.workspace.mode !== 'worktree' || thread.status === 'archived')
-          throw new DumenError('INVALID_STATE', 'Active worktree required');
+          throw new ViberError('INVALID_STATE', 'Active worktree required');
         const path = thread.workspace.path;
         if (
           this.ctx.storage
@@ -317,13 +332,13 @@ export class RpcRouter {
                 ['running', 'awaiting_approval', 'preparing'].includes(t.status),
             )
         )
-          throw new DumenError('INVALID_STATE', 'Workspace is busy');
+          throw new ViberError('INVALID_STATE', 'Workspace is busy');
         const target =
           'checkpointId' in params
             ? this.ctx.storage.listCheckpoints(thread.id).find((p) => p.id === params.checkpointId)
             : undefined;
         if (method === 'checkpoint.restore' && !target)
-          throw new DumenError('NOT_FOUND', 'Checkpoint unavailable');
+          throw new ViberError('NOT_FOUND', 'Checkpoint unavailable');
         this.snapshotLocks.add(path);
         try {
           await verifyWorktree(thread);
@@ -380,7 +395,7 @@ export class RpcRouter {
           thread.archivedAt ||
           !['idle', 'error', 'interrupted'].includes(thread.status)
         )
-          throw new DumenError('INVALID_STATE', 'Wait until the task has stopped');
+          throw new ViberError('INVALID_STATE', 'Wait until the task has stopped');
         const path = thread.workspace.path;
         if (
           this.snapshotLocks.has(path) ||
@@ -392,7 +407,7 @@ export class RpcRouter {
                 ['running', 'preparing', 'awaiting_approval'].includes(t.status),
             )
         )
-          throw new DumenError('INVALID_STATE', 'Workspace busy');
+          throw new ViberError('INVALID_STATE', 'Workspace busy');
         this.snapshotLocks.add(path);
         try {
           if (thread.workspace.mode === 'worktree') await verifyWorktree(thread);
@@ -406,7 +421,7 @@ export class RpcRouter {
         const thread = this.ctx.storage.getThread(threadId);
         const project = thread && this.ctx.storage.getProject(thread.projectId);
         if (!project || thread.workspace.mode !== 'worktree' || thread.role === 'reviewer')
-          throw new DumenError('INVALID_STATE', 'Worktree required');
+          throw new ViberError('INVALID_STATE', 'Worktree required');
         const paths = [thread.workspace.path, project.rootPath];
         const busy = ['running', 'preparing', 'awaiting_approval'];
         if (
@@ -415,7 +430,7 @@ export class RpcRouter {
             .listThreads()
             .some((x) => paths.includes(x.workspace.path) && busy.includes(x.status))
         )
-          throw new DumenError('INVALID_STATE', 'Workspace busy');
+          throw new ViberError('INVALID_STATE', 'Workspace busy');
         for (const path of paths) this.snapshotLocks.add(path);
         try {
           return await applyToProject(thread, project.rootPath, this.ctx.orchestratorDeps.now());
@@ -429,11 +444,30 @@ export class RpcRouter {
         const path = this.ctx.storage.getThread(threadId)?.workspace.path;
         const { remote } = path ? await gitInfo(path) : {};
         if (!path || !remote)
-          throw new DumenError('GIT_ERROR', 'This project has no remote repository');
+          throw new ViberError('GIT_ERROR', 'This project has no remote repository');
         const pushed = await pushBranch(path, remote, branch);
-        if (method === 'git.push') return pushed;
-        return createPullRequest(path, pushed, parse(GitCreatePrParamsSchema));
+        if (method === 'git.push') {
+          await this.ctx.pulls.pushed(threadId);
+          return pushed;
+        }
+        const pull = await createPullRequest(path, pushed, parse(GitCreatePrParamsSchema));
+        if (pull.created) await this.ctx.pulls.track(threadId, pull.url, branch);
+        return pull;
       }
+      case 'pull.configure': {
+        const { threadId, autoFix } = parse(PullConfigureParamsSchema);
+        return this.ctx.pulls.configure(threadId, autoFix);
+      }
+      case 'pull.refresh':
+        return this.ctx.pulls.refresh(parse(ThreadGetParamsSchema).threadId);
+      case 'settings.get':
+        return readSettings(this.ctx.homeDir);
+      case 'settings.set':
+        return saveSettings(this.ctx.homeDir, parse(AppSettingsSchema));
+      case 'sandbox.status':
+        return this.ctx.sandboxes.status();
+      case 'sandbox.setup':
+        return this.ctx.sandboxes.setUp();
       case 'app.status':
         return this.ctx.apps.status(parse(ThreadGetParamsSchema).threadId);
       case 'app.start': {
@@ -448,7 +482,7 @@ export class RpcRouter {
       case 'terminal.open': {
         const { threadId, cols, rows } = parse(TerminalOpenParamsSchema);
         const cwd = this.ctx.storage.getThread(threadId)?.workspace.path;
-        if (!cwd || !existsSync(cwd)) throw new DumenError('NOT_FOUND', 'Workspace unavailable');
+        if (!cwd || !existsSync(cwd)) throw new ViberError('NOT_FOUND', 'Workspace unavailable');
         return this.ctx.terminals.open(client, threadId, { cwd, cols, rows });
       }
       case 'terminal.input': {
@@ -468,7 +502,7 @@ export class RpcRouter {
       case 'diff.preview': {
         const p = parse(DiffGetParamsSchema);
         const thread = this.ctx.storage.getThread(p.threadId);
-        if (!thread) throw new DumenError('NOT_FOUND', 'Thread not found');
+        if (!thread) throw new ViberError('NOT_FOUND', 'Thread not found');
         const root = thread.workspace.path;
         const local = thread.workspace.mode !== 'worktree';
         // The project folder has no snapshots of its own. Its last commit is the comparison.
@@ -478,7 +512,7 @@ export class RpcRouter {
           const from = points.find((c) => c.id === p.from || c.commitSha === p.from);
           const to = points.find((c) => c.id === p.to || c.commitSha === p.to);
           if (!from || !to)
-            throw new DumenError('NOT_FOUND', 'Select two checkpoints for this task');
+            throw new ViberError('NOT_FOUND', 'Select two checkpoints for this task');
           return preview(thread, from.commitSha, to.commitSha);
         }
         if (local || p.scope === 'uncommitted') {
@@ -498,7 +532,7 @@ export class RpcRouter {
       case 'worktree.overlaps': {
         const { projectId } = parse(ProjectArchiveParamsSchema);
         if (!this.ctx.storage.getProject(projectId))
-          throw new DumenError('NOT_FOUND', 'Unknown project');
+          throw new ViberError('NOT_FOUND', 'Unknown project');
         return scanOverlaps(this.ctx.storage.listThreads({ projectId }));
       }
       case 'worktree.gc': {
@@ -537,11 +571,12 @@ export class RpcRouter {
       case 'memory.proposals.accept':
       case 'memory.proposals.reject':
       case 'memory.status':
+      case 'memory.reviewNote':
       case 'memory.compile':
       case 'memory.save': {
         const { projectId } = parse(ProjectArchiveParamsSchema);
         const project = this.ctx.storage.getProject(projectId);
-        if (!project || project.archivedAt) throw new DumenError('NOT_FOUND', 'Unknown project');
+        if (!project || project.archivedAt) throw new ViberError('NOT_FOUND', 'Unknown project');
         const root = project.rootPath;
         if (method === 'memory.proposals.list')
           return [...suggestions(this.ctx.storage, projectId).pending.values()];
@@ -556,7 +591,7 @@ export class RpcRouter {
                 ['running', 'awaiting_approval', 'preparing'].includes(t.status),
             )
         )
-          throw new DumenError('INVALID_STATE', 'Project workspace is busy');
+          throw new ViberError('INVALID_STATE', 'Project workspace is busy');
         const params = method === 'memory.save' ? parse(MemorySaveSchema) : undefined;
         const revision = params?.revision ?? parse(MemoryRevisionSchema).revision;
         try {
@@ -569,14 +604,9 @@ export class RpcRouter {
             const accept = method === 'memory.proposals.accept';
             if (accept) {
               if (!document) throw Error('Select a document');
-              const line = '- ' + note.text,
-                old = status[document];
-              if (!old.split(/\r?\n/).includes(line))
-                status = saveMemory(root, {
-                  revision,
-                  document,
-                  text: old + (old && !old.endsWith('\n') ? '\n' : '') + line + '\n',
-                });
+              const { text, anchor, threadId } = note;
+              const from = this.ctx.storage.getThread(threadId)?.workspace.path;
+              status = addNote(root, { revision, document, text, anchor }, from);
             }
             await this.ctx.eventStore.commit({
               events: [
@@ -598,6 +628,7 @@ export class RpcRouter {
             });
             return status;
           }
+          if (method === 'memory.reviewNote') return reviewNote(root, parse(NoteReviewSchema));
           if (params) return saveMemory(root, params);
           const { status, files } = compileMemory(root, revision);
           await this.ctx.eventStore.commit({
@@ -612,7 +643,7 @@ export class RpcRouter {
           });
           return status;
         } catch (err) {
-          throw new DumenError(
+          throw new ViberError(
             'INVALID_STATE',
             err instanceof Error ? err.message : 'Memory update failed',
           );
@@ -623,7 +654,7 @@ export class RpcRouter {
       case 'policy.test': {
         const { projectId } = parse(ProjectArchiveParamsSchema);
         const project = this.ctx.storage.getProject(projectId);
-        if (!project || project.archivedAt) throw new DumenError('NOT_FOUND', 'Unknown project');
+        if (!project || project.archivedAt) throw new ViberError('NOT_FOUND', 'Unknown project');
         const { homeDir } = this.ctx;
         if (method === 'policy.test')
           return testCommand(homeDir, project.rootPath, parse(PolicyTestSchema).command);
@@ -637,10 +668,10 @@ export class RpcRouter {
       case 'setup.save': {
         const { projectId } = parse(ProjectArchiveParamsSchema);
         const project = this.ctx.storage.getProject(projectId);
-        if (!project || project.archivedAt) throw new DumenError('NOT_FOUND', 'Unknown project');
+        if (!project || project.archivedAt) throw new ViberError('NOT_FOUND', 'Unknown project');
         if (method === 'setup.save') {
-          const { revision, commands, copy } = parse(SetupSaveSchema);
-          saveSetup(project.rootPath, revision, { commands, copy });
+          const { revision, commands, verify, copy } = parse(SetupSaveSchema);
+          saveSetup(project.rootPath, revision, { commands, verify, copy });
         }
         return setupStatus(project.rootPath);
       }
@@ -648,7 +679,7 @@ export class RpcRouter {
         const params = parse(SetupResumeSchema);
         const thread = this.ctx.storage.getThread(params.threadId);
         if (params.skip && thread && !existsSync(thread.workspace.path))
-          throw new DumenError('INVALID_STATE', 'The task directory does not exist yet');
+          throw new ViberError('INVALID_STATE', 'The task directory does not exist yet');
         const { decision, turn } = decideResumeSetup(
           this.ctx.adapterHost.buildStateView(params.threadId),
           params,
@@ -661,12 +692,12 @@ export class RpcRouter {
       case 'project.trust': {
         const { projectId } = parse(ProjectArchiveParamsSchema);
         const project = this.ctx.storage.getProject(projectId);
-        if (!project) throw new DumenError('NOT_FOUND', 'Unknown project');
+        if (!project) throw new ViberError('NOT_FOUND', 'Unknown project');
         const info = fingerprint(project.rootPath);
         if (method === 'project.trust') {
           const payload = parse(TrustParamsSchema);
           if (payload.fingerprint !== info.fingerprint)
-            throw new DumenError('INVALID_STATE', 'Configuration changed');
+            throw new ViberError('INVALID_STATE', 'Configuration changed');
           await this.ctx.eventStore.commit({
             events: [
               {
@@ -749,7 +780,7 @@ export class RpcRouter {
         const candidate = resolve(params.rootPath);
         const rootPath = existsSync(candidate) ? realpathSync.native(candidate) : candidate;
         if (!existsSync(rootPath) || !statSync(rootPath).isDirectory()) {
-          throw new DumenError('VALIDATION', 'Project rootPath does not exist', {
+          throw new ViberError('VALIDATION', 'Project rootPath does not exist', {
             rootPath,
           });
         }
@@ -814,7 +845,7 @@ export class RpcRouter {
         const project = this.ctx.storage.getProject(projectId);
         const thread = threadId ? this.ctx.storage.getThread(threadId) : null;
         if (!project || project.archivedAt || (threadId && thread?.projectId !== projectId))
-          throw new DumenError('NOT_FOUND', 'Workspace unavailable');
+          throw new ViberError('NOT_FOUND', 'Workspace unavailable');
         const root = thread?.workspace.path ?? project.rootPath;
         if (method === 'file.search') return findFiles(root, parse(FileQuerySchema).query);
         if (method === 'file.read') return readSource(root, parse(FileReadSchema).path);
@@ -858,7 +889,7 @@ export class RpcRouter {
       case 'provider.commands': {
         const { provider, projectId } = parse(ProviderCommandsParamsSchema);
         const project = this.ctx.storage.getProject(projectId);
-        if (!project) throw new DumenError('NOT_FOUND', 'Project not found');
+        if (!project) throw new ViberError('NOT_FOUND', 'Project not found');
         try {
           // The provider reads the project's own files, so they need to be reviewed first.
           if (provider !== 'mock')
@@ -879,7 +910,7 @@ export class RpcRouter {
         const params = parse(ThreadGetParamsSchema);
         const thread = this.ctx.storage.getThread(params.threadId);
         if (!thread) {
-          throw new DumenError('NOT_FOUND', 'Thread not found', {
+          throw new ViberError('NOT_FOUND', 'Thread not found', {
             threadId: params.threadId,
           });
         }
@@ -903,15 +934,15 @@ export class RpcRouter {
           source.archivedAt ||
           !['idle', 'error', 'interrupted'].includes(source.status)
         )
-          throw new DumenError('INVALID_STATE', 'Select an inactive standalone thread');
+          throw new ViberError('INVALID_STATE', 'Select an inactive standalone thread');
         const project = this.ctx.storage.getProject(source.projectId);
-        if (!project || project.archivedAt) throw new DumenError('NOT_FOUND', 'Unknown project');
+        if (!project || project.archivedAt) throw new ViberError('NOT_FOUND', 'Unknown project');
         if ((p.toProvider === 'mock') !== (source.provider === 'mock'))
-          throw new DumenError('POLICY_DENIED', 'Keep demo and live work separate');
+          throw new ViberError('POLICY_DENIED', 'Keep demo and live work separate');
         this.ctx.adapterHost.getAdapter(p.toProvider);
         const policy = source.policy === 'read_only' ? 'read_only' : 'supervised';
         if (p.toProvider === 'acp' && policy === 'read_only')
-          throw new DumenError('POLICY_DENIED', 'Read-only provider required');
+          throw new ViberError('POLICY_DENIED', 'Read-only provider required');
         if (p.toProvider !== 'mock')
           requireTrust(
             source.workspace.path,
@@ -950,26 +981,26 @@ export class RpcRouter {
         const params = parse(ThreadStartParamsSchema);
         const project = this.ctx.storage.getProject(params.projectId);
         if (!project) {
-          throw new DumenError('NOT_FOUND', 'Project not found', {
+          throw new ViberError('NOT_FOUND', 'Project not found', {
             projectId: params.projectId,
           });
         }
         if (params.provider !== 'mock')
           requireTrust(project.rootPath, this.ctx.storage.trustedFingerprint(project.id));
         this.ctx.adapterHost.getAdapter(params.provider);
-        if (params.provider !== 'mock' && (params.policy === 'full' || params.policy === 'auto'))
-          throw new DumenError('POLICY_DENIED', 'Unsupported policy');
+        if (params.provider !== 'mock' && params.policy === 'full')
+          throw new ViberError('POLICY_DENIED', 'Unsupported policy');
         if (
           params.provider === 'acp' &&
           ((params.acpAgent && params.acpAgent !== 'agy') || params.policy === 'read_only')
         )
-          throw new DumenError('POLICY_DENIED', 'Antigravity cannot work read-only');
+          throw new ViberError('POLICY_DENIED', 'Antigravity cannot work read-only');
         const workspaceMode =
           params.workspaceMode ??
           (params.provider === 'mock' && !params.team ? 'local' : 'worktree');
         if (params.team) {
           if (workspaceMode !== 'worktree')
-            throw new DumenError('INVALID_STATE', 'A team needs a task with its own worktree');
+            throw new ViberError('INVALID_STATE', 'A team needs a task with its own worktree');
           this.ctx.team.check(
             { provider: params.provider, policy: params.policy ?? 'supervised' },
             params.team,
@@ -991,7 +1022,7 @@ export class RpcRouter {
                 ? join(this.ctx.worktreesDir, project.id, threadId)
                 : project.rootPath,
             threadId,
-            branch: workspaceMode === 'worktree' ? 'dumen/' + threadId : undefined,
+            branch: workspaceMode === 'worktree' ? 'viber-desktop/' + threadId : undefined,
             baseRef: params.baseRef,
             policy: params.policy ?? 'supervised',
             network: params.network,
@@ -1012,7 +1043,7 @@ export class RpcRouter {
         const provider = params.provider ?? thread?.provider;
         if (params.provider) this.ctx.adapterHost.getAdapter(params.provider);
         if (provider === 'acp' && policy === 'read_only')
-          throw new DumenError('POLICY_DENIED', 'Antigravity cannot work read-only');
+          throw new ViberError('POLICY_DENIED', 'Antigravity cannot work read-only');
         const team = params.team ?? (params.team === undefined ? thread?.team : undefined);
         if (thread && policy && team) this.ctx.team.check({ ...thread, policy }, team);
         const res = await this.ctx.eventStore.commit(
@@ -1028,9 +1059,9 @@ export class RpcRouter {
       case 'thread.fork': {
         const { threadId, beforeTurnId } = parse(ThreadForkParamsSchema);
         const thread = this.ctx.storage.getThread(threadId);
-        if (!thread) throw new DumenError('NOT_FOUND', 'Thread not found', { threadId });
+        if (!thread) throw new ViberError('NOT_FOUND', 'Thread not found', { threadId });
         if (['preparing', 'running', 'awaiting_approval'].includes(thread.status))
-          throw new DumenError('INVALID_STATE', 'Workspace busy');
+          throw new ViberError('INVALID_STATE', 'Workspace busy');
         return forkThread(this.ctx, thread, beforeTurnId);
       }
 
@@ -1083,7 +1114,7 @@ export class RpcRouter {
         const params = parse(TurnSteerParamsSchema);
         const thread = this.ctx.storage.getThread(params.threadId);
         if (!thread) {
-          throw new DumenError('NOT_FOUND', 'Thread not found', {
+          throw new ViberError('NOT_FOUND', 'Thread not found', {
             threadId: params.threadId,
           });
         }
@@ -1102,6 +1133,12 @@ export class RpcRouter {
         );
         await this.ctx.eventStore.commit(decision);
         return { steered };
+      }
+
+      case 'thread.warm': {
+        const { threadId, planOnly } = parse(ThreadWarmParamsSchema);
+        await this.ctx.adapterHost.warm(threadId, planOnly);
+        return { ok: true };
       }
 
       case 'turn.interrupt': {
@@ -1125,7 +1162,7 @@ export class RpcRouter {
       case 'git.init': {
         const { projectId } = parse(GitInitParamsSchema);
         const project = this.ctx.storage.getProject(projectId);
-        if (!project || project.archivedAt) throw new DumenError('NOT_FOUND', 'Project not found');
+        if (!project || project.archivedAt) throw new ViberError('NOT_FOUND', 'Project not found');
         return (method === 'git.info' ? gitInfo : initRepository)(project.rootPath);
       }
 
@@ -1168,7 +1205,7 @@ export class RpcRouter {
       }
 
       default:
-        throw new DumenError('NOT_FOUND', `Method not yet implemented: ${method}`, {
+        throw new ViberError('NOT_FOUND', `Method not yet implemented: ${method}`, {
           method,
         });
     }

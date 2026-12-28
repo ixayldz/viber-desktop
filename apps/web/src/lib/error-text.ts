@@ -1,4 +1,4 @@
-import { QUOTA_EXHAUSTED } from '@dumen/contracts';
+import { QUOTA_EXHAUSTED } from '@viber-desktop/contracts';
 import i18next from 'i18next';
 
 // The daemon reports in English. These are the messages a person can meet in daily use.
@@ -6,6 +6,30 @@ import i18next from 'i18next';
 export const turkish: Record<string, string> = {
   PROVIDER_QUOTA_EXHAUSTED:
     'Bu modelin kotası doldu. Yenilenmesini bekleyebilir veya başka bir modelle devam edebilirsin.',
+  'Sandbox setup did not finish':
+    'Kurulum tamamlanmadı. Açılan Windows penceresinde izin verip yeniden dene.',
+  'The sandbox needs Codex and Git for Windows':
+    'Korumalı alan için Codex ve Git for Windows kurulu olmalı.',
+  'The checks still fail after 3 automatic fixes':
+    'Üç düzeltmeden sonra da kontroller geçmedi. Otomatik düzeltme kapatıldı.',
+  'The automatic fix was stopped': 'Düzeltme yarıda kaldı. Otomatik düzeltme kapatıldı.',
+  "The fix did not pass the project's own checks and was not pushed":
+    'Düzeltme projenin kendi kontrollerinden geçmedi, bu yüzden gönderilmedi.',
+  'The model found nothing to change': 'Model değiştirecek bir şey bulmadı. Yanıtına bak.',
+  'The fix changes a workflow or a secret file. Review it before you push it':
+    'Düzeltme bir workflow veya gizli dosyayı değiştiriyor. İnceleyip kendin gönder.',
+  'The task has changes that are not in the pull request yet':
+    'Görevde PR’a gönderilmemiş değişiklikler var. Önce onları gönder.',
+  'The branch has newer commits on GitHub than this task':
+    'GitHub’daki dalda bu görevde olmayan commit’ler var.',
+  'A team needs at least one member that does the work':
+    'Ekipte işi yapan en az bir model olmalı. Yalnızca doğrulayıcı yetmez.',
+  'The code of this note no longer exists':
+    'Bu notun bağlı olduğu kod artık yok. Notu silebilirsin.',
+  'This task has no pull request': 'Bu görevin PR’ı yok.',
+  'Automatic fixes need a task with its own folder':
+    'Otomatik düzeltme, kendi klasöründe çalışan ve dosya değiştirebilen görevlerde kullanılabilir.',
+  'GitHub: {name}': 'GitHub durumu okunamadı: {name}',
   'File too large': 'Dosya 20 MB sınırını aşıyor.',
   'Upload failed': 'Dosya yüklenemedi. Klasör eklenemez, dosyaları tek tek seç.',
   'Another thread is already running on this workspace path':
@@ -92,7 +116,7 @@ export const turkish: Record<string, string> = {
   'Project memory exceeds 150 lines': 'Proje özeti 150 satırı geçiyor.',
   'Memory exceeds 12 KiB': 'Hafıza 12 KB sınırını geçiyor.',
   'ChatGPT session required. Run codex login': 'Codex oturumu kapalı. Ayarlar’dan giriş yap.',
-  'WebSocket connection failed': 'Dümen motoruna bağlanılamadı.',
+  'WebSocket connection failed': 'Viber Desktop motoruna bağlanılamadı.',
   'WebSocket closed': 'Bağlantı koptu. Yeniden bağlanılıyor.',
   'Not connected to daemon': 'Bağlantı koptu. Yeniden bağlanılıyor.',
   Disconnected: 'Bağlantı koptu. Yeniden bağlanılıyor.',

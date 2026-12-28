@@ -1,12 +1,35 @@
+import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { DumenError, type RpcScope } from '@dumen/contracts';
-import type { TokenStore, VerifiedToken } from '@dumen/db';
-import type { DumenPaths } from './paths.js';
+import { userInfo } from 'node:os';
+import { join } from 'node:path';
+import { type RpcScope, ViberError } from '@viber-desktop/contracts';
+import type { TokenStore, VerifiedToken } from '@viber-desktop/db';
+import type { ViberPaths } from './paths.js';
 
-export function ensureLocalToken(paths: DumenPaths, tokenStore: TokenStore): string {
+// The home folder may let other accounts read, such as the one that sandboxed commands run under.
+// With this file they could answer their own permission requests.
+export function onlyForMe(path: string) {
+  if (process.platform !== 'win32') return chmodSync(path, 0o600);
+  const icacls = (...args: string[]) =>
+    spawnSync(join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'icacls.exe'), args, {
+      windowsHide: true,
+      stdio: 'ignore',
+    });
+  const { USERDOMAIN } = process.env;
+  const { username } = userInfo();
+  const me = USERDOMAIN ? `${USERDOMAIN}\\${username}` : username;
+  icacls(path, '/inheritance:r', '/grant:r', `${me}:F`, '/grant:r', '*S-1-5-18:F');
+  try {
+    readFileSync(path);
+  } catch {
+    icacls(path, '/reset');
+  }
+}
+export function ensureLocalToken(paths: ViberPaths, tokenStore: TokenStore): string {
   if (existsSync(paths.localTokenPath)) {
     const existing = readFileSync(paths.localTokenPath, 'utf8').trim();
     if (existing.length > 0 && tokenStore.verifyToken(existing)) {
+      onlyForMe(paths.localTokenPath);
       return existing;
     }
   }
@@ -15,9 +38,9 @@ export function ensureLocalToken(paths: DumenPaths, tokenStore: TokenStore): str
   const { rawToken } = tokenStore.createToken('local-daemon', allScopes);
   writeFileSync(paths.localTokenPath, rawToken, { encoding: 'utf8', mode: 0o600 });
   try {
-    chmodSync(paths.localTokenPath, 0o600);
+    onlyForMe(paths.localTokenPath);
   } catch {
-    // Best-effort on Windows
+    // The sandbox checks this itself and stays closed.
   }
   return rawToken;
 }
@@ -35,7 +58,7 @@ export class AuthRateLimiter {
     const recent = (this.failures.get(ip) ?? []).filter((ts) => ts > cutoff);
     this.failures.set(ip, recent);
     if (recent.length >= this.maxFailuresPerMinute) {
-      throw new DumenError(
+      throw new ViberError(
         'UNAUTHORIZED',
         'Too many failed authentication attempts; try again in 1 minute',
       );
@@ -64,10 +87,10 @@ export function extractBearerToken(authHeader: string | string[] | undefined): s
 
 export function assertScope(auth: VerifiedToken | null, requiredScope: RpcScope | null): void {
   if (!auth) {
-    throw new DumenError('UNAUTHORIZED', 'Authentication required');
+    throw new ViberError('UNAUTHORIZED', 'Authentication required');
   }
   if (requiredScope && !auth.scopes.includes(requiredScope)) {
-    throw new DumenError('FORBIDDEN_SCOPE', `Missing required scope: ${requiredScope}`, {
+    throw new ViberError('FORBIDDEN_SCOPE', `Missing required scope: ${requiredScope}`, {
       requiredScope,
     });
   }

@@ -1,0 +1,300 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Viber Desktop: Claude, GPT ve Gemini aynı ekipte</title>
+<meta name="description" content="Claude, GPT ve Gemini'yi tek pencerede, aynı ekipte çalıştıran ücretsiz ve açık kaynak Windows uygulaması. Kendi aboneliklerinle çalışır.">
+<meta property="og:title" content="Viber Desktop">
+<meta property="og:description" content="Claude, GPT ve Gemini aynı ekipte. Ücretsiz ve açık kaynak Windows uygulaması.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://ixayldz.github.io/viber-desktop/">
+<meta property="og:image" content="https://ixayldz.github.io/viber-desktop/img/ekip.webp">
+<meta name="theme-color" content="#08302b">
+<link rel="icon" href="viber-desktop.svg">
+<style>
+:root{color-scheme:light dark;--deep:#08302b;--deeper:#052420;--mint:#5be0c3;--foam:#d7f4eb;--bg:light-dark(#fff,#0d1513);--ink:light-dark(#0f211e,#e9f3f0);--soft:light-dark(#4a605b,#a3b8b2);--line:light-dark(#cfdfda,#263b36);--field:light-dark(#d7f4eb,#0f2823);--link:light-dark(#0a6b5a,#5be0c3);--claude:#e38a66;--gpt:#c9d2ce;--gemini:#93a8ff}
+*{box-sizing:border-box;min-width:0}
+html{scroll-behavior:smooth;scroll-padding-top:76px}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,sans-serif;line-height:1.08;margin:0;text-wrap:balance;letter-spacing:-.018em}
+h1{font-size:clamp(38px,6vw,68px);font-weight:700}
+h2{font-size:clamp(29px,3.8vw,44px);font-weight:700}
+h3{font-size:22px;font-weight:650;line-height:1.25;letter-spacing:-.008em}
+p{margin:0;max-width:62ch;text-wrap:pretty}
+a{color:var(--link);text-underline-offset:3px}
+img{display:block;max-width:100%;height:auto}
+code{font:.9em/1.4 "Cascadia Mono",Consolas,ui-monospace,monospace;overflow-wrap:anywhere}
+:focus-visible{outline:3px solid var(--mint);outline-offset:3px;border-radius:6px}
+.wide{width:min(1200px,100% - max(10vw,32px));margin-inline:auto}
+.band{padding-block:clamp(56px,8vw,112px)}
+.lead{font-size:clamp(18px,1.6vw,20px);color:var(--soft);margin-top:18px}
+.btn{display:inline-flex;align-items:center;gap:10px;min-height:52px;padding:0 24px;border-radius:12px;background:var(--mint);color:#05201b;font-weight:650;text-decoration:none}
+.btn:hover{background:#7cebd2}
+.btn svg{width:20px;height:20px}
+.btn.quiet{background:none;color:#eafaf5;box-shadow:inset 0 0 0 1.5px #ffffff59}
+.btn.quiet:hover{background:#ffffff17}
+
+.top{position:sticky;top:0;z-index:5;background:var(--deep);color:#eafaf5}
+.top .wide{display:flex;align-items:center;gap:clamp(14px,2.4vw,32px);min-height:64px}
+.top a{color:inherit;text-decoration:none;font-size:15.5px;padding-block:10px}
+.top a:hover{text-decoration:underline}
+.brand{display:flex;align-items:center;gap:10px;font-weight:700;font-size:19px!important;margin-right:auto}
+.brand img{width:30px}
+.top .btn{min-height:42px;padding:0 18px;border-radius:10px;color:#05201b}
+.top .btn:hover{text-decoration:none}
+
+.hero{position:relative;background:linear-gradient(var(--deep),var(--deeper));color:#eafaf5;overflow:hidden;padding-top:clamp(44px,7vw,92px)}
+.hero>svg{position:absolute;inset:0 0 auto;width:100%;height:560px;opacity:.5;-webkit-mask:linear-gradient(90deg,#0000 48%,#000 68%);mask:linear-gradient(90deg,#0000 48%,#000 68%)}
+.hero .wide{position:relative}
+.hero p{color:#b9dcd3}
+.acts{display:flex;flex-wrap:wrap;gap:12px;margin-top:30px}
+.fine{font-size:15px;margin-top:16px}
+.shot{margin:clamp(36px,5vw,64px) auto 0;border-radius:14px 14px 0 0;overflow:hidden;box-shadow:0 0 0 1px #ffffff2b,0 -18px 90px #5be0c32e}
+.shot img{width:100%}
+
+.crew{background:var(--field)}
+.crew .wide{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(28px,5vw,72px);align-items:center}
+.pick{border:0;padding:0;margin:26px 0 0;display:flex;flex-wrap:wrap;gap:8px}
+.pick legend{font-weight:650;margin-bottom:10px;padding:0}
+.pick label{position:relative;display:flex;align-items:center;min-height:46px;padding:0 20px;border-radius:10px;background:var(--bg);box-shadow:inset 0 0 0 1px var(--line);cursor:pointer;font-weight:600}
+.pick input{position:absolute;inset:0;opacity:0;cursor:pointer}
+.pick label:has(:checked){background:light-dark(var(--deep),var(--mint));color:light-dark(#eafaf5,#05201b);box-shadow:none}
+.pick label:has(:focus-visible){outline:3px solid var(--link);outline-offset:2px}
+.flow{background:var(--deep);color:#eafaf5;border-radius:18px;padding:clamp(20px,3vw,36px)}
+.node{display:block;border-radius:12px;padding:15px 18px;background:#0f4139;border-left:0;box-shadow:inset 0 0 0 1px #ffffff1f}
+.node b{display:flex;align-items:center;gap:9px;font-size:18px}
+.node b::before{content:"";width:11px;height:11px;border-radius:50%;background:var(--c)}
+.node span{display:block;color:#b9dcd3;font-size:15.5px;margin-top:2px}
+.fork{display:block;width:100%;height:42px}
+.fork path{fill:none;stroke:var(--mint);stroke-width:2;vector-effect:non-scaling-stroke}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+.done{background:var(--mint);color:#05201b;box-shadow:none}
+.done b::before{display:none}
+.done span{color:#0d4338}
+
+.feat{display:grid;gap:clamp(56px,7vw,104px)}
+.row{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:clamp(24px,5vw,72px);align-items:center}
+.row.flip{grid-template-columns:minmax(0,7fr) minmax(0,5fr)}
+.row.flip>div:first-child{order:2}
+.row p{color:var(--soft);margin-top:14px}
+.row figure{margin:0;border-radius:14px;overflow:hidden;background:#101214;box-shadow:0 0 0 1px var(--line),0 24px 60px #0424201f}
+.row figure img{width:100%}
+.log{padding:clamp(18px,3vw,34px);color:#dfe8e5;font:15px/1.9 "Cascadia Mono",Consolas,ui-monospace,monospace}
+.log div{display:grid;grid-template-columns:1.6em minmax(0,1fr)}
+.log i{font-style:normal}
+.bad{color:#ff9d8c}.good{color:var(--mint)}.dim{color:#8fa39d}
+.more{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:34px clamp(24px,4vw,56px);margin:clamp(56px,7vw,96px) 0 0;padding:0;list-style:none}
+.more p{color:var(--soft);font-size:16px;margin-top:6px}
+.more h3{font-size:19px}
+
+.how{background:var(--deep);color:#eafaf5}
+.how .lead,.how p{color:#b9dcd3}
+.how a{color:var(--mint)}
+.steps{list-style:none;counter-reset:adim;margin:clamp(32px,4vw,56px) 0 0;padding:0}
+.steps h3{display:flex;gap:14px}
+.steps h3::before{counter-increment:adim;content:counter(adim);color:var(--mint);min-width:.8em}
+.steps li{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:8px clamp(20px,4vw,56px);padding:24px 0;border-top:1px solid #ffffff2b}
+.steps ul{margin:12px 0 0;padding-left:20px;color:#b9dcd3}
+.steps li li{display:list-item;border:0;padding:2px 0}
+
+.scroll{overflow-x:auto;margin-top:clamp(28px,4vw,48px)}
+table{border-collapse:collapse;width:100%;font-size:16px;line-height:1.45}
+th,td{text-align:left;vertical-align:top;padding:15px 16px;border-top:1px solid var(--line)}
+thead th{border:0;font-size:17px;font-weight:650;padding-bottom:12px}
+tbody th{font-weight:600;color:var(--soft);width:19%}
+td{width:20%}
+.us{background:var(--field);font-weight:600}
+thead .us{border-radius:12px 12px 0 0;font-weight:650}
+tbody tr:last-child .us{border-radius:0 0 12px 12px}
+.src{font-size:15px;color:var(--soft);margin-top:16px;max-width:none}
+.choose{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:clamp(24px,5vw,72px);margin-top:clamp(44px,6vw,80px)}
+.choose p{color:var(--soft);margin-top:12px}
+
+.faq{background:var(--field)}
+.faq .wide{display:grid;grid-template-columns:minmax(0,4fr) minmax(0,8fr);gap:clamp(24px,5vw,72px)}
+details{border-top:1px solid var(--line)}
+details:last-child{border-bottom:1px solid var(--line)}
+summary{cursor:pointer;padding:18px 34px 18px 0;font-weight:650;font-size:18px;list-style:none;position:relative}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";position:absolute;right:6px;top:25px;width:9px;height:9px;border:solid var(--link);border-width:0 2px 2px 0;transform:rotate(45deg)}
+details[open] summary::after{transform:translateY(5px) rotate(225deg)}
+details p{padding:0 0 20px;color:var(--soft)}
+
+.end{background:var(--deeper);color:#eafaf5}
+.end .band{padding-bottom:48px}
+.foot{display:flex;flex-wrap:wrap;gap:10px 28px;margin-top:clamp(48px,7vw,88px);padding-top:24px;border-top:1px solid #ffffff2b;font-size:15px}
+.foot a{color:#eafaf5;padding-block:6px}
+.foot p{flex-basis:100%;max-width:none;color:#9dc2b9}
+
+@media(max-width:860px){.crew .wide,.row,.row.flip,.faq .wide,.choose{grid-template-columns:minmax(0,1fr)}.row.flip>div:first-child{order:0}.more{grid-template-columns:repeat(2,minmax(0,1fr))}.top a:not(.brand,.btn){display:none}.steps li{grid-template-columns:minmax(0,1fr)}
+thead{display:none}table,tbody,tr,td,tbody th{display:block;width:auto}tbody tr{padding:18px 0;border-top:1px solid var(--line)}tbody th{border:0;padding:0 0 8px;color:var(--ink);font-size:18px}td{display:grid;grid-template-columns:9.5em minmax(0,1fr);gap:12px;border:0;padding:7px 12px}td::before{content:attr(data-l);color:var(--soft);font-weight:400}.us{border-radius:10px}tbody tr:last-child .us{border-radius:10px}}
+@media(max-width:560px){.hero>svg{display:none}body{font-size:16px}.more,.two{grid-template-columns:minmax(0,1fr)}.fork{display:none}.flow{display:grid;gap:12px}.hero .btn{width:100%;justify-content:center}.shot{width:auto;margin-inline:16px 0;border-radius:12px 0 0 0}.shot img{width:760px;max-width:none}td{grid-template-columns:7.6em minmax(0,1fr)}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header class="top"><nav class="wide" aria-label="Sayfa">
+  <a class="brand" href="#ust"><img src="viber-desktop.svg" alt="" width="30" height="30">Viber Desktop</a>
+  <a href="#ozellikler">Özellikler</a><a href="#kullanim">Nasıl kullanılır</a><a href="#fark">Farkı</a><a href="https://github.com/ixayldz/viber-desktop">GitHub</a>
+  <a class="btn" href="#indir">İndir</a>
+</nav></header>
+
+<main id="ust">
+<section class="hero">
+  <svg viewBox="0 0 1440 560" preserveAspectRatio="xMidYMin slice" aria-hidden="true" id="waves"></svg>
+  <div class="wide">
+    <h1>Claude, GPT ve Gemini aynı&nbsp;ekipte.</h1>
+    <p class="lead">Viber Desktop üç şirketin kodlama modellerini tek pencerede çalıştırır. Hangisi işi yönetsin, hangisi yazsın, hangisi denetlesin, sen seçersin.</p>
+    <div class="acts">
+      <a class="btn" id="indir" href="https://github.com/ixayldz/viber-desktop/releases/latest/download/ViberDesktop-Windows-x64.zip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 4v11m-5-5 5 5 5-5M5 20h14"/></svg>Windows için indir</a>
+      <a class="btn quiet" href="https://github.com/ixayldz/viber-desktop">Kaynak kodunu gör</a>
+    </div>
+    <p class="fine">Ücretsiz, MIT lisanslı. 64 bit Windows 10 ve 11 için, yaklaşık 9 MB. Modeller kendi aboneliğinle çalışır.</p>
+    <div class="shot"><img src="img/ekip.webp" width="2040" height="1275" alt="Viber Desktop'ta bir ekip görevi: Claude işi ikiye bölmüş, GPT sepet hesabını, Gemini testleri yazmış. Sağda birleşen kod değişiklikleri görünüyor."></div>
+  </div>
+</section>
+
+<section class="crew band"><div class="wide">
+  <div>
+    <h2>Yöneteni sen seç</h2>
+    <p class="lead">Seçtiğin model işi böler, diğerlerine dağıtır ve sonuçları birleştirir. Her worker projenin ayrı bir kopyasında çalışır, birbirlerinin dosyasını bozamazlar.</p>
+    <fieldset class="pick"><legend>Ekibi kim yönetsin?</legend>
+      <label><input type="radio" name="lead" value="0" checked>Claude</label>
+      <label><input type="radio" name="lead" value="1">GPT</label>
+      <label><input type="radio" name="lead" value="2">Gemini</label>
+    </fieldset>
+  </div>
+  <div class="flow" aria-live="polite">
+    <div class="node" id="n0" style="--c:var(--claude)"><b>Claude</b><span>Orkestratör: planlar, dağıtır, birleştirir</span></div>
+    <svg class="fork" viewBox="0 0 100 42" preserveAspectRatio="none" aria-hidden="true"><path d="M50 0V14C50 24 25 18 25 42M50 14C50 24 75 18 75 42"/></svg>
+    <div class="two">
+      <div class="node" id="n1" style="--c:var(--gpt)"><b>GPT</b><span>Worker: kodu yazar</span></div>
+      <div class="node" id="n2" style="--c:var(--gemini)"><b>Gemini</b><span>Doğrular: işi ayrı kopyada dener</span></div>
+    </div>
+    <svg class="fork" viewBox="0 0 100 42" preserveAspectRatio="none" aria-hidden="true"><path d="M25 0C25 24 50 18 50 42M75 0C75 24 50 18 50 42"/></svg>
+    <div class="node done"><b>Projenin kontrolü çalışır</b><span>Sonuca bakıp projeye sen aktarırsın.</span></div>
+  </div>
+</div></section>
+
+<section class="band" id="ozellikler"><div class="wide">
+  <div class="feat">
+    <div class="row"><div>
+      <h2>Sayfan sohbetin yanında açılır</h2>
+      <p>Modelden uygulamayı çalıştırmasını iste, sonucu sağdaki panelde dene. Modeller sayfayı kendileri de açar, tıklar, yazar ve ekran görüntüsünü sohbete koyar.</p>
+    </div><figure><img src="img/onizleme.webp" width="2040" height="1275" loading="lazy" alt="Solda sohbet, sağda çalışan bir kahve dükkânı sayfası ve sepetteki indirim kodu"></figure></div>
+
+    <div class="row flip"><div>
+      <h2>Riskli işi önce sana sorar</h2>
+      <p>Otomatik izinde düzenleme, test ve derleme sorulmadan geçer. Silme, yayınlama ve internet erişimi onayını bekler. Korumalı alanı bir kez kurarsan komutlar internete çıkamaz ve görev klasörünün dışına yazamaz.</p>
+      <p>Her adımda sormasını ya da yalnızca okumasını da seçebilirsin.</p>
+    </div><figure><img src="img/onay.webp" width="807" height="678" loading="lazy" alt="Onay kartı: git push komutu için izin ver, bu görevde hep izin ver, bu projede hep izin ver ve reddet seçenekleri"></figure></div>
+
+    <div class="row"><div>
+      <h2>Testler geçmeden “bitti” demez</h2>
+      <p>Projene <code>npm test</code> gibi bir kontrol ekle. Model dosya değiştirdiğinde kontrol kendiliğinden çalışır. Kalırsa çıktısı modele döner ve en çok üç kez düzeltmesi istenir. Yine kalırsa görev “geçmedi” diye işaretlenir.</p>
+    </div><figure class="log" role="img" aria-label="Kontrol önce kalıyor, model düzeltiyor, kontrol geçiyor">
+      <div><i class="dim">›</i><span>npm test</span></div>
+      <div><i class="bad">✕</i><span class="bad">KIS20 yüzde 20 indirir</span></div>
+      <div><i class="dim">·</i><span class="dim">Kontrol geçmedi, düzeltmesi istendi</span></div>
+      <div><i class="dim">›</i><span>src/cart.js değişti</span></div>
+      <div><i class="dim">›</i><span>npm test</span></div>
+      <div><i class="good">✓</i><span class="good">Doğrulandı: npm test</span></div>
+    </figure></div>
+  </div>
+
+  <ul class="more">
+    <li><h3>Kota bitince durmaz</h3><p>Sırayı ayarlardan seç. Biri dolunca görev, konuşması ve dosyalarıyla sıradaki modele geçer.</p></li>
+    <li><h3>Pull request’i takip eder</h3><p>GitHub kontrolleri sohbette görünür. İstersen kalan kontrolleri ve inceleme yorumlarını modele düzelttirir.</p></li>
+    <li><h3>Satıra not yazarsın</h3><p>Değişikliği satır satır incele, notlarını topluca gönder. Dosyayı ya da tek bir bölümü geri al.</p></li>
+    <li><h3>Ortak hafıza tutar</h3><p>Proje notlarını üç model de okur. Bir not koda bağlıysa, o kod değişince güncelliği sana sorulur.</p></li>
+    <li><h3>Aynı işi yarıştırır</h3><p>Arena’da iki ile dört model aynı noktadan başlar. Sonuçları yan yana görüp birini seçersin.</p></li>
+    <li><h3>Araçların tek yerde durur</h3><p>MCP aracını bir kez ekle, üçü de kullansın. Terminal ve zamanlanmış görevler de içinde.</p></li>
+  </ul>
+</div></section>
+
+<section class="how band" id="kullanim"><div class="wide">
+  <h2>Nasıl kullanılır</h2>
+  <p class="lead">Kurulum sihirbazı yok. ZIP’i çıkar, uygulamayı aç, projeni seç.</p>
+  <ol class="steps">
+    <li><h3>Gerekenleri kur</h3><div><p>Bunlar bilgisayarında yoksa önce onları kur:</p><ul>
+      <li><a href="https://nodejs.org/en/download">Node.js 24</a>, <a href="https://git-scm.com/download/win">Git</a> ve <a href="https://dotnet.microsoft.com/download/dotnet/10.0">.NET 10 Desktop Runtime</a>. WebView2 çoğu Windows’ta hazır gelir.</li>
+      <li>Kullanacağın modelin resmî aracı: <a href="https://code.claude.com/docs/en/setup">Claude Code</a>, <a href="https://learn.chatgpt.com/docs/codex/cli">Codex CLI</a> veya <a href="https://antigravity.google/download/">Antigravity CLI</a>. Biri yeter, üçü şart değil.</li></ul></div></li>
+    <li><h3>İndir ve aç</h3><p>ZIP’in tamamını bir klasöre çıkar ve <code>ViberDesktop.exe</code> dosyasını aç. Uygulama henüz imzalı değil. Windows uyarı gösterirse <b>Ek bilgi</b>, sonra <b>Yine de çalıştır</b> de.</p></li>
+    <li><h3>Hesabına gir</h3><p><b>Ayarlar</b>’da <b>Giriş yap</b>’a bas. Giriş, sağlayıcının kendi penceresinde tamamlanır. Şifreni Viber Desktop görmez.</p></li>
+    <li><h3>Projeni ekle, isteğini yaz</h3><p>Klasörünü seç ve ne istediğini düz cümleyle yaz. Birden çok model istiyorsan mesaj kutusundaki <b>Ekip</b> düğmesiyle worker’ları seç.</p></li>
+    <li><h3>Bak, sonra projeye aktar</h3><p>Git projelerinde görev ayrı bir kopyada çalışır. Değişiklikleri sağda incele. <b>Projeye aktar</b> demeden kendi klasörün değişmez.</p></li>
+  </ol>
+</div></section>
+
+<section class="band" id="fark"><div class="wide">
+  <h2>Codex, Claude ve Antigravity’den farkı</h2>
+  <p class="lead">Her biri tek hesapla çalışır ve seçebildiğin modeller o hesapla sınırlıdır. Viber Desktop aynı şirketlerin resmî araçlarını kullanır ve üçünü tek ekipte birleştirir.</p>
+  <div class="scroll"><table><thead><tr><th></th><th class="us">Viber Desktop</th><th>Codex</th><th>Claude Desktop</th><th>Antigravity</th></tr></thead><tbody id="cmp"></tbody></table></div>
+  <p class="src">28 Aralık 2026’da resmî belgelerden derlendi: <a href="https://learn.chatgpt.com/docs/sandboxing">Codex</a>, <a href="https://code.claude.com/docs/en/desktop">Claude Desktop</a>, <a href="https://antigravity.google/docs/models/">Antigravity</a>. Bu ürünler hızlı değişiyor. Yanlış gördüğün bir satırı <a href="https://github.com/ixayldz/viber-desktop/issues">bize yaz</a>.</p>
+  <div class="choose">
+    <div><h3>Viber Desktop sana uygunsa</h3><p>Birden çok aboneliğin var ve hangisi hangi işte iyiyse onu kullanmak istiyorsun. Bir modelin yazdığını başka bir şirketin modeline denetletmek istiyorsun. Kotan bitince işin yarım kalmasın istiyorsun.</p></div>
+    <div><h3>Onlardan biri daha uygunsa</h3><p>Tek model sana yetiyor. Görevi telefondan izlemek, bulutta çalıştırmak ya da modele bilgisayarını kullandırmak istiyorsun. macOS veya Linux kullanıyorsun. Çok kişinin denediği, arkasında büyük bir ekip olan bir ürün arıyorsun; Viber Desktop henüz çok yeni.</p></div>
+  </div>
+</div></section>
+
+<section class="faq band"><div class="wide">
+  <h2>Sık sorulanlar</h2>
+  <div>
+    <details><summary>Ücretli mi?</summary><p>Hayır. Uygulama ücretsiz ve MIT lisanslı. Modelleri kendi Claude, ChatGPT veya Google hesabınla kullanırsın, kullanımın o hesabın kotasından düşer.</p></details>
+    <details><summary>Kodum nereye gidiyor?</summary><p>Uygulama bilgisayarında çalışır ve telemetri göndermez. Modele giden istekler, seçtiğin sağlayıcının kendi aracıyla doğrudan o sağlayıcıya gider.</p></details>
+    <details><summary>Ekip kullanmak daha mı çok kota harcar?</summary><p>Evet. Her worker kendi kotasını kullanır. Küçük işlerde tek model hem daha hızlı hem daha ucuzdur, ekibi bölünebilen işlerde aç.</p></details>
+    <details><summary>Windows 11’de denendi mi?</summary><p>Testler Windows 10’da yapıldı. Windows 11 de hedefleniyor ama henüz ayrıca denenmedi. Bir sorunla karşılaşırsan GitHub’da bildir.</p></details>
+    <details><summary>Korumalı alan için ne gerekiyor?</summary><p>Codex CLI ve Git for Windows. <b>Araçlar → İzinler</b> ekranından bir kez kurulur ve yönetici izni ister. Kurmazsan uygulama çalışır, yalnızca daha çok soru sorar.</p></details>
+    <details><summary>Rakuten Viber ile bağlantısı var mı?</summary><p>Yok. Viber Desktop bağımsız bir kodlama aracıdır, mesajlaşma uygulaması değildir. Anthropic, OpenAI ve Google ile de bağlantılı değildir.</p></details>
+  </div>
+</div></section>
+</main>
+
+<footer class="end"><div class="wide band">
+  <h2>Üç modeli yan yana dene</h2>
+  <div class="acts">
+    <a class="btn" href="https://github.com/ixayldz/viber-desktop/releases/latest/download/ViberDesktop-Windows-x64.zip">Windows için indir</a>
+    <a class="btn quiet" href="#kullanim">Kurulum adımları</a>
+  </div>
+  <div class="foot">
+    <a href="https://github.com/ixayldz/viber-desktop">GitHub</a><a href="https://github.com/ixayldz/viber-desktop/releases">Sürümler</a><a href="https://github.com/ixayldz/viber-desktop/issues">Sorun bildir</a><a href="https://github.com/ixayldz/viber-desktop/blob/dev/LICENSE">MIT lisansı</a>
+    <p>Görüntüler örnek bir projeyle, uygulamanın deneme modunda çekildi. Ürün adları sahiplerine aittir.</p>
+  </div>
+</div></footer>
+
+<script>
+{
+  const rows = [
+    ['Modeller', 'Claude, GPT ve Gemini', 'OpenAI modelleri', 'Claude modelleri', 'Gemini ve Claude'],
+    ['Aynı ekipte', 'Üç şirketin modeli birlikte', 'OpenAI modelleri', 'Claude modelleri', 'Gemini ve Claude'],
+    ['Hesap', 'Üçünden hangisi varsa', 'ChatGPT', 'Claude', 'Google'],
+    ['Kaynak kodu', 'Tamamı açık, MIT', 'Komut satırı aracı açık', 'Kapalı', 'Kapalı'],
+    ['Windows 10’da korumalı alan', 'Var, Codex’in korumasıyla', 'Var', 'WSL2 gerekir', 'Windows 11 24H2 gerekir'],
+    ['Telefon ve bulut', 'Yok', 'Var', 'Var', 'Var'],
+    ['İşletim sistemi', 'Yalnızca Windows', 'Windows, macOS, Linux', 'Windows, macOS, Linux (beta)', 'Windows, macOS, Linux'],
+  ];
+  const names = ['Viber Desktop', 'Codex', 'Claude Desktop', 'Antigravity'];
+  document.getElementById('cmp').innerHTML = rows.map(([head, ...cells]) =>
+    `<tr><th scope="row">${head}</th>${cells.map((c, i) => `<td data-l="${names[i]}"${i ? '' : ' class="us"'}>${c}</td>`).join('')}</tr>`).join('');
+
+  const models = [['Claude', '--claude'], ['GPT', '--gpt'], ['Gemini', '--gemini']];
+  for (const input of document.querySelectorAll('.pick input')) input.addEventListener('change', () => {
+    const lead = Number(input.value);
+    [lead, ...[0, 1, 2].filter((i) => i !== lead)].forEach((model, place) => {
+      const node = document.getElementById('n' + place);
+      node.style.setProperty('--c', `var(${models[model][1]})`);
+      node.querySelector('b').textContent = models[model][0];
+    });
+  });
+
+  let paths = '';
+  for (let i = 0; i < 26; i++) {
+    const a = 60 + i * 5, b = 420 - i * 9, c = 40 + i * 11;
+    paths += `<path d="M700 ${a + 120}C900 ${b} 1080 ${c} 1240 ${a}S1440 ${c + 60} 1500 ${a + 20}" stroke-opacity="${(0.12 + i * 0.016).toFixed(2)}"/>`;
+  }
+  document.getElementById('waves').innerHTML = `<g fill="none" stroke="#5be0c3">${paths}</g>`;
+}
+</script>
+</body>
+</html>

@@ -1,5 +1,5 @@
-<Window x:Class="Dumen.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
- Title="Dümen" Width="1300" Height="830" MinWidth="1040" MinHeight="640" WindowStartupLocation="CenterScreen"
+<Window x:Class="ViberDesktop.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="Viber Desktop" Width="1300" Height="830" MinWidth="1040" MinHeight="640" WindowStartupLocation="CenterScreen"
  Background="{StaticResource Back}" Foreground="{StaticResource Ink}" FontFamily="Segoe UI Variable Text, Segoe UI" FontSize="13"
  TextOptions.TextFormattingMode="Display" UseLayoutRounding="True" PreviewKeyDown="Keys">
 <WindowChrome.WindowChrome><WindowChrome CaptionHeight="48" ResizeBorderThickness="6" GlassFrameThickness="0" CornerRadius="10"/></WindowChrome.WindowChrome>
@@ -16,7 +16,7 @@
 <Border x:Name="Side" Background="#16191D" BorderBrush="#262C31" BorderThickness="0,0,1,0" ClipToBounds="True">
 <DockPanel Margin="13,0">
 <StackPanel DockPanel.Dock="Top">
-<StackPanel Height="60" Orientation="Horizontal" Margin="7,0"><Image Source="{StaticResource Compass}" Width="27"/><TextBlock Text="Dümen" FontSize="21" FontWeight="SemiBold" VerticalAlignment="Center" Margin="11,0"/></StackPanel>
+<StackPanel Height="60" Orientation="Horizontal" Margin="7,0"><Image Source="{StaticResource Compass}" Width="27"/><TextBlock Text="Viber Desktop" FontSize="21" FontWeight="SemiBold" VerticalAlignment="Center" Margin="11,0"/></StackPanel>
 <Button x:Name="NewButton" Background="#262C32" BorderBrush="#343C45" Click="NewTask" HorizontalContentAlignment="Stretch" Margin="0,7,0,13">
 <DockPanel><TextBlock DockPanel.Dock="Right" Text="Ctrl J" Foreground="{StaticResource Muted}" FontSize="11"/><TextBlock FontWeight="SemiBold" Text="＋   Yeni görev"/></DockPanel></Button>
 <StackPanel x:Name="Nav"/>
@@ -85,7 +85,7 @@
 </Grid>
 <Grid x:Name="Welcome" Grid.ColumnSpan="2" Background="{StaticResource Back}">
  <Grid.RowDefinitions><RowDefinition Height="48"/><RowDefinition/></Grid.RowDefinitions>
- <DockPanel><StackPanel Orientation="Horizontal" Margin="22,0"><Image Source="{StaticResource Compass}" Width="24"/><TextBlock Margin="10,0" Text="Dümen" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="18"/></StackPanel>
+ <DockPanel><StackPanel Orientation="Horizontal" Margin="22,0"><Image Source="{StaticResource Compass}" Width="24"/><TextBlock Margin="10,0" Text="Viber Desktop" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="18"/></StackPanel>
  <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" WindowChrome.IsHitTestVisibleInChrome="True">
  <Button Click="Minimize" Style="{StaticResource CaptionButton}" Content="&#xE921;"/><Button Click="Maximize" Style="{StaticResource CaptionButton}" Content="&#xE922;"/><Button Click="Exit" Style="{StaticResource CaptionButton}" Content="&#xE8BB;"/>
  </StackPanel></DockPanel>

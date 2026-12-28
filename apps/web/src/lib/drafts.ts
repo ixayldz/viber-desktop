@@ -1,4 +1,4 @@
-import type { UploadId, UserInput } from '@dumen/contracts';
+import type { UploadId, UserInput } from '@viber-desktop/contracts';
 
 export interface Attached {
   id: UploadId;

@@ -1,1 +1,1 @@
-export const NOTIFIER_PACKAGE = '@dumen/notifier';
+export const NOTIFIER_PACKAGE = '@viber-desktop/notifier';

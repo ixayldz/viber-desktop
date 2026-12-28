@@ -1,4 +1,4 @@
-import type { Automation, PolicyMode, ProviderId } from '@dumen/contracts';
+import type { Automation, PolicyMode, ProviderId } from '@viber-desktop/contracts';
 import { CalendarClock, Play, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -241,7 +241,12 @@ export function AutomationList({ projectId }: { projectId: string | null }) {
         {!threadId && (
           <div className="fields">
             <ModelSelect label={t('composer.model')} value={model} onChange={setModel} />
-            <PolicySelect provider={model.provider} value={policy} onChange={setPolicy} />
+            <PolicySelect
+              provider={model.provider}
+              value={policy}
+              attended={false}
+              onChange={setPolicy}
+            />
           </div>
         )}
         <button type="submit" className="primary">

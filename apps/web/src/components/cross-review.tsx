@@ -1,11 +1,19 @@
-import type { Comment, Thread } from '@dumen/contracts';
+import type { Comment, Thread } from '@viber-desktop/contracts';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { messageOf } from '../lib/error-text';
 import { confirmTrust } from '../lib/trust';
 import { rpcClient, useAppStore } from '../store/app-store';
 
-export function CrossReview({ source, notes }: { source: Thread; notes: number }) {
+export function CrossReview({
+  source,
+  notes,
+  shown,
+}: {
+  source: Thread;
+  notes: number;
+  shown?: (drafts: Comment[]) => void;
+}) {
   const { t } = useTranslation();
   const threads = useAppStore((s) => s.threads);
   const reviewer = threads
@@ -44,6 +52,7 @@ export function CrossReview({ source, notes }: { source: Thread; notes: number }
         .then((rows) => {
           if (!active) return;
           setComments(rows);
+          shown?.(rows.filter((c) => c.status === 'draft' && c.targetRef === lastTurn));
           // The person's own notes are meant to be sent. Findings of a reviewer need a decision.
           setIds(
             rows
@@ -59,7 +68,7 @@ export function CrossReview({ source, notes }: { source: Thread; notes: number }
     return () => {
       active = false;
     };
-  }, [threadId, revision, lastTurn]);
+  }, [threadId, revision, lastTurn, shown]);
   async function submit(send: boolean) {
     if (!ready) return;
     setBusy(true);
@@ -88,7 +97,9 @@ export function CrossReview({ source, notes }: { source: Thread; notes: number }
     setError('');
     try {
       await rpcClient.call('comment.' + action, { threadId, commentId: comment.id, body });
-      setComments(await rpcClient.call<Comment[]>('comment.list', { threadId }));
+      const rows = await rpcClient.call<Comment[]>('comment.list', { threadId });
+      setComments(rows);
+      shown?.(rows.filter((c) => c.status === 'draft' && c.targetRef === lastTurn));
       setIds([]);
     } catch (e) {
       setError(messageOf(e));

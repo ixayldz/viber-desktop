@@ -1,15 +1,15 @@
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
-import { type AppStatus, DumenError, type Thread } from '@dumen/contracts';
-import type { SqliteCoreStorage } from '@dumen/db';
-import { readProjectFile } from '@dumen/memory';
-import type { Request } from '@dumen/policy';
+import { type AppStatus, type Thread, ViberError } from '@viber-desktop/contracts';
+import type { SqliteCoreStorage } from '@viber-desktop/db';
+import { readProjectFile } from '@viber-desktop/memory';
+import type { Request } from '@viber-desktop/policy';
 import { z } from 'zod';
 import { runSetupCommand, setupEnv } from './project-setup.js';
 import { describeTools, TaskKeys, type ToolServer } from './tool-server.js';
 
 // The name is reserved, like the one of the team tools.
-export const APP_SERVER = 'dumen_app';
+export const APP_SERVER = 'viber_desktop_app';
 const MAX_APPS = 8;
 const START_WAIT_MS = 20_000;
 const TAIL = 4000;
@@ -107,7 +107,7 @@ export class AppRunner implements ToolServer {
     switch (name) {
       case 'start_app': {
         const input = tools.start_app.input.safeParse(args);
-        if (!input.success) throw new DumenError('VALIDATION', 'command is required');
+        if (!input.success) throw new ViberError('VALIDATION', 'command is required');
         await this.start(thread.id, input.data.command, signal);
         break;
       }
@@ -117,14 +117,14 @@ export class AppRunner implements ToolServer {
       case 'app_output':
         break;
       default:
-        throw new DumenError('NOT_FOUND', `Unknown tool: ${name}`);
+        throw new ViberError('NOT_FOUND', `Unknown tool: ${name}`);
     }
     const { suggested: _, ...status } = this.status(thread.id);
     return { ...status, output: status.output?.slice(-TAIL) };
   }
   private folder(threadId: string) {
     const root = this.storage.getThread(threadId as Thread['id'])?.workspace.path;
-    if (!root || !existsSync(root)) throw new DumenError('NOT_FOUND', 'Workspace unavailable');
+    if (!root || !existsSync(root)) throw new ViberError('NOT_FOUND', 'Workspace unavailable');
     return root;
   }
   status(threadId: string): AppStatus {
@@ -138,7 +138,7 @@ export class AppRunner implements ToolServer {
     const cwd = this.folder(threadId);
     await this.stop(threadId);
     if ([...this.apps.values()].filter((a) => a.running).length >= MAX_APPS)
-      throw new DumenError('INVALID_STATE', 'Stop a running app before starting another one');
+      throw new ViberError('INVALID_STATE', 'Stop a running app before starting another one');
     const abort = new AbortController();
     const app: App = { command, output: '', running: true, abort, done: Promise.resolve() };
     this.apps.set(threadId, app);

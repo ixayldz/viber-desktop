@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { createPrefixedId, type RpcScope, type TokenRecord } from '@dumen/contracts';
+import { createPrefixedId, type RpcScope, type TokenRecord } from '@viber-desktop/contracts';
 import { desc, eq, isNull } from 'drizzle-orm';
-import type { DumenDatabase } from './migrate.js';
+import type { ViberDatabase } from './migrate.js';
 import { tokensTable } from './schema.js';
 
 export function hashToken(rawToken: string): string {
@@ -9,7 +9,7 @@ export function hashToken(rawToken: string): string {
 }
 
 export function generateRawToken(): string {
-  return `dmn_${randomBytes(24).toString('base64url')}`;
+  return `vbd_${randomBytes(24).toString('base64url')}`;
 }
 
 export interface VerifiedToken {
@@ -19,7 +19,7 @@ export interface VerifiedToken {
 }
 
 export class TokenStore {
-  constructor(private readonly db: DumenDatabase) {}
+  constructor(private readonly db: ViberDatabase) {}
 
   createToken(
     label: string,

@@ -1,5 +1,5 @@
 import { isAbsolute, relative, resolve } from 'node:path';
-import type { PolicyRule } from '@dumen/contracts';
+import type { PolicyRule } from '@viber-desktop/contracts';
 import { isBrowserCode, onlyLooks } from './browser.js';
 import {
   changedDirectory,

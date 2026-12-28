@@ -1,9 +1,9 @@
 import { randomBytes } from 'node:crypto';
-import type { McpServerConfig } from '@dumen/adapter-sdk';
-import type { Thread } from '@dumen/contracts';
+import type { McpServerConfig } from '@viber-desktop/adapter-sdk';
+import type { Thread } from '@viber-desktop/contracts';
 import { z } from 'zod';
 
-// Tools that Dümen itself offers to a running task, over the MCP Streamable HTTP transport.
+// Tools that Viber Desktop itself offers to a running task, over the MCP Streamable HTTP transport.
 export interface ToolServer {
   readonly name: string;
   readonly path: string;

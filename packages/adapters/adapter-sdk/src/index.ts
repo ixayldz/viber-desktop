@@ -10,10 +10,11 @@ import type {
   ProviderCommand,
   ProviderId,
   ReasoningEffort,
+  SandboxStatus,
   Usage,
   UsageWindow,
   UserInput,
-} from '@dumen/contracts';
+} from '@viber-desktop/contracts';
 
 export type {
   AdapterCapabilities,
@@ -29,7 +30,7 @@ export type {
   ReasoningEffort,
   Usage,
   UserInput,
-} from '@dumen/contracts';
+} from '@viber-desktop/contracts';
 
 export interface EffectivePolicy {
   mode: PolicyMode;
@@ -115,15 +116,19 @@ export type AdapterEvent =
 
 export type AdapterApprovalRequest = Omit<ApprovalRequest, 'id' | 'threadId' | 'turnId'>;
 
+// `command` replaces the requested one. Only adapters that say so get it.
+export type SinkDecision = ApprovalDecision & { command?: string };
 export interface AdapterSink {
   emit(event: AdapterEvent): void;
-  requestApproval(req: AdapterApprovalRequest): Promise<ApprovalDecision>;
+  requestApproval(req: AdapterApprovalRequest): Promise<SinkDecision>;
   raw(direction: 'in' | 'out', payload: unknown): void;
 }
 
 export interface ProviderSession {
   readonly providerSessionId: string;
   sendTurn(input: ResolvedInput): Promise<void>;
+  // Starts the CLI ahead of a message. Costs no tokens and may be called at any time.
+  warm?(): void;
   steer?(input: ResolvedInput): Promise<void>;
   interrupt(): Promise<void>;
   updatePolicy(policy: EffectivePolicy): Promise<void>;
@@ -137,8 +142,28 @@ export interface ProviderDetectResult {
   hint?: string;
 }
 
+// Runs the commands of one task without internet and with writes limited to its folder.
+export interface CommandSandbox {
+  // False when one of the programs cannot be started inside.
+  has(programs: string[]): Promise<boolean>;
+  run(
+    command: string,
+    onOutput: (text: string) => void,
+    signal?: AbortSignal,
+  ): Promise<number | undefined>;
+  close(): Promise<void>;
+}
+export interface SandboxProvider {
+  state(): Promise<SandboxStatus['state']>;
+  // Asks the person for administrator rights in a window of the system.
+  setUp(): Promise<void>;
+  // Fails when the limits do not hold. The private file must not be readable inside.
+  open(cwd: string, privateFile: string): Promise<CommandSandbox>;
+}
+
 export interface ProviderAdapter {
   readonly id: ProviderId;
+  readonly sandbox?: SandboxProvider;
   register?(): void;
   detect(): Promise<ProviderDetectResult>;
   capacity?(): Promise<{ authenticated: boolean | null; remainingPercent: number | null }>;

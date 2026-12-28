@@ -2,7 +2,7 @@ import { mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 
-export interface DumenPaths {
+export interface ViberPaths {
   homeDir: string;
   dbPath: string;
   localTokenPath: string;
@@ -20,11 +20,12 @@ export interface DumenPaths {
   vapidPath: string;
 }
 
-export function resolveDumenPaths(homeOverride?: string): DumenPaths {
-  const homeDir = homeOverride ?? process.env.DUMEN_HOME ?? join(homedir(), '.dumen');
+export function resolveViberPaths(homeOverride?: string): ViberPaths {
+  const homeDir =
+    homeOverride ?? process.env.VIBER_DESKTOP_HOME ?? join(homedir(), '.viber-desktop');
   return {
     homeDir,
-    dbPath: join(homeDir, 'dumen.db'),
+    dbPath: join(homeDir, 'viber-desktop.db'),
     localTokenPath: join(homeDir, 'local-token'),
     configPath: join(homeDir, 'config.jsonc'),
     policyPath: join(homeDir, 'policy.jsonc'),
@@ -41,7 +42,7 @@ export function resolveDumenPaths(homeOverride?: string): DumenPaths {
   };
 }
 
-export function ensureDumenDirectories(paths: DumenPaths): void {
+export function ensureViberDirectories(paths: ViberPaths): void {
   const dirs = [
     paths.homeDir,
     join(paths.homeDir, 'memory'),

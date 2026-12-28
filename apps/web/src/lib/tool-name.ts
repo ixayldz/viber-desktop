@@ -1,7 +1,10 @@
 import type { TFunction } from 'i18next';
 
-// Dümen's own tools read as plain words. Other servers keep the names they gave.
-const own: Record<string, 'browser' | 'runner'> = { dumen_browser: 'browser', dumen_app: 'runner' };
+// Viber Desktop's own tools read as plain words. Other servers keep the names they gave.
+const own: Record<string, 'browser' | 'runner'> = {
+  viber_desktop_browser: 'browser',
+  viber_desktop_app: 'runner',
+};
 const text = (value: unknown) => (typeof value === 'string' ? value : '');
 
 export function toolLabel(t: TFunction, server: string, tool: string, input: unknown) {

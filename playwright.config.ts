@@ -9,7 +9,7 @@ export default defineConfig({
   workers: 1,
   reporter: 'list',
   use: {
-    channel: process.env.DUMEN_BROWSER,
+    channel: process.env.VIBER_DESKTOP_BROWSER,
     trace: 'on-first-retry',
     screenshot: 'only-on-failure',
   },

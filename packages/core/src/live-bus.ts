@@ -1,4 +1,4 @@
-import type { DomainEvent, Item } from '@dumen/contracts';
+import type { DomainEvent, Item } from '@viber-desktop/contracts';
 
 export type LiveSubscriber = (event: DomainEvent) => void;
 

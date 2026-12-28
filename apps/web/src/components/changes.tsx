@@ -1,11 +1,11 @@
-import type { Checkpoint, Thread, WorkspaceDiff } from '@dumen/contracts';
+import type { Checkpoint, Comment, Thread, WorkspaceDiff } from '@viber-desktop/contracts';
 import { RefreshCw } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { messageOf } from '../lib/error-text';
 import { rpcClient, useAppStore } from '../store/app-store';
 import { CrossReview } from './cross-review';
-import { DiffView } from './diff-view';
+import { DiffView, type LineNote } from './diff-view';
 import { PublishBar } from './publish-bar';
 
 export function Changes({ thread }: { thread: Thread }) {
@@ -18,6 +18,7 @@ export function Changes({ thread }: { thread: Thread }) {
     [error, setError] = useState(''),
     [busy, setBusy] = useState(false),
     [notes, setNotes] = useState(0),
+    [drafts, setDrafts] = useState<Comment[]>([]),
     [revision, reload] = useState(0);
   const threadId = thread.id;
   const local = thread.workspace.mode === 'local';
@@ -75,10 +76,15 @@ export function Changes({ thread }: { thread: Thread }) {
       reload((n) => n + 1);
     });
   };
-  const comment = (path: string, startLine: number, body: string) =>
+  const comment = (note: LineNote) =>
     act(async () => {
       const target = { threadId, targetType: 'diff', targetRef: lastTurn };
-      await rpcClient.call('comment.create', { ...target, path, startLine, body });
+      await rpcClient.call('comment.create', { ...target, ...note });
+      setNotes((n) => n + 1);
+    });
+  const dismiss = (commentId: string) =>
+    void act(async () => {
+      await rpcClient.call('comment.delete', { threadId, commentId });
       setNotes((n) => n + 1);
     });
   return (
@@ -132,12 +138,15 @@ export function Changes({ thread }: { thread: Thread }) {
           busy={busy}
           {...(editable && ready && !local && !thread.runId ? { revert } : {})}
           {...(thread.status === 'idle' && lastTurn && thread.role !== 'reviewer'
-            ? { comment }
+            ? { comment, dismiss }
             : {})}
+          drafts={drafts}
         />
       )}
       {review?.truncated && <p className="muted">{t('diff.truncated')}</p>}
-      {thread.role !== 'reviewer' && <CrossReview source={thread} notes={notes} />}
+      {thread.role !== 'reviewer' && (
+        <CrossReview source={thread} notes={notes} shown={setDrafts} />
+      )}
     </section>
   );
 }

@@ -1,4 +1,4 @@
-import { ApprovalKindSchema, PlanStepSchema } from '@dumen/contracts';
+import { ApprovalKindSchema, PlanStepSchema } from '@viber-desktop/contracts';
 import { z } from 'zod';
 
 const MessageStepSchema = z.object({

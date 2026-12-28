@@ -1,4 +1,4 @@
-import type { OverlapReport, Thread, ThreadStatus } from '@dumen/contracts';
+import type { OverlapReport, Thread, ThreadStatus } from '@viber-desktop/contracts';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { messageOf } from '../lib/error-text';

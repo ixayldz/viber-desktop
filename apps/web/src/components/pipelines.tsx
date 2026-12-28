@@ -6,7 +6,7 @@ import type {
   Evaluation,
   PipelineRecommendation,
   ProviderId,
-} from '@dumen/contracts';
+} from '@viber-desktop/contracts';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { messageOf } from '../lib/error-text';

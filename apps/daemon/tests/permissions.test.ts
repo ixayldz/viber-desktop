@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { AdapterSink } from '@dumen/adapter-sdk';
-import type { ApprovalDecision, PolicyStatus, Thread } from '@dumen/contracts';
+import type { AdapterSink } from '@viber-desktop/adapter-sdk';
+import type { ApprovalDecision, PolicyStatus, Thread } from '@viber-desktop/contracts';
 import { expect, it, vi } from 'vitest';
 import { open, repo, ScriptedAdapter, temp } from './helpers.js';
 
@@ -49,7 +49,7 @@ it('remembers a command for every later task of the project, and only there', as
   });
   await call('approval.respond', { approvalId: card.id, decision: 'allow_project' });
   await settled(one.id);
-  // The provider hears about one approval. Dümen keeps the rule, outside of the project.
+  // The provider hears about one approval. Viber Desktop keeps the rule, outside of the project.
   expect(answers[0]?.[1].decision).toBe('allow_once');
   const file = JSON.parse(readFileSync(join(home, 'policy.jsonc'), 'utf8'));
   expect(file.rules).toMatchObject([{ match: 'glob:pnpm test *', decision: 'allow' }]);
@@ -81,9 +81,12 @@ it('remembers a command for every later task of the project, and only there', as
 it('follows deny rules, trusted repository rules and stops trusting a broken file', async () => {
   const { call, project, task, asked, settled, answers, home } = await start();
   const root = await repo();
-  mkdirSync(join(root, '.dumen'));
+  mkdirSync(join(root, '.viber-desktop'));
   const rules = [{ id: 'team', kind: 'command', match: 'glob:make check', decision: 'allow' }];
-  writeFileSync(join(root, '.dumen/policy.jsonc'), `// shared\n${JSON.stringify({ rules })}`);
+  writeFileSync(
+    join(root, '.viber-desktop/policy.jsonc'),
+    `// shared\n${JSON.stringify({ rules })}`,
+  );
   const mine = { id: 'no', kind: 'command', match: 'glob:*deploy*', decision: 'deny' };
   const personal = join(home, 'policy.jsonc');
   writeFileSync(personal, JSON.stringify({ rules: [{ ...mine, reason: 'Not from here.' }] }));

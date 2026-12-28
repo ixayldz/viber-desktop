@@ -1,16 +1,17 @@
 import { randomUUID } from 'node:crypto';
-import { appendFile, copyFile, lstat, mkdir, readFile, rm } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
+import { appendFile, copyFile, lstat, mkdir, readFile, rename, rm } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import {
   type Checkpoint,
   createPrefixedId,
-  DumenError,
   type GitInfo,
   type OverlapReport,
   type Thread,
   type Turn,
-} from '@dumen/contracts';
+  ViberError,
+} from '@viber-desktop/contracts';
 import { spawn } from 'cross-spawn';
 
 export * from './publish.js';
@@ -51,7 +52,7 @@ export function git(
     child.once('close', (code) => {
       if (code === 1 && io?.onConflict) io.onConflict();
       else if (code !== 0)
-        return reject(new DumenError('GIT_ERROR', err.slice(0, 500) || 'Git failed'));
+        return reject(new ViberError('GIT_ERROR', err.slice(0, 500) || 'Git failed'));
       resolve(io?.raw ? out : out.trimEnd());
     });
   });
@@ -85,7 +86,7 @@ export async function initRepository(root: string) {
   const info = await gitInfo(root);
   if (info.hasCommits) return info;
   if (resolve(root) === resolve(homedir()) || dirname(resolve(root)) === resolve(root))
-    throw new DumenError('GIT_ERROR', 'Choose a project folder, not a whole drive or home folder');
+    throw new ViberError('GIT_ERROR', 'Choose a project folder, not a whole drive or home folder');
   if (!info.repository) await git(root, ['init', '-b', 'main']);
   const exclude = resolve(root, await git(root, ['rev-parse', '--git-path', 'info/exclude']));
   await mkdir(dirname(exclude), { recursive: true });
@@ -93,7 +94,7 @@ export async function initRepository(root: string) {
   await git(root, ['add', '-A']);
   const author = (await quiet(root, ['config', 'user.email']))
     ? []
-    : ['-c', 'user.name=Dumen', '-c', 'user.email=dumen@localhost'];
+    : ['-c', 'user.name=Viber Desktop', '-c', 'user.email=viber-desktop@localhost'];
   await git(root, [...author, 'commit', '--allow-empty', '-m', 'Initial commit']);
   return gitInfo(root);
 }
@@ -106,7 +107,9 @@ export async function projectState(root: string) {
   if (tree === (await git(root, ['rev-parse', `${head}^{tree}`])))
     return { baseRef: head, includesLocal: false };
   const known = await quiet(root, ['config', 'user.email']);
-  const author = known ? [] : ['-c', 'user.name=Dumen', '-c', 'user.email=dumen@localhost'];
+  const author = known
+    ? []
+    : ['-c', 'user.name=Viber Desktop', '-c', 'user.email=viber-desktop@localhost'];
   const message = 'Uncommitted project changes';
   const commit = ['commit-tree', tree, '-p', head, '-m', message];
   return { baseRef: await git(root, [...author, ...commit]), includesLocal: true };
@@ -114,12 +117,12 @@ export async function projectState(root: string) {
 export async function createWorktree(root: string, thread: Thread) {
   const { path, branch, baseRef } = thread.workspace;
   // A follow-up thread may finish creating the worktree of the thread it continues.
-  if (!branch || !/^dumen\/thr_[0-9A-Z]{26}$/.test(branch))
-    throw new DumenError('GIT_ERROR', 'Invalid branch');
+  if (!branch || !/^viber-desktop\/thr_[0-9A-Z]{26}$/.test(branch))
+    throw new ViberError('GIT_ERROR', 'Invalid branch');
   const named = ['rev-parse', '--verify', '--end-of-options', `${baseRef}^{commit}`];
   const base = baseRef ? { baseRef: await git(root, named) } : await projectState(root);
   if (!/^[0-9a-f]{40,64}$/.test(base.baseRef))
-    throw new DumenError('GIT_ERROR', 'Invalid base commit');
+    throw new ViberError('GIT_ERROR', 'Invalid base commit');
   await mkdir(dirname(path), { recursive: true });
   await git(root, ['worktree', 'add', '-b', branch, '--', path, base.baseRef]);
   return base;
@@ -183,32 +186,64 @@ export async function localOnlyEnvFiles(root: string) {
 export async function verifyWorktree(thread: Thread) {
   const branch = await git(thread.workspace.path, ['symbolic-ref', '--short', 'HEAD']);
   if (branch !== thread.workspace.branch)
-    throw new DumenError('GIT_ERROR', 'Worktree branch changed');
+    throw new ViberError('GIT_ERROR', 'Worktree branch changed');
 }
 
+// The folder Git keeps for this checkout. A linked worktree only has a file that names it.
+async function gitFolder(cwd: string) {
+  const entry = join(cwd, '.git');
+  const text = await readFile(entry, 'utf8').catch(() => undefined);
+  const linked = text === undefined ? entry : /^gitdir: (.+)$/m.exec(text)?.[1]?.trim();
+  if (!linked) return undefined;
+  const folder = resolve(cwd, linked);
+  return existsSync(join(folder, 'HEAD')) ? folder : undefined;
+}
 export async function workspaceTree(cwd: string) {
-  const index = join(tmpdir(), 'dumen-index-' + randomUUID());
-  const env = { GIT_INDEX_FILE: index };
+  const folder = await gitFolder(cwd);
+  const index = join(folder ?? tmpdir(), 'viber-desktop-index-' + randomUUID());
+  const kept = folder && join(folder, 'viber-desktop-index');
+  // With the times of the last snapshot Git reads only the files that changed. Moving the list
+  // keeps its own time, which Git needs, and a second snapshot at the same moment starts without.
+  const reused =
+    kept &&
+    (await rename(kept, index).then(
+      () => true,
+      () => false,
+    ));
+  if (reused) {
+    const tree = await treeWith(cwd, index).catch(() => undefined);
+    if (tree) {
+      await rename(index, kept).catch(() => rm(index, { force: true }));
+      return tree;
+    }
+    await rm(index, { force: true });
+  }
   try {
-    await git(cwd, ['read-tree', 'HEAD'], env);
-    await git(
-      cwd,
-      [
-        'add',
-        '-A',
-        '--',
-        '.',
-        ':(exclude,glob)**/.env*',
-        ':(exclude,glob)**/id_rsa*',
-        ':(exclude,glob)**/*.pem',
-        ':(exclude,glob)**/.dumen-artifacts/**',
-      ],
-      env,
-    );
-    return await git(cwd, ['write-tree'], env);
+    const tree = await treeWith(cwd, index);
+    if (kept) await rename(index, kept).catch(() => {});
+    return tree;
   } finally {
     await rm(index, { force: true });
   }
+}
+async function treeWith(cwd: string, index: string) {
+  const env = { GIT_INDEX_FILE: index };
+  await git(cwd, ['read-tree', '--reset', 'HEAD'], env);
+  await git(
+    cwd,
+    [
+      'add',
+      '-A',
+      '--',
+      '.',
+      ':(exclude,glob)**/.env*',
+      ':(exclude,glob)**/id_rsa*',
+      ':(exclude,glob)**/*.pem',
+      ':(exclude,glob)**/.viber-desktop-artifacts/**',
+    ],
+    env,
+  );
+  return git(cwd, ['write-tree'], env);
 }
 export async function checkpoint(
   thread: Thread,
@@ -218,19 +253,19 @@ export async function checkpoint(
 ): Promise<Checkpoint> {
   const id = createPrefixedId('cpt', createdAt);
   const cwd = thread.workspace.path;
-  const ref = 'refs/dumen/checkpoints/' + thread.id + '/' + id + '-' + kind;
+  const ref = 'refs/viber-desktop/checkpoints/' + thread.id + '/' + id + '-' + kind;
   const tree = await workspaceTree(cwd);
   const commitSha = await git(cwd, [
     '-c',
-    'user.name=Dumen',
+    'user.name=Viber Desktop',
     '-c',
-    'user.email=dumen@localhost',
+    'user.email=viber-desktop@localhost',
     'commit-tree',
     tree,
     '-p',
     'HEAD',
     '-m',
-    'Dumen ' + kind + ' ' + (turn?.id ?? thread.id),
+    'Viber Desktop ' + kind + ' ' + (turn?.id ?? thread.id),
   ]);
   await git(cwd, ['update-ref', ref, commitSha]);
   return { id, threadId: thread.id, turnId: turn?.id, kind, ref, commitSha, createdAt };
@@ -253,11 +288,11 @@ export async function restoreWorkspace(
       !/^[a-f0-9]{40,64}$/.test(point.commitSha) ||
       (await git(cwd, ['rev-parse', point.commitSha + '^'])) !== head
     )
-      throw new DumenError('GIT_ERROR', 'Restore requires the same thread and HEAD');
+      throw new ViberError('GIT_ERROR', 'Restore requires the same thread and HEAD');
   }
   if (!keepStaged && (await git(cwd, ['diff', '--cached', '--name-only', 'HEAD', '--'])))
-    throw new DumenError('GIT_ERROR', 'Unstage changes before restoring');
-  const index = join(tmpdir(), 'dumen-restore-' + randomUUID());
+    throw new ViberError('GIT_ERROR', 'Unstage changes before restoring');
+  const index = join(tmpdir(), 'viber-desktop-restore-' + randomUUID());
   const env = { GIT_INDEX_FILE: index };
   try {
     await git(cwd, ['read-tree', pre.commitSha], env);
@@ -266,7 +301,7 @@ export async function restoreWorkspace(
     if (
       (await workspaceTree(cwd)) !== (await git(cwd, ['rev-parse', target.commitSha + '^{tree}']))
     )
-      throw new DumenError(
+      throw new ViberError(
         'GIT_ERROR',
         'Restored tree differs from checkpoint. Pre-restore snapshot retained.',
       );
@@ -276,7 +311,7 @@ export async function restoreWorkspace(
 }
 export async function preview(thread: Thread, from: string, to: string) {
   if (![from, to].every((s) => /^[a-f0-9]{40,64}$/.test(s)))
-    throw new DumenError('GIT_ERROR', 'Expected snapshot IDs');
+    throw new ViberError('GIT_ERROR', 'Expected snapshot IDs');
   const value = await git(thread.workspace.path, [
     'diff',
     '--no-ext-diff',
@@ -346,7 +381,7 @@ export async function collectWorktree(
     !thread.archivedAt ||
     thread.status !== 'archived' ||
     thread.workspace.mode !== 'worktree' ||
-    thread.workspace.branch !== 'dumen/' + thread.id ||
+    thread.workspace.branch !== 'viber-desktop/' + thread.id ||
     now - thread.archivedAt < retention * 86400000
   )
     return false;
@@ -414,19 +449,19 @@ export async function changedFiles(cwd: string, from: string, to: string) {
 export async function mergeSnapshot(thread: Thread, base: string, other: string, now: number) {
   const cwd = thread.workspace.path;
   if (![base, other].every((s) => /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(s)))
-    throw new DumenError('GIT_ERROR', 'Expected snapshot IDs');
+    throw new ViberError('GIT_ERROR', 'Expected snapshot IDs');
   const commit = (tree: string, parent: string) =>
     git(cwd, [
       '-c',
-      'user.name=Dumen',
+      'user.name=Viber Desktop',
       '-c',
-      'user.email=dumen@localhost',
+      'user.email=viber-desktop@localhost',
       'commit-tree',
       tree,
       '-p',
       parent,
       '-m',
-      'Dumen merge',
+      'Viber Desktop merge',
     ]);
   const pre = await checkpoint(thread, undefined, 'manual', now);
   const current = await git(cwd, ['rev-parse', pre.commitSha + '^{tree}']);
@@ -457,39 +492,39 @@ export async function combineSnapshots(root: string, base: string, snapshots: st
     snapshots.length < 2 ||
     ![base, ...snapshots].every((s) => /^(?:[a-f0-9]{40}|[a-f0-9]{64})$/.test(s))
   )
-    throw new DumenError('GIT_ERROR', 'Invalid snapshots');
+    throw new ViberError('GIT_ERROR', 'Invalid snapshots');
   let combined = base;
   let tree = '';
   for (const sha of snapshots) {
     if ((await git(root, ['rev-parse', sha + '^'])) !== base)
-      throw new DumenError('GIT_ERROR', 'Snapshot is not based on the shared commit');
+      throw new ViberError('GIT_ERROR', 'Snapshot is not based on the shared commit');
     try {
       tree = await git(root, ['merge-tree', '--write-tree', combined, sha]);
     } catch {
-      throw new DumenError(
+      throw new ViberError(
         'GIT_ERROR',
         'Cannot merge snapshots. Check conflicts and Git merge-tree support.',
       );
     }
     combined = await git(root, [
       '-c',
-      'user.name=Dumen',
+      'user.name=Viber Desktop',
       '-c',
-      'user.email=dumen@localhost',
+      'user.email=viber-desktop@localhost',
       'commit-tree',
       tree,
       '-p',
       base,
       '-m',
-      'Dumen parallel tasks',
+      'Viber Desktop parallel tasks',
     ]);
   }
   if (tree === (await git(root, ['rev-parse', base + '^{tree}'])))
-    throw new DumenError('GIT_ERROR', 'No changes to integrate');
+    throw new ViberError('GIT_ERROR', 'No changes to integrate');
   try {
     await git(root, ['diff', '--no-ext-diff', '--no-textconv', '--check', base, combined, '--']);
   } catch {
-    throw new DumenError('GIT_ERROR', 'Check whitespace and conflict markers before integration');
+    throw new ViberError('GIT_ERROR', 'Check whitespace and conflict markers before integration');
   }
   return { tree, commit: combined };
 }
@@ -505,7 +540,7 @@ export async function restorePart(
     (await git(cwd, ['rev-parse', pre.commitSha + '^{tree}'])) !== tree ||
     (await git(cwd, ['rev-parse', 'HEAD'])) !== head
   )
-    throw new DumenError('INVALID_STATE', 'Refresh before reverting');
+    throw new ViberError('INVALID_STATE', 'Refresh before reverting');
   const changed = await git(cwd, [
     '--literal-pathspecs',
     'diff',
@@ -517,8 +552,8 @@ export async function restorePart(
     '--',
     path,
   ]);
-  if (changed !== path + '\0') throw new DumenError('INVALID_STATE', 'Select one changed file');
-  const index = join(tmpdir(), 'dumen-part-' + randomUUID());
+  if (changed !== path + '\0') throw new ViberError('INVALID_STATE', 'Select one changed file');
+  const index = join(tmpdir(), 'viber-desktop-part-' + randomUUID());
   const env = { GIT_INDEX_FILE: index };
   try {
     await git(cwd, ['read-tree', tree], env);
@@ -556,7 +591,7 @@ export async function restorePart(
         /^(new file mode|deleted file mode|old mode|new mode)/m.test(header) ||
         patch.includes('\uFFFD')
       )
-        throw new DumenError('INVALID_STATE', 'Revert the entire file instead');
+        throw new ViberError('INVALID_STATE', 'Revert the entire file instead');
       await git(cwd, ['apply', '--cached', '--reverse', '--whitespace=nowarn', '-'], env, {
         input: header + body,
       });
@@ -564,9 +599,9 @@ export async function restorePart(
     const next = await git(cwd, ['write-tree'], env);
     const commitSha = await git(cwd, [
       '-c',
-      'user.name=Dumen',
+      'user.name=Viber Desktop',
       '-c',
-      'user.email=dumen@localhost',
+      'user.email=viber-desktop@localhost',
       'commit-tree',
       next,
       '-p',

@@ -3,7 +3,7 @@ using System.IO;
 using System.Windows;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
-namespace Dumen;
+namespace ViberDesktop;
 
 public partial class MainWindow
 {
@@ -21,13 +21,13 @@ public partial class MainWindow
         try
         {
             Width = 1250; Height = 790;
-            var home = Environment.GetEnvironmentVariable("DUMEN_HOME")!;
+            var home = Environment.GetEnvironmentVariable("VIBER_DESKTOP_HOME")!;
             if (!Path.GetFileName(home).StartsWith("desktop-test-") || Directory.Exists(home)) throw new Exception("Use a fresh test home");
             await Boot();
             File.WriteAllText(log, $"connected {clock.ElapsedMilliseconds} ms\n");
             await Task.Delay(300); Picture("windows-login");
             if (LoginRows.Children.Count != 3 || !DemoButton.IsEnabled) throw new Exception("Account screen");
-            if (Environment.GetEnvironmentVariable("DUMEN_DESKTOP_ACCOUNTS") == "1")
+            if (Environment.GetEnvironmentVariable("VIBER_DESKTOP_ACCOUNTS") == "1")
             {
                 foreach (var p in Profiles.Where(p => Ready(p.Id())))
                 {
@@ -51,7 +51,7 @@ public partial class MainWindow
                 foreach (var arg in args) pi.ArgumentList.Add(arg);
                 using var proc = Process.Start(pi)!; proc.WaitForExit(); if (proc.ExitCode != 0) throw new Exception("Git test failed");
             }
-            Git("init", "-b", "dev"); Git("-c", "user.name=Dumen", "-c", "user.email=dumen@localhost", "commit", "--allow-empty", "-m", "init");
+            Git("init", "-b", "dev"); Git("-c", "user.name=Viber Desktop", "-c", "user.email=viber-desktop@localhost", "commit", "--allow-empty", "-m", "init");
             await AddProject(repo); Worktree.IsChecked = true; await Task.Delay(220); Picture("windows-workspace");
             async Task Until(Func<bool> predicate)
             {

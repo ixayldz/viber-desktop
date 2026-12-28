@@ -1,7 +1,6 @@
 import { join } from 'node:path';
 import {
   type ApprovedSpec,
-  DumenError,
   type Evaluation,
   type PipelineHandoff,
   type PipelineStart,
@@ -9,22 +8,23 @@ import {
   QUOTA_EXHAUSTED,
   type Run,
   type Thread,
-} from '@dumen/contracts';
+  ViberError,
+} from '@viber-desktop/contracts';
 import {
   type DecisionOutput,
   decideInterruptTurn,
   decideStartThread,
   type PendingDomainEvent,
   recommendPipeline,
-} from '@dumen/core';
-import { evaluate, promptFor, readSpec } from '@dumen/verify';
+} from '@viber-desktop/core';
+import { evaluate, promptFor, readSpec } from '@viber-desktop/verify';
 import { type BrowserResult, checkPage } from './browser-check.js';
 import type { RpcRouterDeps } from './rpc-router.js';
 import { requireTrust } from './trust.js';
 
 export type PipelineContext = Omit<
   RpcRouterDeps,
-  'apps' | 'automations' | 'pipelines' | 'terminals'
+  'apps' | 'automations' | 'pipelines' | 'terminals' | 'sandboxes' | 'pulls'
 >;
 const active = ['planning', 'generating', 'checking', 'evaluating'];
 export class Pipelines {
@@ -82,13 +82,13 @@ export class Pipelines {
   }
   async start(config: PipelineStart) {
     const project = this.ctx.storage.getProject(config.projectId);
-    if (!project || project.archivedAt) throw new DumenError('NOT_FOUND', 'Project unavailable');
+    if (!project || project.archivedAt) throw new ViberError('NOT_FOUND', 'Project unavailable');
     if (config.planner === 'acp' || config.evaluator === 'acp')
-      throw new DumenError('POLICY_DENIED', 'Planning and evaluation require read-only support');
+      throw new ViberError('POLICY_DENIED', 'Planning and evaluation require read-only support');
     const providers = [config.planner, config.generator, config.evaluator];
     for (const provider of providers) this.ctx.adapterHost.getAdapter(provider);
     if (providers.includes('mock') && !providers.every((p) => p === 'mock'))
-      throw new DumenError('VALIDATION', 'Mock pipelines must be fully offline');
+      throw new ViberError('VALIDATION', 'Mock pipelines must be fully offline');
     if (config.planner !== 'mock')
       requireTrust(project.rootPath, this.ctx.storage.trustedFingerprint(project.id));
     const ts = this.ctx.orchestratorDeps.now();
@@ -121,9 +121,9 @@ export class Pipelines {
       thread.provider === params.provider ||
       (role !== 'planner' && role !== 'generator' && role !== 'evaluator')
     )
-      throw new DumenError('INVALID_STATE', 'Handoff no longer available');
+      throw new ViberError('INVALID_STATE', 'Handoff no longer available');
     if (params.provider === 'acp' && role !== 'generator')
-      throw new DumenError('POLICY_DENIED', 'Read-only provider required');
+      throw new ViberError('POLICY_DENIED', 'Read-only provider required');
     const dest = this.ctx.adapterHost.getAdapter(params.provider);
     const detected = await dest.detect();
     const capacity = dest.capacity && detected.authenticated ? await dest.capacity() : null;
@@ -132,10 +132,10 @@ export class Pipelines {
       detected.authenticated !== true ||
       (capacity && (!capacity.authenticated || capacity.remainingPercent === 0))
     )
-      throw new DumenError('INVALID_STATE', 'Destination session unavailable');
+      throw new ViberError('INVALID_STATE', 'Destination session unavailable');
     const project = this.ctx.storage.getProject(run.projectId);
     if (!project || project.archivedAt)
-      throw new DumenError('INVALID_STATE', 'Project unavailable');
+      throw new ViberError('INVALID_STATE', 'Project unavailable');
     requireTrust(
       thread.workspace.path,
       this.ctx.storage.trustedFingerprint(project.id),
@@ -143,7 +143,7 @@ export class Pipelines {
     );
     const latest = current();
     if (latest?.state !== 'awaiting_handoff' || latest.data.threadId !== thread.id)
-      throw new DumenError('INVALID_STATE', 'Stale handoff');
+      throw new ViberError('INVALID_STATE', 'Stale handoff');
     const config = PipelineStartSchema.parse(run.config);
     const models = { ...config.models };
     delete models[role];
@@ -173,7 +173,7 @@ export class Pipelines {
       resume ??
       (role === 'planner' ? null : this.ctx.storage.getThread(String(run.data.plannerId)));
     if (role !== 'planner' && !parent)
-      throw new DumenError('INVALID_STATE', 'Missing planner workspace');
+      throw new ViberError('INVALID_STATE', 'Missing planner workspace');
     const ws = parent?.workspace;
     let text = promptFor(
       role,
@@ -203,7 +203,7 @@ export class Pipelines {
         model: config.models?.[role],
         workspaceMode: 'worktree',
         workspacePath: ws?.path ?? join(this.ctx.worktreesDir, run.projectId, id),
-        branch: ws?.branch ?? 'dumen/' + id,
+        branch: ws?.branch ?? 'viber-desktop/' + id,
         existingWorkspace: !!parent,
         baseRef: ws?.baseRef,
         parentId: parent?.id,
@@ -233,7 +233,7 @@ export class Pipelines {
   }
   async control(id: string, action: 'approve_spec' | 'abort' | 'resume') {
     const run = this.ctx.storage.listPipelines().find((r) => r.id === id);
-    if (!run) throw new DumenError('NOT_FOUND', 'Run not found');
+    if (!run) throw new ViberError('NOT_FOUND', 'Run not found');
     if (action === 'resume' && run.state === 'needs_human' && run.data.interruptedStage) {
       const current = this.ctx.storage.getThread(String(run.data.threadId));
       const project = this.ctx.storage.getProject(run.projectId);
@@ -245,7 +245,7 @@ export class Pipelines {
         project.archivedAt ||
         !['idle', 'interrupted', 'error'].includes(current.status)
       )
-        throw new DumenError('INVALID_STATE', 'Interrupted workspace unavailable');
+        throw new ViberError('INVALID_STATE', 'Interrupted workspace unavailable');
       if (current.provider !== 'mock')
         requireTrust(
           current.workspace.path,
@@ -264,7 +264,7 @@ export class Pipelines {
         current.role !== 'planner' &&
         current.role !== 'evaluator'
       )
-        throw new DumenError('INVALID_STATE', 'Unknown role');
+        throw new ViberError('INVALID_STATE', 'Unknown role');
       return this.schedule(restored, current.role, current);
     }
     if (action === 'approve_spec' && run.state === 'awaiting_spec_approval')
@@ -285,7 +285,7 @@ export class Pipelines {
       this.checks.get(run.id)?.abort();
       return this.save({ ...run, state: 'aborted' }, decision);
     }
-    throw new DumenError('INVALID_STATE', 'Invalid transition');
+    throw new ViberError('INVALID_STATE', 'Invalid transition');
   }
   private async advanceRecovered(run: Run, thread: Thread) {
     await this.save(run);

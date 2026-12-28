@@ -1,12 +1,12 @@
 {
   "app": {
-    "title": "Dümen",
+    "title": "Viber Desktop",
     "subtitle": "Multi-Agent Control Plane"
   },
   "auth": {
     "title": "Daemon Connection",
-    "description": "Enter your local token (~/.dumen/local-token) to connect.",
-    "placeholder": "dmn_...",
+    "description": "Enter your local token (~/.viber-desktop/local-token) to connect.",
+    "placeholder": "vbd_...",
     "connect": "Connect",
     "connecting": "Connecting...",
     "error": "Connection failed or invalid token."
@@ -125,7 +125,8 @@
     "edit": "Edit message",
     "editHint": "Opens a copy from before this message. This task stays as it is.",
     "editHintLocal": "Opens a copy of the conversation from before this message. Files are not taken back, because this task works directly in the project folder.",
-    "continueWith": "Continue with {{provider}}"
+    "continueWith": "Continue with {{provider}}",
+    "check": "check"
   },
   "rightPanel": {
     "diff": "Changes",
@@ -211,12 +212,12 @@
   },
   "setup": {
     "title": "Setup",
-    "help": "Every task runs in its own Git directory. A new directory has no dependencies or .env files. These steps run before the agent starts.",
+    "help": "Viber Desktop runs these commands itself. They belong to the project and are kept in .viber-desktop/config.jsonc.",
     "commands": "Setup commands",
-    "commandsHint": "One command per line. They run in order. If one fails, the agent does not start.",
+    "commandsHint": "Run in order in a new task folder before the agent starts. If one fails, the agent does not start.",
     "copy": "Local files to copy",
     "copyHint": "Use paths relative to the project folder. Only files listed in .gitignore are copied. The agent can read them.",
-    "comments": "This file contains comments. Edit .dumen/config.jsonc by hand so they are not lost.",
+    "comments": "This file contains comments. Edit .viber-desktop/config.jsonc by hand so they are not lost.",
     "saved": "Saved. You will be asked to approve these settings before the next task.",
     "unfinished": "Setup did not finish and the agent has not started.",
     "retry": "Try again",
@@ -224,7 +225,10 @@
     "runs": "Commands that will run in new task directories:",
     "copies": "Files that will be copied to the task directory:",
     "passes": "Secret environment variables passed to setup commands:",
-    "allows": "Commands that run without asking:"
+    "allows": "Commands that run without asking:",
+    "verify": "Checks before a task may finish",
+    "verifyHint": "They run when the model has changed files. If one fails, the model gets the output and is asked to fix it. The turn ends when they pass.",
+    "checks": "Checks that run after every change:"
   },
   "memory": {
     "title": "Memory",
@@ -238,7 +242,7 @@
     "saved": "Saved version",
     "save": "Save",
     "saveDone": "Memory saved.",
-    "export": "Only the section managed by Dümen is updated. Other text is preserved.",
+    "export": "Only the section managed by Viber Desktop is updated. Other text is preserved.",
     "drift": "Managed text has changed externally. Review the file.",
     "compile": "Update files",
     "compileDone": "Files updated.",
@@ -252,7 +256,14 @@
     "checked": "Checked {{checked}} · Skipped {{skipped}} · Shared changes {{count}}",
     "proposals": "Pending agent suggestions",
     "accept": "Add",
-    "reject": "Reject"
+    "reject": "Reject",
+    "doubtful": "Notes to review",
+    "doubtfulHelp": "The code of these notes has changed since. The model gets them with a warning to check first. Notes whose code is gone are not sent.",
+    "changed": "code has changed",
+    "missing": "code is gone",
+    "confirm": "Still true",
+    "remove": "Delete note",
+    "anchored": "Notes tied to code and up to date: {{n}}. To tie a note to code, end it with [src/file.ts#name]."
   },
   "arena": {
     "title": "Arena",
@@ -307,7 +318,7 @@
     "close": "Close",
     "find": "Find commands or threads",
     "none": "No matches",
-    "accounts": "Dümen uses local CLI sessions. Demo mode does not call a model.",
+    "accounts": "Viber Desktop uses local CLI sessions. Demo mode does not call a model.",
     "logout": "Disconnect",
     "local": "Local connection",
     "active": "running",
@@ -366,7 +377,9 @@
     "manual": "Manual",
     "pre_restore": "Before restore",
     "fork": "Fork",
-    "forkHint": "Copies the conversation and its files, so you can try another way or model."
+    "forkHint": "Copies the conversation and its files, so you can try another way or model.",
+    "automatic": "Automatic, ask if risky",
+    "automaticHint": "Edits, tests, builds and local commits run without a question. Deleting, publishing, internet and system changes ask you. Applies only to tasks that work in their own copy."
   },
   "effort": {
     "minimal": "Minimal",
@@ -385,7 +398,21 @@
     "add": "Add worker",
     "save": "Save team",
     "back": "Back to the orchestrator",
-    "needsWorktree": "A team needs a task that started in a separate copy."
+    "needsWorktree": "A team needs a task that started in a separate copy.",
+    "presets": "Ready teams:",
+    "role": "Role",
+    "any": "General",
+    "implement": "Implements",
+    "verify": "Verifies",
+    "verifyHint": "Tries the work of others. Work it does not pass is not merged without a stated reason.",
+    "preset": {
+      "duo": "Plan and implement",
+      "duoHint": "The lead plans and reviews, the other model writes the code.",
+      "checked": "Implement and verify",
+      "checkedHint": "One model writes, a different one tries the work and approves it.",
+      "full": "Full team",
+      "fullHint": "Two models write in parallel, a third one verifies."
+    }
   },
   "ask": {
     "command": "Wants to run a command",
@@ -397,7 +424,15 @@
     "question": "Asks you",
     "send": "Answer",
     "skip": "Skip",
-    "optional": "optional"
+    "optional": "optional",
+    "reason": {
+      "delete": "Asked because it can delete files or history.",
+      "publish": "Asked because it publishes or changes something outside this computer.",
+      "network": "Asked because it connects to the internet.",
+      "system": "Asked because it can change this computer or other programs.",
+      "secrets": "Asked because it touches a file with secret values.",
+      "unknown": "Asked because it cannot run in the sandbox and is not a known project command."
+    }
   },
   "slash": {
     "plan": "Plan first, change no files",
@@ -413,7 +448,7 @@
   },
   "mcp": {
     "title": "MCP tools",
-    "help": "Claude, Codex and Antigravity share the tools you add here. Keys stay on this computer in ~/.dumen/mcp.json.",
+    "help": "Claude, Codex and Antigravity share the tools you add here. Keys stay on this computer in ~/.viber-desktop/mcp.json.",
     "none": "You have not added any tools yet.",
     "add": "Add a tool",
     "name": "Name",
@@ -441,7 +476,8 @@
     "binary": "Binary file, contents cannot be shown.",
     "truncated": "The diff is too long. Only the first part is shown.",
     "commentHint": "What should change on this line?",
-    "addComment": "Add"
+    "addComment": "Add",
+    "commentRange": "Comment on this line. For several lines, click the last one with Shift."
   },
   "publish": {
     "apply": "Apply to project",
@@ -477,7 +513,7 @@
   },
   "automation": {
     "title": "Scheduled tasks",
-    "help": "Your request runs by itself at the time you choose, as long as Dümen is open. A missed run starts when Dümen opens, unless 12 hours have passed. If there is nothing to do, the task is archived.",
+    "help": "Your request runs by itself at the time you choose, as long as Viber Desktop is open. A missed run starts when Viber Desktop opens, unless 12 hours have passed. If there is nothing to do, the task is archived.",
     "none": "No scheduled tasks yet.",
     "add": "New scheduled task",
     "name": "Name",
@@ -527,7 +563,7 @@
     "decision": "Decision",
     "command": "Command",
     "add": "Add",
-    "comments": "The rules file contains comments. Edit .dumen/policy.jsonc by hand so that they are not lost.",
+    "comments": "The rules file contains comments. Edit .viber-desktop/policy.jsonc by hand so that they are not lost.",
     "try": "Try a command",
     "result": {
       "allow": "Runs without asking.",
@@ -575,5 +611,33 @@
     "running": "Running · show output",
     "stopped": "Stopped",
     "ended": "The app ended (code {{code}})"
+  },
+  "sandbox": {
+    "title": "Sandbox",
+    "badge": "sandbox",
+    "badgeHint": "Ran without internet and could write only in the folder of the task.",
+    "ready": "Ready. In automatic mode, commands run without internet and can write only in the folder of the task.",
+    "setup": "Not set up. The Windows protection of Codex asks for administrator rights once. Without it Viber Desktop asks more questions.",
+    "unavailable": "Not available on this computer. It needs Codex and Git for Windows. Automatic mode runs known project commands and asks about the others.",
+    "setUp": "Set up",
+    "working": "Waiting for Windows…"
+  },
+  "fallback": {
+    "title": "Go on when a quota is used up",
+    "help": "Viber Desktop hands the task to the next chosen model without asking. Files and conversation go along.",
+    "up": "Move {{name}} up"
+  },
+  "pull": {
+    "none": "no checks",
+    "pending": "checks running",
+    "passed": "checks passed",
+    "failed": "check failed",
+    "merged": "merged",
+    "closed": "closed",
+    "conflict": "conflicts with the base branch",
+    "fixing": "being fixed",
+    "auto": "Fix failures automatically",
+    "autoHint": "When a GitHub check fails or a review comment arrives, the model fixes it. Viber Desktop pushes the result to “{{branch}}” without asking. At most 3 tries.",
+    "refresh": "Refresh from GitHub"
   }
 }

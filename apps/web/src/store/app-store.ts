@@ -13,8 +13,8 @@ import type {
   Turn,
   UsageWindow,
   UserInput,
-} from '@dumen/contracts';
-import { LOCAL_LAUNCH_PATH } from '@dumen/contracts';
+} from '@viber-desktop/contracts';
+import { LOCAL_LAUNCH_PATH } from '@viber-desktop/contracts';
 import { create } from 'zustand';
 import { notify } from '../lib/notify';
 import {
@@ -114,11 +114,11 @@ function extractInitialToken(): string {
   const pairMatch = hash.match(/[#&](?:pair|token)=([^&]+)/);
   if (pairMatch?.[1]) {
     const token = decodeURIComponent(pairMatch[1]);
-    window.localStorage.setItem('dumen.token', token);
+    window.localStorage.setItem('viber-desktop.token', token);
     window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
     return token;
   }
-  return window.localStorage.getItem('dumen.token') ?? '';
+  return window.localStorage.getItem('viber-desktop.token') ?? '';
 }
 
 function upsertById<T extends { id: string }>(list: T[], item: T): T[] {
@@ -205,7 +205,7 @@ export const useAppStore = create<AppState>((set, get) => {
           trimmed = (await response.json()).token;
         }
         const hello = await rpcClient.connect(trimmed);
-        window.localStorage.setItem('dumen.token', trimmed);
+        window.localStorage.setItem('viber-desktop.token', trimmed);
 
         const { runs, projects, threads, headSeq, pending } = await rpcClient.call<{
           runs: Run[];
@@ -268,7 +268,7 @@ export const useAppStore = create<AppState>((set, get) => {
 
     logout: () => {
       rpcClient.disconnect();
-      window.localStorage.removeItem('dumen.token');
+      window.localStorage.removeItem('viber-desktop.token');
       set({ connected: false, token: '', scopes: [] });
     },
 

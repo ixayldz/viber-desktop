@@ -1,7 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import type { AdapterSink } from '@dumen/adapter-sdk';
-import type { AppStatus } from '@dumen/contracts';
+import type { AdapterSink } from '@viber-desktop/adapter-sdk';
+import type { AppStatus } from '@viber-desktop/contracts';
 import { expect, it, vi } from 'vitest';
 import { addressIn, appRequest, suggestApp } from '../src/app-runner.js';
 import { open, repo, ScriptedAdapter, temp } from './helpers.js';
@@ -20,12 +20,12 @@ it('keeps the app of a model running after its turn, until someone stops it', as
     async () => {},
     async (_call, opts, _text, sink: AdapterSink) => {
       writeFileSync(join(opts.cwd, 'server.cjs'), server);
-      const app = opts.mcpServers.find((s) => s.name === 'dumen_app');
+      const app = opts.mcpServers.find((s) => s.name === 'viber_desktop_app');
       if (!app || !('url' in app) || !app.url) throw new Error('no app tools');
       const { url, headers } = app;
       const decision = await sink.requestApproval({
         kind: 'mcp_tool',
-        tool: 'mcp__dumen_app__start_app',
+        tool: 'mcp__viber_desktop_app__start_app',
         summary: 'start_app',
         input: { command: 'node server.cjs' },
         options: ['allow_once', 'allow_session', 'deny'],
@@ -66,7 +66,7 @@ it('keeps the app of a model running after its turn, until someone stops it', as
   expect(status).toMatchObject({ running: true, command: 'node server.cjs' });
   expect(await alive(status.url ?? '')).toBe('hi from app');
   // The key of a finished turn starts nothing.
-  const app = adapter.sessions.at(-1)?.mcpServers.find((s) => s.name === 'dumen_app');
+  const app = adapter.sessions.at(-1)?.mcpServers.find((s) => s.name === 'viber_desktop_app');
   const late = await fetch(app && 'url' in app && app.url ? app.url : '', {
     method: 'POST',
     headers: {
@@ -95,13 +95,13 @@ it('applies the command rules to starting an app and lets the rest through', () 
       { kind: 'mcp_tool', summary: tool, tool, input, options: ['allow_once'], providerRef: 1 },
       root,
     );
-  expect(request('mcp__dumen_app__start_app', { command: ' rm -rf / ' })).toMatchObject({
+  expect(request('mcp__viber_desktop_app__start_app', { command: ' rm -rf / ' })).toMatchObject({
     kind: 'command',
     command: 'rm -rf /',
     cwd: root,
   });
-  expect(request('mcp__dumen_app__start_app', {})).toMatchObject({ kind: 'mcp_tool' });
-  expect(request('mcp__dumen_app__stop_app', {})).toBe('allow');
+  expect(request('mcp__viber_desktop_app__start_app', {})).toMatchObject({ kind: 'mcp_tool' });
+  expect(request('mcp__viber_desktop_app__stop_app', {})).toBe('allow');
   expect(request('mcp__other__stop_app', {})).toMatchObject({ kind: 'mcp_tool' });
 });
 

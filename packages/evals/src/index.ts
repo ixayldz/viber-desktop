@@ -1,1 +1,1 @@
-export const EVALS_PACKAGE = '@dumen/evals';
+export const EVALS_PACKAGE = '@viber-desktop/evals';

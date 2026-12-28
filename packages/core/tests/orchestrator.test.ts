@@ -1,4 +1,4 @@
-import { createIdFactory } from '@dumen/contracts';
+import { createIdFactory } from '@viber-desktop/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   decideAddProject,

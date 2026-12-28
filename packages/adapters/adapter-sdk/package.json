@@ -1,6 +1,7 @@
 {
-  "name": "@dumen/adapter-sdk",
+  "name": "@viber-desktop/adapter-sdk",
   "version": "0.1.0",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "main": "./dist/index.js",
@@ -17,7 +18,7 @@
     "test": "vitest run --passWithNoTests"
   },
   "dependencies": {
-    "@dumen/contracts": "workspace:*",
+    "@viber-desktop/contracts": "workspace:*",
     "cross-spawn": "^8.0.0"
   }
 }

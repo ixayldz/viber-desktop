@@ -4,6 +4,8 @@
 
 Tek pencere (WebView2 içinde React), üç sağlayıcının araçları, ekip, zamanlanmış görevler, terminal, push ve PR, kota görünümü, konuşma dallandırma, kalıcı izin kuralları ve sağlayıcı becerileri eklendi. Kullanım [README](../README.md) içinde.
 
+Aynı gün ikinci bölümde rakiplerin güçlü yönleri eklendi: riskliyse soran otomatik izin ve korumalı alan, bitmeden kontrol, yedek model zinciri, PR takibi ve otomatik düzeltme, görevler arası çalışma, çok satırlı yorum, hazır ekipler ve zorunlu doğrulayıcı, koda bağlı hafıza, mesajlar arasında açık kalan model.
+
 ### Gerçek modellerle denenenler
 
 Kısa görevler, geçici projeler. Claude için Haiku, Gemini için Helium, Codex için GPT-6-Luna kullanıldı.
@@ -26,18 +28,18 @@ Kısa görevler, geçici projeler. Claude için Haiku, Gemini için Helium, Code
 | Ekipte worker                                | ✔                 | ✔               | ✔                |
 | Konuşma ortasında sağlayıcı değiştirme       | ✔ Claude → Gemini | ✔               | ✔ Codex → Claude |
 
+Otomatik izin (küçük bir düzeltme, testler korumalı alanda): Claude 22 saniyede, Gemini 29,5 saniyede soru sormadan bitirdi. Codex denenemedi, çünkü 5 saatlik kotası doluydu.
+
 ### Otomatik testler
 
-28 Aralık 2026, 04:41: 287 birim testi ve 14 tarayıcı testi geçti. Tip ve biçim denetimi temiz.
-
-Biçim denetimi 148 uyarı veriyor, hata yok.
+28 Aralık 2026, 13:10: 360 birim testi ve 15 tarayıcı testi geçti, 1 test atlandı. Tip denetimi temiz, biçim denetiminde hata yok (174 uyarı).
 
 ### Yapılanlar (M0)
 
 - Monorepo iskeleti (`pnpm-workspace.yaml`, `turbo.json`, `tsconfig.base.json`, `biome.json`, `vitest.config.ts`, `playwright.config.ts`, `.github/workflows/ci.yml`) kuruldu.
 - `prd.md` §20.1'deki tüm `apps/*`, `packages/*` ve `packages/adapters/*` paket iskeletleri oluşturuldu.
-- `packages/contracts` içinde §7, §7.1, §8/§14 ve §9 şemaları (ULID önekli ID üretici, `DumenError`, domain modelleri, event zarfları, JSON-RPC kapsam haritası) Zod v4 ile tanımlandı ve geçerli/geçersiz örneklerle test edildi.
-- `apps/cli` içinde `dumen doctor` komutu (`cross-spawn` `shell: false`, sürüm ve kimlik denetimleri, `--json` / `--strict`) ve PATH manipülasyon testi yazıldı.
+- `packages/contracts` içinde §7, §7.1, §8/§14 ve §9 şemaları (ULID önekli ID üretici, `ViberError`, domain modelleri, event zarfları, JSON-RPC kapsam haritası) Zod v4 ile tanımlandı ve geçerli/geçersiz örneklerle test edildi.
+- `apps/cli` içinde `viber-desktop doctor` komutu (`cross-spawn` `shell: false`, sürüm ve kimlik denetimleri, `--json` / `--strict`) ve PATH manipülasyon testi yazıldı.
 - `AGENTS.md`, `README.md`, `THIRD_PARTY.md`, `docs/ARCHITECTURE.md`, `docs/DECISIONS.md` oluşturuldu.
 - `pnpm check` (typecheck + biome + vitest) yeşil.
 
@@ -68,10 +70,14 @@ Biçim denetimi 148 uyarı veriyor, hata yok.
 
 ### Açık işler
 
-- Gerçek bir GitHub deposuna push ve PR. Yerel uzak depo ile test edildi.
-- Onaysız çalışma modu, telefondan erişim ve telefona bildirim, artifact ekranı, eval paketleri, repo wiki.
+- Viber Desktop içinden gerçek bir GitHub deposuna push ve PR. Yerel uzak depo ile test edildi.
+- Otomatik izin modunda gerçek Codex denemesi.
+- PR takibi ve otomatik düzeltme gerçek bir PR ile denenmedi. Testler gerçek Git depoları ve hazır GitHub yanıtları kullanır.
+- Windows 11'de deneme. Geliştirme ve testler Windows 10'da yapıldı.
+- Yeni görevin ilk mesajında sağlayıcı aracının açılış süresi.
+- Telefondan erişim ve telefona bildirim, artifact ekranı, eval paketleri, repo wiki.
 - Kurallar ekranı yalnızca komut kurallarını düzenler. Dosya, ağ ve MCP kuralları dosyadan okunur ve uygulanır.
 - Pipeline'da her ölçüt için bağımsız kanıt denetimi ve sunucu gerektiren uygulamaların kontrolü.
 - Arena'da `node --test` dışındaki test komutları ve çakışma çözüm ekranı.
 - Hafıza derleyicisinde skill ve MCP hedefleri, dışarıdaki düzenlemeleri içe aktarma.
-- `ubuntu-latest` ve `macos-latest` CI koşuları. Depo henüz bir uzak depoya gönderilmedi.
+- CI: ilk koşu üç sistemde de kaldı. Düzeltme ayrı bir dalda sürüyor.

@@ -171,7 +171,7 @@ function getToolSpecs(): ToolSpec[] {
       args: ['--version'],
       authCheck: async (env) => ({
         authenticated: (await runToolCommand('codex', ['login', 'status'], env, 6000)).ok,
-        hint: 'dumen login codex',
+        hint: 'viber-desktop login codex',
       }),
     },
     {
@@ -183,7 +183,7 @@ function getToolSpecs(): ToolSpec[] {
       args: ['--version'],
       authCheck: async (env) => ({
         authenticated: (await runToolCommand('claude', ['auth', 'status', '--json'], env, 6000)).ok,
-        hint: 'dumen login claude',
+        hint: 'viber-desktop login claude',
       }),
     },
     {

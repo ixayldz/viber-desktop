@@ -1,13 +1,13 @@
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
-import { DumenError, type IntegrationPreview } from '@dumen/contracts';
-import { combineSnapshots, git, preview, verifyWorktree, workspaceTree } from '@dumen/git';
+import { type IntegrationPreview, ViberError } from '@viber-desktop/contracts';
+import { combineSnapshots, git, preview, verifyWorktree, workspaceTree } from '@viber-desktop/git';
 import { spawn } from 'cross-spawn';
 import type { RpcRouterDeps } from './rpc-router.js';
 
 async function testSnapshot(root: string, tree: string) {
-  const temp = await mkdtemp(join(tmpdir(), 'dumen-check-'));
+  const temp = await mkdtemp(join(tmpdir(), 'viber-desktop-check-'));
   const cwd = join(temp, 'source');
   try {
     await mkdir(cwd);
@@ -64,7 +64,7 @@ async function testSnapshot(root: string, tree: string) {
         const count = Number(/^# pass (\d+)/m.exec(tail)?.[1]);
         if (expired || code !== 0 || !count)
           reject(
-            new DumenError(
+            new ViberError(
               'INVALID_STATE',
               expired ? 'node --test timed out' : 'node --test failed or no tests passed',
             ),
@@ -83,9 +83,9 @@ function collect(ctx: RpcRouterDeps, id: string) {
     !Array.isArray(run.data.ids) ||
     typeof run.data.baseRef !== 'string'
   )
-    throw new DumenError('INVALID_STATE', 'No open parallel tasks');
+    throw new ViberError('INVALID_STATE', 'No open parallel tasks');
   const project = ctx.storage.getProject(run.projectId);
-  if (!project || project.archivedAt) throw new DumenError('NOT_FOUND', 'Project unavailable');
+  if (!project || project.archivedAt) throw new ViberError('NOT_FOUND', 'Project unavailable');
   const base = run.data.baseRef;
   const sources = run.data.ids.map((threadId) => {
     const thread = ctx.storage.getThread(threadId);
@@ -102,7 +102,7 @@ function collect(ctx: RpcRouterDeps, id: string) {
       turn?.status !== 'completed' ||
       !turn.checkpointAfter
     )
-      throw new DumenError('INVALID_STATE', 'Finish all tasks successfully before integration');
+      throw new ViberError('INVALID_STATE', 'Finish all tasks successfully before integration');
     return { thread, sha: turn.checkpointAfter };
   });
   return { run, base, sources, root: project.rootPath };
@@ -112,22 +112,22 @@ export async function integrate(
   ctx: RpcRouterDeps,
   p: { runId: string } | { runId: string; tree: string; runTests: boolean },
 ) {
-  if (active.has(p.runId)) throw new DumenError('INVALID_STATE', 'Integration in progress');
+  if (active.has(p.runId)) throw new ViberError('INVALID_STATE', 'Integration in progress');
   active.add(p.runId);
   try {
     const { run, base, sources, root } = collect(ctx, p.runId);
-    const branch = 'dumen/integration-' + run.id;
+    const branch = 'viber-desktop/integration-' + run.id;
     const snapshots = sources.map((s) => s.sha);
     const { tree, commit } = await combineSnapshots(root, base, snapshots);
     const first = sources[0];
-    if (!first) throw new DumenError('INVALID_STATE', 'No tasks');
+    if (!first) throw new ViberError('INVALID_STATE', 'No tasks');
     if (!('tree' in p))
       return {
         tree,
         branch,
         ...(await preview(first.thread, base, commit)),
       } satisfies IntegrationPreview;
-    if (tree !== p.tree) throw new DumenError('INVALID_STATE', 'Preview changed');
+    if (tree !== p.tree) throw new ViberError('INVALID_STATE', 'Preview changed');
     async function verify() {
       for (const { thread, sha } of sources) {
         await verifyWorktree(thread);
@@ -136,11 +136,11 @@ export async function integrate(
           (await workspaceTree(thread.workspace.path)) !==
             (await git(root, ['rev-parse', sha + '^{tree}']))
         )
-          throw new DumenError('INVALID_STATE', 'Worktree changed after snapshot');
+          throw new ViberError('INVALID_STATE', 'Worktree changed after snapshot');
       }
       const current = collect(ctx, p.runId);
       if (current.sources.some((s, i) => s.sha !== snapshots[i]))
-        throw new DumenError('INVALID_STATE', 'Tasks changed');
+        throw new ViberError('INVALID_STATE', 'Tasks changed');
     }
     await verify();
     const passed = p.runTests ? await testSnapshot(root, tree) : null;

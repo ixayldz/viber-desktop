@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { parseArgs, stripVTControlCharacters } from 'node:util';
-import type { Item, MemoryStatus, Project, Thread, TrustStatus } from '@dumen/contracts';
+import type { Item, MemoryStatus, Project, Thread, TrustStatus } from '@viber-desktop/contracts';
 import { spawn } from 'cross-spawn';
 
 function script(name: string) {
@@ -47,7 +47,7 @@ async function connect(home: string) {
       detached: true,
       windowsHide: true,
       stdio: 'ignore',
-      env: { ...process.env, DUMEN_HOME: home },
+      env: { ...process.env, VIBER_DESKTOP_HOME: home },
     });
     child.unref();
     for (let i = 0; i < 80 && !current; i++) {
@@ -55,7 +55,8 @@ async function connect(home: string) {
       current = port();
     }
   }
-  if (!current) throw Error('Dümen başlatılamadı. Dumen.cmd ile bağlantıyı denetleyin.');
+  if (!current)
+    throw Error('Viber Desktop başlatılamadı. ViberDesktop.cmd ile bağlantıyı denetleyin.');
   const socket = new WebSocket('ws://127.0.0.1:' + current + '/rpc');
   try {
     await once(socket, 'open', { signal: AbortSignal.timeout(5000) });
@@ -70,7 +71,7 @@ async function connect(home: string) {
     }
     await rpc('hello', {
       protocolVersion: 1,
-      clientName: 'dumen-cli',
+      clientName: 'viber-desktop-cli',
       token: readFileSync(join(home, 'local-token'), 'utf8').trim(),
     });
     return { rpc, close: () => socket.close() };
@@ -82,7 +83,7 @@ async function connect(home: string) {
 export async function local(command: string, args: string[]) {
   if (command === 'stop') return runLauncher('stop', []);
   if (command === 'up' && process.platform === 'win32') {
-    const desktop = fileURLToPath(new URL('../../../Dumen.exe', import.meta.url));
+    const desktop = fileURLToPath(new URL('../../../ViberDesktop.exe', import.meta.url));
     const child = spawn(desktop, [], {
       detached: true,
       windowsHide: false,
@@ -117,7 +118,9 @@ export async function local(command: string, args: string[]) {
   if (command === 'memory' && !['status', 'sync'].includes(positionals[0] ?? ''))
     throw Error('memory status | sync');
   const rootPath = realpathSync.native(values.project ?? process.cwd());
-  const { rpc, close } = await connect(process.env.DUMEN_HOME ?? join(homedir(), '.dumen'));
+  const { rpc, close } = await connect(
+    process.env.VIBER_DESKTOP_HOME ?? join(homedir(), '.viber-desktop'),
+  );
   try {
     if (command === 'gc') {
       console.log(JSON.stringify(await rpc('worktree.gc')));
@@ -180,7 +183,7 @@ export async function local(command: string, args: string[]) {
         return thread.status === 'idle' ? 0 : 1;
       }
       if (!approval && thread.status === 'awaiting_approval')
-        console.error('Dümen arayüzünde onay bekleniyor.');
+        console.error('Viber Desktop arayüzünde onay bekleniyor.');
       approval = thread.status === 'awaiting_approval';
       await wait(700);
     }

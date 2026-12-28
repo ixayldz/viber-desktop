@@ -1,16 +1,16 @@
-import { DumenError, type Thread } from '@dumen/contracts';
+import { type Thread, ViberError } from '@viber-desktop/contracts';
 import { checkpoint, git, mergeSnapshot, quiet, workspaceTree } from './index.js';
 
-const appliedRef = (thread: Thread) => `refs/dumen/applied/${thread.id}`;
-const commitRef = (thread: Thread) => `refs/dumen/commits/${thread.id}`;
-const dumen = ['-c', 'user.name=Dumen', '-c', 'user.email=dumen@localhost'];
+const appliedRef = (thread: Thread) => `refs/viber-desktop/applied/${thread.id}`;
+const commitRef = (thread: Thread) => `refs/viber-desktop/commits/${thread.id}`;
+const ownAuthor = ['-c', 'user.name=Viber Desktop', '-c', 'user.email=viber-desktop@localhost'];
 
 // Brings the files of a task into the project folder. They stay uncommitted there. Work the person
 // did in the meantime is merged, and on a conflict the folder does not change.
 export async function applyToProject(thread: Thread, root: string, now: number) {
   const { baseRef } = thread.workspace;
   const branch = await quiet(root, ['symbolic-ref', '--short', 'HEAD']);
-  if (!baseRef || !branch) throw new DumenError('GIT_ERROR', 'The project is not on a branch');
+  if (!baseRef || !branch) throw new ViberError('GIT_ERROR', 'The project is not on a branch');
   const target = { ...thread, workspace: { ...thread.workspace, path: root, branch } };
   const point = await checkpoint(thread, undefined, 'manual', now);
   const applied = await quiet(root, ['rev-parse', '--verify', '-q', appliedRef(thread)]);
@@ -19,8 +19,8 @@ export async function applyToProject(thread: Thread, root: string, now: number) 
   // a conflict, that version is the better point to compare with.
   for (const base of [baseRef, applied].filter(Boolean)) {
     const tree = `${point.commitSha}^{tree}`;
-    const args = ['commit-tree', tree, '-p', base, '-m', 'Dumen apply'];
-    const other = await git(root, [...dumen, ...args]);
+    const args = ['commit-tree', tree, '-p', base, '-m', 'Viber Desktop apply'];
+    const other = await git(root, [...ownAuthor, ...args]);
     result = await mergeSnapshot(target, base, other, now);
     if (result.conflicts.length) continue;
     await git(root, ['update-ref', appliedRef(thread), point.commitSha]);
@@ -31,7 +31,7 @@ export async function applyToProject(thread: Thread, root: string, now: number) 
 
 function checkName(branch: string) {
   if (/^(main|master)$/i.test(branch))
-    throw new DumenError('POLICY_DENIED', 'Use a separate branch instead of main or master');
+    throw new ViberError('POLICY_DENIED', 'Use a separate branch instead of main or master');
 }
 // Records the reviewed files on a branch of their own. Later commits of the same task extend it.
 // A task in the project folder also moves that folder to the branch, like `git switch -c`.
@@ -43,8 +43,8 @@ export async function commitWork(
   const { head, tree, message } = input;
   const local = thread.workspace.mode === 'local';
   if (head !== (await git(cwd, ['rev-parse', 'HEAD'])) || tree !== (await workspaceTree(cwd)))
-    throw new DumenError('INVALID_STATE', 'Files changed. Refresh the diff.');
-  const branch = input.branch ?? `dumen/review-${thread.id}-${tree.slice(0, 10)}`;
+    throw new ViberError('INVALID_STATE', 'Files changed. Refresh the diff.');
+  const branch = input.branch ?? `viber-desktop/review-${thread.id}-${tree.slice(0, 10)}`;
   checkName(branch);
   await git(cwd, ['check-ref-format', '--branch', branch]);
   const ref = `refs/heads/${branch}`;
@@ -52,20 +52,20 @@ export async function commitWork(
   const current = local && (await quiet(cwd, ['symbolic-ref', '-q', 'HEAD'])) === ref;
   const own = tip && tip === (await quiet(cwd, ['rev-parse', '--verify', '-q', commitRef(thread)]));
   if (tip && !own && !current)
-    throw new DumenError('INVALID_STATE', `The branch ${branch} already exists`);
+    throw new ViberError('INVALID_STATE', `The branch ${branch} already exists`);
   const used = await git(cwd, ['worktree', 'list', '--porcelain']);
   if (tip && !current && used.split('\n').includes(`branch ${ref}`))
-    throw new DumenError('INVALID_STATE', `The branch ${branch} is open in another folder`);
+    throw new ViberError('INVALID_STATE', `The branch ${branch} is open in another folder`);
   const parent = tip || head;
   if (tree === (await git(cwd, ['rev-parse', `${parent}^{tree}`])))
-    throw new DumenError('INVALID_STATE', 'No changes');
+    throw new ViberError('INVALID_STATE', 'No changes');
   // Only leftover conflict markers matter here. Whitespace is up to the project.
   const whitespace = 'core.whitespace=-trailing-space,-space-before-tab,-blank-at-eof';
   const check = ['diff', '--no-ext-diff', '--no-textconv', '--check', parent, tree, '--'];
   await git(cwd, ['-c', whitespace, ...check]).catch(() => {
-    throw new DumenError('GIT_ERROR', 'Conflict markers are left in the files');
+    throw new ViberError('GIT_ERROR', 'Conflict markers are left in the files');
   });
-  const author = (await quiet(cwd, ['config', 'user.email'])) ? [] : dumen;
+  const author = (await quiet(cwd, ['config', 'user.email'])) ? [] : ownAuthor;
   const sha = await git(cwd, [...author, 'commit-tree', tree, '-p', parent, '-m', message]);
   await git(cwd, ['update-ref', ref, sha, tip || '0'.repeat(head.length)]);
   await git(cwd, ['update-ref', commitRef(thread), sha]);

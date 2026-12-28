@@ -3,10 +3,10 @@ import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ClaudeAdapter } from '@dumen/adapter-claude';
-import { CodexAdapter } from '@dumen/adapter-codex';
-import type { DomainEvent, Thread, Turn } from '@dumen/contracts';
-import { collectWorktree, git } from '@dumen/git';
+import { ClaudeAdapter } from '@viber-desktop/adapter-claude';
+import { CodexAdapter } from '@viber-desktop/adapter-codex';
+import type { DomainEvent, Thread, Turn } from '@viber-desktop/contracts';
+import { collectWorktree, git } from '@viber-desktop/git';
 import { spawn } from 'cross-spawn';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
@@ -53,7 +53,7 @@ class RpcTestClient {
       const msg = JSON.parse(raw.toString()) as {
         id?: number;
         result?: unknown;
-        error?: { code: number; message: string; data?: { dumenCode?: string } };
+        error?: { code: number; message: string; data?: { viberCode?: string } };
         method?: string;
         params?: unknown;
       };
@@ -63,7 +63,7 @@ class RpcTestClient {
           this.pending.delete(msg.id);
           if (msg.error) {
             const err = new Error(
-              `${msg.error.data?.dumenCode ?? msg.error.code}: ${msg.error.message}`,
+              `${msg.error.data?.viberCode ?? msg.error.code}: ${msg.error.message}`,
             );
             entry.reject(err);
           } else {
@@ -131,7 +131,7 @@ class RpcTestClient {
 
 describe('daemon integration (M1)', () => {
   it('exchanges a local launch ticket once and rejects foreign origins', async () => {
-    const d = await startDaemon({ homeDir: createTempDir('dumen-open-'), port: 0 });
+    const d = await startDaemon({ homeDir: createTempDir('viber-desktop-open-'), port: 0 });
     daemons.push(d);
     const ticket = d.launchUrl().split('=')[1] ?? '';
     const redeem = (origin: string) =>
@@ -143,7 +143,7 @@ describe('daemon integration (M1)', () => {
     expect((await redeem(d.httpUrl)).status).toBe(403);
   });
   it('AC-4: rejects connections without a valid token', async () => {
-    const homeDir = createTempDir('dumen-home-auth-');
+    const homeDir = createTempDir('viber-desktop-home-auth-');
     const daemon = await startDaemon({
       homeDir,
       port: 0,
@@ -174,8 +174,8 @@ describe('daemon integration (M1)', () => {
   });
 
   it('AC-1: runs mock echo scenario and emits events in expected order', async () => {
-    const homeDir = createTempDir('dumen-home-echo-');
-    const repoDir = createTempDir('dumen-repo-echo-');
+    const homeDir = createTempDir('viber-desktop-home-echo-');
+    const repoDir = createTempDir('viber-desktop-repo-echo-');
     const daemon = await startDaemon({
       homeDir,
       port: 0,
@@ -201,7 +201,7 @@ describe('daemon integration (M1)', () => {
       projectId: project.id,
       provider: 'mock',
       workspaceMode: 'local',
-      input: { text: 'Selam Dümen' },
+      input: { text: 'Selam Viber Desktop' },
     });
 
     await client.waitForNotification(
@@ -235,14 +235,14 @@ describe('daemon integration (M1)', () => {
     expect(detail.turns[0]?.status).toBe('completed');
     const agentMsg = detail.items.find((i) => i.type === 'agent_message');
     expect(agentMsg?.status).toBe('completed');
-    expect(agentMsg?.text).toContain('Mock yanıt: Selam Dümen');
+    expect(agentMsg?.text).toContain('Mock yanıt: Selam Viber Desktop');
 
     client.close();
   });
 
   it('AC-3: reconnecting with fromSeq receives only missed events plus active item snapshot', async () => {
-    const homeDir = createTempDir('dumen-home-replay-');
-    const repoDir = createTempDir('dumen-repo-replay-');
+    const homeDir = createTempDir('viber-desktop-home-replay-');
+    const repoDir = createTempDir('viber-desktop-repo-replay-');
     const daemon = await startDaemon({
       homeDir,
       port: 0,
@@ -321,13 +321,13 @@ describe('daemon integration (M1)', () => {
   });
 
   async function setup() {
-    const homeDir = createTempDir('dumen-home-');
+    const homeDir = createTempDir('viber-desktop-home-');
     const d = await startDaemon({ homeDir, port: 0, scenariosDir: SCENARIOS_DIR });
     daemons.push(d);
     const c = await RpcTestClient.connect(d.wsUrl);
     await c.call('hello', { clientName: 'tests', protocolVersion: 1, token: d.localToken });
     async function start(text: string, planOnly = false) {
-      const rootPath = createTempDir('dumen-repo-');
+      const rootPath = createTempDir('viber-desktop-repo-');
       const project = await c.call<{ id: string }>('project.add', { rootPath });
       return c.call<Thread>('thread.start', {
         projectId: project.id,
@@ -339,9 +339,9 @@ describe('daemon integration (M1)', () => {
   }
   it('runs a headless task, waits for its response and syncs memory via the CLI', async () => {
     const { homeDir, c, d } = await setup();
-    const root = createTempDir('dumen-cli-repo-');
+    const root = createTempDir('viber-desktop-cli-repo-');
     const { local } = await import('../../cli/src/local.js');
-    vi.stubEnv('DUMEN_HOME', homeDir);
+    vi.stubEnv('VIBER_DESKTOP_HOME', homeDir);
     const log = vi.spyOn(console, 'log').mockImplementation(() => {});
     try {
       const project = ['--project', root];
@@ -363,7 +363,7 @@ describe('daemon integration (M1)', () => {
   it('limits file search and source previews to visible text files in the selected project', async () => {
     const { c } = await setup();
     try {
-      const root = createTempDir('dumen-source-');
+      const root = createTempDir('viber-desktop-source-');
       await git(root, ['init', '-b', 'dev']);
       writeFileSync(join(root, 'main.ts'), 'export const n=1');
       writeFileSync(join(root, '.env'), 'ignored');
@@ -412,11 +412,11 @@ describe('daemon integration (M1)', () => {
   it('publishes only reviewed parallel snapshots, gates tests and refuses conflicts', async () => {
     const { c, d } = await setup();
     try {
-      const root = createTempDir('dumen-integrate-');
+      const root = createTempDir('viber-desktop-integrate-');
       await git(root, ['init', '-b', 'dev']);
       await git(root, [
         '-c',
-        'user.name=Dumen',
+        'user.name=Viber Desktop',
         '-c',
         'user.email=test@example.invalid',
         'commit',
@@ -475,11 +475,11 @@ describe('daemon integration (M1)', () => {
   it('compares the same revision, commits a review once and rebuilds the result', async () => {
     const { homeDir, d, c } = await setup();
     try {
-      const rootPath = createTempDir('dumen-arena-');
+      const rootPath = createTempDir('viber-desktop-arena-');
       await git(rootPath, ['init', '-b', 'dev']);
       await git(rootPath, [
         '-c',
-        'user.name=Dumen',
+        'user.name=Viber Desktop',
         '-c',
         'user.email=test@example.invalid',
         'commit',
@@ -625,7 +625,7 @@ describe('daemon integration (M1)', () => {
           },
         })),
       );
-      const rootPath = createTempDir('dumen-claude-');
+      const rootPath = createTempDir('viber-desktop-claude-');
       const { id: projectId } = await c.call<{ id: string }>('project.add', { rootPath });
       const { fingerprint } = await c.call<{ fingerprint: string }>('project.trustStatus', {
         projectId,
@@ -691,14 +691,14 @@ describe('daemon integration (M1)', () => {
   it('isolates concurrent turns from one repository in separate worktrees', async () => {
     const { d, c } = await setup();
     try {
-      const rootPath = createTempDir('dumen-git-');
+      const rootPath = createTempDir('viber-desktop-git-');
       await git(rootPath, ['init', '-b', 'dev']);
       const lines = Array.from({ length: 24 }, (_, n) => String(n)).join('\n') + '\n';
       writeFileSync(join(rootPath, 'two.txt'), lines);
       await git(rootPath, ['add', 'two.txt']);
       await git(rootPath, [
         '-c',
-        'user.name=Dumen',
+        'user.name=Viber Desktop',
         '-c',
         'user.email=test@example.invalid',
         'commit',
@@ -832,11 +832,11 @@ describe('daemon integration (M1)', () => {
   it('blocks simultaneous turns across a transferred worktree', async () => {
     const { d, c } = await setup();
     try {
-      const rootPath = createTempDir('dumen-handoff-');
+      const rootPath = createTempDir('viber-desktop-handoff-');
       await git(rootPath, ['init', '-b', 'dev']);
       await git(rootPath, [
         '-c',
-        'user.name=Dumen',
+        'user.name=Viber Desktop',
         '-c',
         'user.email=test@example.invalid',
         'commit',
@@ -878,7 +878,7 @@ describe('daemon integration (M1)', () => {
   it('requires renewed trust when project config changes', async () => {
     const { c } = await setup();
     try {
-      const rootPath = createTempDir('dumen-trust-');
+      const rootPath = createTempDir('viber-desktop-trust-');
       const project = await c.call<{ id: string }>('project.add', { rootPath });
       const params = { projectId: project.id };
       const info = await c.call<{ fingerprint: string; trusted: boolean }>(
@@ -901,11 +901,11 @@ describe('daemon integration (M1)', () => {
   it('hands off a quota-limited generator once with its worktree and approved criteria', async () => {
     const { d, c } = await setup();
     try {
-      const rootPath = createTempDir('dumen-transfer-');
+      const rootPath = createTempDir('viber-desktop-transfer-');
       await git(rootPath, ['init', '-b', 'dev']);
       await git(rootPath, [
         '-c',
-        'user.name=Dumen',
+        'user.name=Viber Desktop',
         '-c',
         'user.email=test@example.invalid',
         'commit',
@@ -1019,11 +1019,11 @@ describe('daemon integration (M1)', () => {
   it('does not accept an evaluator pass when the browser target is missing', async () => {
     const { d, c } = await setup();
     try {
-      const rootPath = createTempDir('dumen-missing-page-');
+      const rootPath = createTempDir('viber-desktop-missing-page-');
       await git(rootPath, ['init', '-b', 'dev']);
       await git(rootPath, [
         '-c',
-        'user.name=Dumen',
+        'user.name=Viber Desktop',
         '-c',
         'user.email=test@example.invalid',
         'commit',
@@ -1068,11 +1068,11 @@ describe('daemon integration (M1)', () => {
   it('runs the approved mock pipeline in a shared isolated worktree', async () => {
     const { c, d } = await setup();
     try {
-      const rootPath = createTempDir('dumen-pipeline-');
+      const rootPath = createTempDir('viber-desktop-pipeline-');
       await git(rootPath, ['init', '-b', 'dev']);
       await git(rootPath, [
         '-c',
-        'user.name=Dumen',
+        'user.name=Viber Desktop',
         '-c',
         'user.email=test@example.invalid',
         'commit',
@@ -1136,8 +1136,8 @@ describe('daemon integration (M1)', () => {
   }, 90000);
 
   it('AC-2: abruptly exits a separate daemon during approval and releases its lease without replaying work', async () => {
-    const homeDir = createTempDir('dumen-hard-crash-');
-    const rootPath = createTempDir('dumen-crash-repo-');
+    const homeDir = createTempDir('viber-desktop-hard-crash-');
+    const rootPath = createTempDir('viber-desktop-crash-repo-');
     const script = fileURLToPath(new URL('../dist/daemon.js', import.meta.url));
     const child = spawn(
       process.execPath,
@@ -1186,7 +1186,7 @@ setTimeout(()=>process.exit(2),30000);
     await vi.waitFor(() => expect(d.storage.getThread(t.id)?.status).toBe('idle'));
     c.close();
     await d.stop();
-    const { openDatabase, SqliteCoreStorage } = await import('@dumen/db');
+    const { openDatabase, SqliteCoreStorage } = await import('@viber-desktop/db');
     const db = openDatabase(d.paths.dbPath);
     const storage = new SqliteCoreStorage(db.sqlite, db.db);
     const turn = storage.listTurns(t.id)[0];

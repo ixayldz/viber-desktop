@@ -1,6 +1,6 @@
 import { join } from 'node:path';
-import { type DomainEventBody, DumenError, type Thread } from '@dumen/contracts';
-import { checkpoint, createWorktree, mergeSnapshot } from '@dumen/git';
+import { type DomainEventBody, type Thread, ViberError } from '@viber-desktop/contracts';
+import { checkpoint, createWorktree, mergeSnapshot } from '@viber-desktop/git';
 import type { RpcRouterDeps } from './rpc-router.js';
 import { copyFiles } from './uploads.js';
 
@@ -14,12 +14,12 @@ export async function forkThread(
 ): Promise<Thread> {
   const { storage, eventStore, orchestratorDeps: deps, worktreesDir } = ctx;
   const project = storage.getProject(source.projectId);
-  if (!project || project.archivedAt) throw new DumenError('NOT_FOUND', 'Project unavailable');
+  if (!project || project.archivedAt) throw new ViberError('NOT_FOUND', 'Project unavailable');
   if (source.role || source.runId || source.workspace.setupPending)
-    throw new DumenError('INVALID_STATE', 'This task cannot be copied');
+    throw new ViberError('INVALID_STATE', 'This task cannot be copied');
   const turns = storage.listTurns(source.id);
   const end = beforeTurnId ? turns.findIndex((turn) => turn.id === beforeTurnId) : turns.length;
-  if (end < 0) throw new DumenError('NOT_FOUND', 'Message not found');
+  if (end < 0) throw new ViberError('NOT_FOUND', 'Message not found');
   const later = new Set<string>(turns.slice(end).map((turn) => turn.id));
   const id = deps.createId('thr');
   const ts = deps.now();
@@ -37,14 +37,14 @@ export async function forkThread(
   };
   const { baseRef, mode } = source.workspace;
   if (mode === 'worktree') {
-    if (!baseRef) throw new DumenError('INVALID_STATE', 'This task has no base commit');
+    if (!baseRef) throw new ViberError('INVALID_STATE', 'This task has no base commit');
     // The files as they were before that message, or as they are now.
     const files =
       turns[end]?.checkpointBefore ?? (await checkpoint(source, undefined, 'manual', ts)).commitSha;
     copy.workspace = {
       ...source.workspace,
       path: join(worktreesDir, project.id, id),
-      branch: `dumen/${id}`,
+      branch: `viber-desktop/${id}`,
       // Dependencies are not part of the snapshot. They are installed before the next message.
       setupPending: true,
     };

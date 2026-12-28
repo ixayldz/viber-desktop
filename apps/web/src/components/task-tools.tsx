@@ -1,4 +1,4 @@
-import type { Checkpoint, Thread } from '@dumen/contracts';
+import type { Checkpoint, Thread } from '@viber-desktop/contracts';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { messageOf } from '../lib/error-text';

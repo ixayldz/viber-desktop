@@ -4,7 +4,7 @@ using System.Text.Json;
 using System.Windows;
 using System.Windows.Controls;
 using J = System.Text.Json.JsonElement;
-namespace Dumen;
+namespace ViberDesktop;
 
 public partial class MainWindow
 {
@@ -94,7 +94,7 @@ public partial class MainWindow
     }
     internal static Process StartLogin(J profile)
     {
-        var exe = Executable(profile) ?? throw new Exception("Resmî Windows aracını kurup Dümen'i yeniden açın.");
+        var exe = Executable(profile) ?? throw new Exception("Resmî Windows aracını kurup Viber Desktop'u yeniden açın.");
         var start = new ProcessStartInfo(exe) { UseShellExecute = false, CreateNoWindow = false, WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile) };
         foreach (var arg in profile.Rows("login").Skip(1)) start.ArgumentList.Add(arg.ToString());
         foreach (var name in start.Environment.Keys.Where(k => k.EndsWith("_API_KEY", StringComparison.OrdinalIgnoreCase) || k.EndsWith("_TOKEN", StringComparison.OrdinalIgnoreCase)).ToList()) start.Environment.Remove(name);

@@ -1,4 +1,4 @@
-import type { ProviderCommand, ProviderId } from '@dumen/contracts';
+import type { ProviderCommand, ProviderId } from '@viber-desktop/contracts';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { rpcClient } from '../store/app-store';

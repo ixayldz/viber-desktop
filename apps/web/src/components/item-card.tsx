@@ -4,7 +4,7 @@ import {
   type ProviderId,
   QUOTA_EXHAUSTED,
   type Thread,
-} from '@dumen/contracts';
+} from '@viber-desktop/contracts';
 import {
   AlertTriangle,
   Ban,
@@ -15,6 +15,7 @@ import {
   FileCode2,
   FileText,
   Globe,
+  Info,
   ListChecks,
   Loader,
   type LucideIcon,
@@ -327,7 +328,17 @@ export function ItemCard({
           label={<code>{item.command}</code>}
           bad={failed}
           open={running || failed}
-          badge={failed && <em>{t('timeline.exitCode', { code: item.exitCode })}</em>}
+          badge={
+            <>
+              {item.check && <span className="sandboxed">{t('timeline.check')}</span>}
+              {item.sandboxed && (
+                <span className="sandboxed" title={t('sandbox.badgeHint')}>
+                  {t('sandbox.badge')}
+                </span>
+              )}
+              {failed && <em>{t('timeline.exitCode', { code: item.exitCode })}</em>}
+            </>
+          }
         >
           {item.output || item.command.includes('\n') ? (
             <>
@@ -387,7 +398,7 @@ export function ItemCard({
           )}
         </Step>
       );
-      if (item.server === 'dumen_app' && item.tool === 'start_app' && !running)
+      if (item.server === 'viber_desktop_app' && item.tool === 'start_app' && !running)
         return (
           <>
             {step}
@@ -456,8 +467,8 @@ export function ItemCard({
       return <Step icon={FileCode2} label={item.artifactId} />;
     case 'notice':
       return (
-        <div className="notice">
-          <AlertTriangle />
+        <div className={`notice ${item.level}`}>
+          {item.level === 'warn' ? <AlertTriangle /> : <Info />}
           <span>{item.text}</span>
         </div>
       );

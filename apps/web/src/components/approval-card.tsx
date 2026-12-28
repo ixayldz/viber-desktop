@@ -1,4 +1,8 @@
-import { type AgentQuestion, AgentQuestionSchema, type ApprovalRequest } from '@dumen/contracts';
+import {
+  type AgentQuestion,
+  AgentQuestionSchema,
+  type ApprovalRequest,
+} from '@viber-desktop/contracts';
 import { MessageCircleQuestion, ShieldAlert } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -121,6 +125,7 @@ export function ApprovalCard({ approval }: { approval: ApprovalRequest }) {
         </span>
       </header>
       <Details approval={approval} />
+      {approval.reason && <p className="ask-reason">{t('ask.reason.' + approval.reason)}</p>}
       {approval.rules?.length ? (
         <p className="ask-rules">
           {t('timeline.approveProject')}:{' '}

@@ -89,6 +89,9 @@ export const RPC_METHOD_SCOPES = {
   'git.apply': 'admin',
   'git.push': 'admin',
   'git.createPr': 'admin',
+  // Automatic fixes push to the branch of the pull request.
+  'pull.configure': 'admin',
+  'pull.refresh': 'control',
   'git.mergeInto': 'control',
   // A terminal can do anything the person can do on this computer.
   'app.status': 'read',
@@ -102,6 +105,8 @@ export const RPC_METHOD_SCOPES = {
   'artifact.get': 'read',
   'memory.status': 'read',
   'memory.save': 'admin',
+  'memory.reviewNote': 'admin',
+  'thread.warm': 'control',
   'memory.compile': 'control',
   'memory.import.preview': 'control',
   'memory.import.apply': 'control',
@@ -130,6 +135,8 @@ export const RPC_METHOD_SCOPES = {
   'policy.get': 'admin',
   'policy.set': 'admin',
   'policy.test': 'read',
+  'sandbox.status': 'read',
+  'sandbox.setup': 'admin',
   'settings.get': 'admin',
   'settings.set': 'admin',
   'token.list': 'admin',
@@ -232,6 +239,7 @@ export interface MemorySuggestion {
   threadId: string;
   text: string;
   justification?: string;
+  anchor?: string;
 }
 export const ProposalDecisionSchema = MemoryRevisionSchema.extend({
   id: z.string().length(64),
@@ -241,6 +249,11 @@ export const MemorySaveSchema = MemoryRevisionSchema.extend({
   document: z.enum(['project', 'conventions']),
   text: z.string().max(12000),
 });
+export const NoteReviewSchema = MemoryRevisionSchema.extend({
+  document: z.enum(['project', 'conventions']),
+  line: z.string().min(1).max(2000),
+  action: z.enum(['confirm', 'remove']),
+});
 export const MemoryStatusSchema = z.object({
   revision: z.string().length(64),
   project: z.string(),
@@ -248,6 +261,17 @@ export const MemoryStatusSchema = z.object({
   bytes: z.number(),
   drift: z.array(z.string()),
   pending: z.array(z.string()),
+  // Notes that name the code they are about, and whether that code is still the same.
+  notes: z.array(
+    z.object({
+      document: z.enum(['project', 'conventions']),
+      line: z.string(),
+      text: z.string(),
+      path: z.string(),
+      symbol: z.string().optional(),
+      state: z.enum(['fresh', 'changed', 'missing']),
+    }),
+  ),
 });
 export type MemoryStatus = z.infer<typeof MemoryStatusSchema>;
 export const ThreadStartParamsSchema = z.object({
@@ -273,11 +297,21 @@ export const ThreadConfigureParamsSchema = z.object({
   provider: ProviderIdSchema.optional(),
   model: z.string().min(1).max(150).nullable().optional(),
   reasoningEffort: ReasoningEffortSchema.nullable().optional(),
-  policy: PolicyModeSchema.exclude(['auto', 'full']).optional(),
+  policy: PolicyModeSchema.exclude(['full']).optional(),
   network: NetworkModeSchema.optional(),
   team: TeamSchema.nullable().optional(),
 });
 export type ThreadConfigureParams = z.infer<typeof ThreadConfigureParamsSchema>;
+
+// Kept in ~/.viber-desktop/settings.json.
+export const AppSettingsSchema = z.object({
+  // The providers that go on when the quota of one is used up, in this order. Empty means ask.
+  fallback: z.array(ProviderIdSchema).max(3).default([]),
+});
+export type AppSettings = z.infer<typeof AppSettingsSchema>;
+// 'setup' means that the person has to allow it once, 'unavailable' that it cannot work here.
+export const SandboxStatusSchema = z.object({ state: z.enum(['ready', 'setup', 'unavailable']) });
+export type SandboxStatus = z.infer<typeof SandboxStatusSchema>;
 
 export const GitInitParamsSchema = z.object({ projectId: ProjectIdSchema });
 export interface GitInfo {
@@ -299,6 +333,10 @@ export const TurnSteerParamsSchema = z.object({
   input: UserInputSchema,
 });
 
+export const ThreadWarmParamsSchema = z.object({
+  threadId: ThreadIdSchema,
+  planOnly: z.boolean().optional(),
+});
 export const TurnInterruptParamsSchema = z.object({
   threadId: ThreadIdSchema,
 });
@@ -320,7 +358,7 @@ export const McpServerEntrySchema = z
   })
   .loose();
 export type McpServerEntry = z.infer<typeof McpServerEntrySchema>;
-// `servers` is the name used by Dümen, `mcpServers` the one shared by other tools.
+// `servers` is the name used by Viber Desktop, `mcpServers` the one shared by other tools.
 export const McpFileSchema = z
   .object({
     servers: z.record(McpNameSchema, McpServerEntrySchema).optional(),
@@ -384,6 +422,10 @@ export const GitCreatePrParamsSchema = GitPushParamsSchema.extend({
   title: z.string().trim().min(1).max(250),
   body: z.string().max(20000).default(''),
 });
+export const PullConfigureParamsSchema = z.object({
+  threadId: ThreadIdSchema,
+  autoFix: z.boolean(),
+});
 export interface MergeResult {
   // Files that both sides changed. When there are any, nothing was changed.
   conflicts: string[];
@@ -426,23 +468,27 @@ export const RepoPathSchema = z
       !s.includes('\0') &&
       s.split('/').every((p) => p && p !== '.' && p !== '..'),
   );
+const CommandListSchema = z
+  .array(
+    z
+      .string()
+      .trim()
+      .min(1)
+      .max(1000)
+      .refine((s) => !/[\r\n\0]/.test(s)),
+  )
+  .max(10);
 export const ProjectSetupSchema = z.object({
-  commands: z
-    .array(
-      z
-        .string()
-        .trim()
-        .min(1)
-        .max(1000)
-        .refine((s) => !/[\r\n\0]/.test(s)),
-    )
-    .max(10),
+  commands: CommandListSchema,
+  // Run after the model has changed files. The turn ends when they pass.
+  verify: CommandListSchema,
   copy: z.array(RepoPathSchema).max(20),
 });
 export type ProjectSetup = z.infer<typeof ProjectSetupSchema>;
-// The part of <repo>/.dumen/config.jsonc that Dümen applies. Other keys are kept as they are.
+// The part of <repo>/.viber-desktop/config.jsonc that Viber Desktop applies. Other keys are kept as they are.
 export const ProjectConfigSchema = z.looseObject({
-  setup: ProjectSetupSchema.shape.commands.optional(),
+  setup: CommandListSchema.optional(),
+  verify: CommandListSchema.optional(),
   worktree: z.looseObject({ copy: ProjectSetupSchema.shape.copy.optional() }).optional(),
   env: z
     .looseObject({
@@ -455,6 +501,7 @@ export const ProjectConfigSchema = z.looseObject({
 });
 export type ProjectConfig = z.infer<typeof ProjectConfigSchema>;
 export const SetupSaveSchema = ProjectSetupSchema.extend({
+  verify: CommandListSchema.optional(),
   projectId: ProjectIdSchema,
   revision: z.string().length(64),
 });
@@ -520,7 +567,7 @@ export const CommentCreateParamsSchema = z.object({
   path: z.string().optional(),
   startLine: z.number().int().positive().optional(),
   endLine: z.number().int().positive().optional(),
-  snippet: z.string().optional(),
+  snippet: z.string().max(8000).optional(),
   body: z.string().trim().min(1).max(4000),
 });
 

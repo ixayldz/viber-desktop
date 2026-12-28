@@ -7,21 +7,23 @@ import type {
   ProviderAdapter,
   ProviderSession,
   ResolvedInput,
-} from '@dumen/adapter-sdk';
+} from '@viber-desktop/adapter-sdk';
 import {
   type ApprovalDecision,
   type ApprovalRequest,
+  type AskReason,
   COMMAND_TEXT,
   createPrefixedId,
-  DumenError,
   type Item,
   type ItemBody,
   type PolicyRule,
   type ProviderId,
   type Thread,
   type Turn,
+  type Usage,
   type UserInput,
-} from '@dumen/contracts';
+  ViberError,
+} from '@viber-desktop/contracts';
 import {
   decideApprovalRequested,
   decideApprovalResolved,
@@ -29,19 +31,21 @@ import {
   decideRecordItem,
   type EventStore,
   type LiveBus,
+  mergeUsage,
   type OrchestratorDeps,
   type OrchestratorStateView,
   transcript,
-} from '@dumen/core';
-import type { SqliteCoreStorage } from '@dumen/db';
+} from '@viber-desktop/core';
+import type { SqliteCoreStorage } from '@viber-desktop/db';
 import {
   type CopyResult,
   checkpoint,
   copyIgnoredFiles,
   createWorktree,
   verifyWorktree,
-} from '@dumen/git';
-import { readProposals } from '@dumen/memory';
+  workspaceTree,
+} from '@viber-desktop/git';
+import { codeOf, currentNotes, readProposals } from '@viber-desktop/memory';
 import {
   BROWSER_SERVER,
   browserRequest,
@@ -49,18 +53,23 @@ import {
   decidePermission,
   evaluateRules,
   permissionKey,
+  planCommand,
   suggestRules,
-} from '@dumen/policy';
+  withoutMark,
+} from '@viber-desktop/policy';
 import { type AppRunner, appPrompt, appRequest } from './app-runner.js';
 import { mcpServers } from './mcp.js';
-import type { DumenPaths } from './paths.js';
+import type { ViberPaths } from './paths.js';
 import { allowInProject, personalRules } from './policy-rules.js';
 import { runSetupCommand, setupEnv, suggestCommands } from './project-setup.js';
 import { suggestions } from './proposals.js';
 import { reviewEvents } from './review.js';
-import { TEAM_SERVER, type Team, teamPrompt, workerPrompt } from './team.js';
+import { type Sandboxes, sandboxPrompt, shellItem, shellPrompt, shellRequest } from './sandbox.js';
+import { freeTaskTool, type Tasks, tasksPrompt } from './tasks.js';
+import { TEAM_SERVER, type Team, teamPrompt, verifierPrompt, workerPrompt } from './team.js';
 import { requireTrust, trustedSetup } from './trust.js';
 import { placeFiles, storeImages, uploadPath } from './uploads.js';
+import { type Completed, fixPrompt, MAX_FIXES, runCheck } from './verification.js';
 
 const isInteractive = (thread: Thread) =>
   (!thread.role || thread.role === 'worker') && !thread.runId;
@@ -73,6 +82,10 @@ interface ActiveThreadRuntime {
   activeTurnId: Turn['id'] | null;
   sinkChain: Promise<void>;
   memory?: string;
+  // Set while the end of the turn waits for the project's checks.
+  verify?: boolean;
+  held?: Completed;
+  checking?: AbortController;
   // The repository's own rules, from the files the person trusted.
   rules?: PolicyRule[];
   proposalBaseline?: Set<string>;
@@ -111,6 +124,8 @@ export class AdapterHost {
   // Set by the daemon. Teams start tasks through this host, so neither can come first.
   team?: Team;
   apps?: AppRunner;
+  sandboxes?: Sandboxes;
+  tasks?: Tasks;
   private readonly preparing = new Map<string, { abort: AbortController; done: Promise<void> }>();
   private readonly remembered = new Map<string, Set<string>>();
   private readonly adapters = new Map<ProviderId, ProviderAdapter>();
@@ -118,7 +133,7 @@ export class AdapterHost {
   private readonly pendingApprovals = new Map<string, PendingApprovalEntry>();
 
   constructor(
-    private readonly paths: DumenPaths,
+    private readonly paths: ViberPaths,
     private readonly storage: SqliteCoreStorage,
     private readonly eventStore: EventStore,
     private readonly liveBus: LiveBus,
@@ -133,7 +148,7 @@ export class AdapterHost {
   getAdapter(id: ProviderId): ProviderAdapter {
     const adapter = this.adapters.get(id);
     if (!adapter) {
-      throw new DumenError('PROVIDER_UNAVAILABLE', `Provider adapter not registered: ${id}`, {
+      throw new ViberError('PROVIDER_UNAVAILABLE', `Provider adapter not registered: ${id}`, {
         provider: id,
       });
     }
@@ -149,7 +164,7 @@ export class AdapterHost {
   private itemView(threadId: string, itemId?: string): OrchestratorStateView {
     const item = itemId ? this.storage.getItem(itemId) : null;
     if (item && item.threadId !== threadId)
-      throw new DumenError('INVALID_STATE', 'Invalid item owner');
+      throw new ViberError('INVALID_STATE', 'Invalid item owner');
     return {
       projects: [],
       threads: [],
@@ -187,6 +202,15 @@ export class AdapterHost {
     };
   }
 
+  private shown(threadId: string, body: ItemBody) {
+    const root = this.storage.getThread(threadId as Thread['id'])?.workspace.path ?? '';
+    return shellItem(shortPaths(body, root), root);
+  }
+  // Automatic mode works in the copy of a task only. The files of the person stay as careful as
+  // when edits are allowed.
+  private isAutomatic(thread: Thread) {
+    return thread.policy === 'auto' && thread.workspace.mode === 'worktree';
+  }
   private buildSink(
     threadId: Thread['id'],
     getActiveTurnId: () => Turn['id'] | null,
@@ -196,7 +220,7 @@ export class AdapterHost {
 
     return {
       raw: (direction, payload) => {
-        if (process.env.DUMEN_RECORD !== '1') return;
+        if (process.env.VIBER_DESKTOP_RECORD !== '1') return;
         try {
           appendFileSync(
             rawLogPath,
@@ -258,7 +282,7 @@ export class AdapterHost {
                 turnId,
                 itemId: event.itemId as Item['id'],
                 phase: 'started',
-                body: event.body,
+                body: this.shown(threadId, event.body),
               },
               this.deps,
             );
@@ -282,9 +306,9 @@ export class AdapterHost {
                 turnId,
                 itemId: event.itemId as Item['id'],
                 phase: event.status ?? 'completed',
-                body: shortPaths(
+                body: this.shown(
+                  threadId,
                   images.length ? ({ ...event.body, images } as ItemBody) : event.body,
-                  this.storage.getThread(threadId)?.workspace.path ?? '',
                 ),
               },
               this.deps,
@@ -374,62 +398,11 @@ export class AdapterHost {
           }
 
           if (event.type === 'turnCompleted') {
-            const checkpointAfter = await this.capture(threadId, turnId, 'after');
-            await this.closeItems(threadId, turnId);
-            const state = this.buildStateView(threadId);
-            const thread = this.storage.getThread(threadId);
-            let findings: import('@dumen/core').PendingDomainEvent[] = [];
-            let invalid = false;
-            if (thread?.role === 'reviewer' && event.status === 'completed') {
-              try {
-                findings = reviewEvents(this.storage, thread, turnId, this.deps);
-              } catch {
-                invalid = true;
-              }
-            }
-            const decision = decideCompleteTurn(
-              state,
-              {
-                threadId,
-                turnId,
-                status: invalid ? 'failed' : event.status,
-                checkpointAfter,
-                usage: event.usage,
-                error: invalid ? 'Invalid reviewer JSON' : event.error,
-              },
-              this.deps,
-            );
-            decision.events.push(...findings);
             const runtime = this.runtimes.get(threadId);
-            if (
-              thread &&
-              !invalid &&
-              event.status === 'completed' &&
-              runtime?.activeTurnId === turnId &&
-              runtime.proposalBaseline
-            ) {
-              const baseline = runtime.proposalBaseline;
-              const fresh = Array.from(readProposals(thread.workspace.path)?.values() ?? []).filter(
-                (p) => !baseline.has(p.id),
-              );
-              if (fresh.length) {
-                const { known } = suggestions(this.storage, thread.projectId);
-                const proposals = fresh.filter((p) => !known.has(p.id)).slice(0, 10);
-                if (proposals.length)
-                  decision.events.push({
-                    streamId: thread.projectId,
-                    ts: this.deps.now(),
-                    body: {
-                      type: 'memory.proposal',
-                      payload: { threadId: thread.id, projectId: thread.projectId, proposals },
-                    },
-                  });
-              }
-            }
-            await this.eventStore.commit(decision);
-            if (runtime && runtime.activeTurnId === turnId) {
-              runtime.activeTurnId = null;
-            }
+            // The checks of the project decide whether this is the end.
+            if (event.status === 'completed' && runtime?.verify && runtime.activeTurnId === turnId)
+              runtime.held = event;
+            else await this.endTurn(threadId, turnId, event);
           }
         });
       },
@@ -443,8 +416,12 @@ export class AdapterHost {
         const thread = this.storage.getThread(threadId);
         const turn = this.storage.getTurn(turnId);
         if (!thread || turn?.status !== 'running') return { decision: 'deny', decidedBy: 'mode' };
-        const incoming = appRequest(browserRequest(asked), thread.workspace.path);
-        if (incoming === 'allow') return { decision: 'allow_once', decidedBy: 'rule:app' };
+        const root = thread.workspace.path;
+        if (freeTaskTool(asked)) return { decision: 'allow_once', decidedBy: 'rule:tasks' };
+        const inApp = appRequest(browserRequest(asked), root);
+        if (inApp === 'allow') return { decision: 'allow_once', decidedBy: 'rule:app' };
+        const { request: inShell, own } = shellRequest(inApp, root);
+        const { request: incoming, marked } = withoutMark(inShell);
         // The person chose the team. Its tools only manage workers, whose own requests still ask.
         if (
           thread.team &&
@@ -454,12 +431,12 @@ export class AdapterHost {
         )
           return { decision: 'allow_once', decidedBy: 'rule:team' };
         const key = permissionKey(incoming);
-        const root = thread.workspace.path;
         const project = this.storage.getProject(thread.projectId);
         const personal = project && personalRules(this.paths.homeDir, project.rootPath);
         const rules = [...(personal ?? []), ...(this.runtimes.get(threadId)?.rules ?? [])];
         const mode = turn.input.planOnly ? 'read_only' : thread.policy;
-        const found = evaluateRules(incoming, rules, root, mode === 'auto_edits');
+        const editing = mode === 'auto_edits' || mode === 'auto';
+        const found = evaluateRules(incoming, rules, root, editing);
         // Without a readable file nobody knows what the person forbade, so every request asks.
         const ruled = personal || found.decision === 'deny' ? found.decision : 'ask';
         const judge = (remembered: boolean, rule = ruled) =>
@@ -471,12 +448,39 @@ export class AdapterHost {
           (o) => o !== 'allow_session' || (key && judge(true) === 'allow'),
         );
         if (lasting) options.splice(options.indexOf('deny'), 0, 'allow_project');
+        const verdict = judge(!!key && !!this.remembered.get(threadId)?.has(key));
+        const command = marked ? { command: incoming.command } : {};
+        let reason: AskReason | undefined;
+        if (
+          verdict === 'ask' &&
+          !ruled &&
+          incoming.kind === 'command' &&
+          mode === 'auto' &&
+          this.isAutomatic(thread)
+        ) {
+          const plan = planCommand(incoming, root, inShell !== asked && !own);
+          reason = plan.risk ?? 'unknown';
+          if (!plan.risk) {
+            if (own) return { decision: 'allow_once', decidedBy: 'rule:sandbox' };
+            if (plan.sandbox && !marked && this.rewrites(thread) && asked === incoming) {
+              const wrapped = await this.sandboxes?.wrap(
+                thread,
+                incoming.command ?? '',
+                plan.programs,
+              );
+              if (wrapped)
+                return { decision: 'allow_once', decidedBy: 'rule:sandbox', command: wrapped };
+            }
+            if (plan.outside)
+              return { decision: 'allow_once', decidedBy: 'rule:automatic', ...command };
+          }
+        }
         const req = {
           ...incoming,
           options,
           ...(lasting ? { rules: suggested.map((r) => r.match) } : {}),
+          ...(reason ? { reason } : {}),
         };
-        const verdict = judge(!!key && !!this.remembered.get(threadId)?.has(key));
         if (verdict === 'deny') {
           const rule = found.matches.find((m) => m.decision === 'deny');
           if (rule)
@@ -500,6 +504,7 @@ export class AdapterHost {
           return {
             decision: 'allow_once',
             decidedBy: `rule:${found.matches.find((m) => m.decision === 'allow')?.id ?? 'session'}`,
+            ...command,
           };
         const approvalId = createPrefixedId('apr', this.deps.now());
         const { approval, decision } = decideApprovalRequested(
@@ -522,15 +527,164 @@ export class AdapterHost {
           await this.expirePending(turnId);
           return { decision: 'deny', decidedBy: 'mode' };
         }
-        return await new Promise<ApprovalDecision>((resolve, reject) => {
+        const answer = await new Promise<ApprovalDecision>((resolve, reject) => {
           this.pendingApprovals.set(approval.id, {
             request: approval,
             resolve,
             reject,
           });
         });
+        return { ...answer, ...command };
       },
     };
+  }
+
+  private async endTurn(
+    threadId: Thread['id'],
+    turnId: Turn['id'],
+    event: Completed,
+    verification?: Turn['verification'],
+  ) {
+    const checkpointAfter = await this.capture(threadId, turnId, 'after');
+    await this.closeItems(threadId, turnId);
+    const state = this.buildStateView(threadId);
+    const thread = this.storage.getThread(threadId);
+    let findings: import('@viber-desktop/core').PendingDomainEvent[] = [];
+    let invalid = false;
+    if (thread?.role === 'reviewer' && event.status === 'completed') {
+      try {
+        findings = reviewEvents(this.storage, thread, turnId, this.deps);
+      } catch {
+        invalid = true;
+      }
+    }
+    const decision = decideCompleteTurn(
+      state,
+      {
+        threadId,
+        turnId,
+        status: invalid ? 'failed' : event.status,
+        checkpointAfter,
+        usage: event.usage,
+        error: invalid ? 'Invalid reviewer JSON' : event.error,
+        verification,
+      },
+      this.deps,
+    );
+    decision.events.push(...findings);
+    const runtime = this.runtimes.get(threadId);
+    if (
+      thread &&
+      !invalid &&
+      event.status === 'completed' &&
+      runtime?.activeTurnId === turnId &&
+      runtime.proposalBaseline
+    ) {
+      const baseline = runtime.proposalBaseline;
+      const fresh = Array.from(readProposals(thread.workspace.path)?.values() ?? []).filter(
+        (p) => !baseline.has(p.id),
+      );
+      if (fresh.length) {
+        const { known } = suggestions(this.storage, thread.projectId);
+        const proposals = fresh.filter((p) => !known.has(p.id)).slice(0, 10);
+        if (proposals.length)
+          decision.events.push({
+            streamId: thread.projectId,
+            ts: this.deps.now(),
+            body: {
+              type: 'memory.proposal',
+              payload: { threadId: thread.id, projectId: thread.projectId, proposals },
+            },
+          });
+      }
+    }
+    await this.eventStore.commit(decision);
+    if (runtime && runtime.activeTurnId === turnId) {
+      runtime.activeTurnId = null;
+    }
+  }
+  // Repeats the project's checks and the model's fixes until they pass or the tries run out.
+  private async verifyTurn(
+    thread: Thread,
+    turn: Turn,
+    runtime: ActiveThreadRuntime,
+    commands: string[],
+    treeBefore: string | undefined,
+  ) {
+    const cwd = thread.workspace.path;
+    const tree = () => workspaceTree(cwd).catch(() => undefined);
+    const edited = () =>
+      this.storage
+        .listItems(thread.id)
+        .some((i) => i.turnId === turn.id && i.type === 'file_change');
+    const notice = (level: 'info' | 'warn', text: string) =>
+      this.recordItem(thread, turn.id, 'completed', { type: 'notice', level, text });
+    let usage: Usage | undefined;
+    let last = treeBefore;
+    for (let fixes = 0; runtime.held; fixes++) {
+      const held = runtime.held;
+      runtime.held = undefined;
+      usage = mergeUsage(usage ?? {}, held.usage);
+      const event = { ...held, usage };
+      const end = (result?: Turn['verification']) =>
+        this.endTurn(thread.id, turn.id, event, result);
+      const now = await tree();
+      const same = now === undefined ? !edited() : now === last;
+      // Nothing changed at first: there is nothing to check. Later: the model has given up.
+      if (same) return end(fixes ? 'failed' : undefined);
+      last = now;
+      const abort = new AbortController();
+      runtime.checking = abort;
+      const failed = await this.failingCheck(thread, turn.id, commands, abort.signal);
+      runtime.checking = undefined;
+      if (abort.signal.aborted)
+        return this.endTurn(thread.id, turn.id, { ...event, status: 'interrupted' });
+      if (!failed) {
+        await notice('info', `Doğrulandı: ${commands.join(' · ')}`);
+        return end('passed');
+      }
+      if (fixes >= MAX_FIXES) {
+        await notice('warn', `Kontrol ${fixes} düzeltmeden sonra da geçmedi: ${failed.command}`);
+        return end('failed');
+      }
+      await notice('info', `Kontrol geçmedi, düzeltmesi istendi: ${failed.command}`);
+      const text = fixPrompt(failed);
+      await runtime.session.sendTurn({
+        turnId: turn.id,
+        text,
+        rawInput: { text },
+        imagePaths: [],
+        mentionPaths: [],
+        planOnly: false,
+      });
+      await runtime.sinkChain;
+    }
+  }
+  private async failingCheck(
+    thread: Thread,
+    turnId: Turn['id'],
+    commands: string[],
+    signal: AbortSignal,
+  ) {
+    const cwd = thread.workspace.path;
+    for (const command of commands) {
+      if (signal.aborted) return;
+      const body = { type: 'command' as const, command, cwd, check: true };
+      const itemId = await this.recordItem(thread, turnId, 'started', { ...body, output: '' });
+      const { timedOut, ...result } = await runCheck(command, cwd, signal, (text) =>
+        this.liveBus.applyItemDelta(thread.id, turnId, itemId, 'output', text, this.deps.now()),
+      );
+      const ok = result.exitCode === 0;
+      await this.recordItem(
+        thread,
+        turnId,
+        ok ? 'completed' : 'failed',
+        { ...body, ...result },
+        itemId,
+      );
+      if (!ok) return { command, timedOut, ...result };
+    }
+    return undefined;
   }
 
   async resolveApproval(approvalId: string, decision: ApprovalDecision): Promise<void> {
@@ -538,9 +692,9 @@ export class AdapterHost {
     if (!pending) {
       const stored = this.storage.getApproval(approvalId);
       if (!stored) {
-        throw new DumenError('NOT_FOUND', 'Approval request not found', { approvalId });
+        throw new ViberError('NOT_FOUND', 'Approval request not found', { approvalId });
       }
-      throw new DumenError('INVALID_STATE', 'Approval already resolved or expired', {
+      throw new ViberError('INVALID_STATE', 'Approval already resolved or expired', {
         approvalId,
       });
     }
@@ -548,13 +702,13 @@ export class AdapterHost {
       this.storage.getTurn(pending.request.turnId)?.status !== 'running' ||
       this.storage.getApproval(approvalId)?.decision
     )
-      throw new DumenError('INVALID_STATE', 'Approval expired');
+      throw new ViberError('INVALID_STATE', 'Approval expired');
     if (!pending.request.options.includes(decision.decision))
-      throw new DumenError('INVALID_STATE', 'Unsupported approval choice');
+      throw new ViberError('INVALID_STATE', 'Unsupported approval choice');
     if (decision.decision === 'allow_project') {
       const thread = this.storage.getThread(pending.request.threadId);
       const project = thread && this.storage.getProject(thread.projectId);
-      if (!project) throw new DumenError('NOT_FOUND', 'Project unavailable');
+      if (!project) throw new ViberError('NOT_FOUND', 'Project unavailable');
       const rules = suggestRules(pending.request, thread.workspace.path);
       allowInProject(this.paths.homeDir, project.rootPath, rules);
     }
@@ -606,7 +760,7 @@ export class AdapterHost {
       set.add(key);
       this.remembered.set(pending.request.threadId, set);
     }
-    // Dümen keeps the rules. For the provider this is one approval.
+    // Viber Desktop keeps the rules. For the provider this is one approval.
     pending.resolve(
       decision.decision === 'allow_project' ? { ...decision, decision: 'allow_once' } : decision,
     );
@@ -697,10 +851,23 @@ export class AdapterHost {
         )
       : [];
     if (active && this.apps) servers.push(this.apps.server(thread));
+    const social = active && !thread.role && this.tasks;
+    if (social) servers.push(social.server(thread));
     if (thread.team && this.team) servers.push(this.team.server(thread));
+    // Codex has a sandbox of its own. Claude's commands are sent into ours one by one.
+    const adapter = this.getAdapter(thread.provider);
+    const caps = adapter.capabilities();
+    const sandbox =
+      native && this.sandboxes && this.isAutomatic(thread) && !caps.enforcesSandbox
+        ? await this.sandboxes.isReady()
+        : false;
+    // It opens while the model reads the message.
+    if (sandbox) void this.sandboxes?.start(thread);
+    if (sandbox && this.sandboxes && !caps.rewritesCommands)
+      servers.push(this.sandboxes.server(thread));
     // A new model, effort level, team or tool list applies from the next message on.
     const { provider, model, reasoningEffort, team } = thread;
-    const options = JSON.stringify([provider, model, reasoningEffort, team, servers]);
+    const options = JSON.stringify([provider, model, reasoningEffort, team, servers, sandbox]);
     const existing = this.runtimes.get(thread.id);
     if (existing) {
       if (existing.options === options) return existing;
@@ -708,7 +875,6 @@ export class AdapterHost {
       this.runtimes.delete(thread.id);
     }
 
-    const adapter = this.getAdapter(thread.provider);
     let runtimeRef: ActiveThreadRuntime | null = null;
     const enqueueChain = (fn: () => Promise<void>) => {
       if (!runtimeRef) return;
@@ -731,11 +897,15 @@ export class AdapterHost {
       ...(thread.reasoningEffort ? { reasoningEffort: thread.reasoningEffort } : {}),
       policy,
       systemPromptAppend: [
-        `You are running inside Dümen.\n- Workspace: ${thread.workspace.path} (${thread.workspace.mode}). Stay inside it.`,
+        `You are running inside Viber Desktop.\n- Workspace: ${thread.workspace.path} (${thread.workspace.mode}). Stay inside it.`,
         ...(thread.team ? [teamPrompt(thread.team)] : []),
-        ...(thread.role === 'worker' ? [workerPrompt] : []),
+        ...(thread.role === 'worker'
+          ? [thread.origin === 'verify' ? verifierPrompt : workerPrompt]
+          : []),
         ...(active ? [appPrompt] : []),
+        ...(social ? [tasksPrompt] : []),
         ...(servers.some((s) => s.name === BROWSER_SERVER) ? [browserPrompt] : []),
+        ...(sandbox ? [caps.rewritesCommands ? sandboxPrompt : shellPrompt] : []),
       ].join('\n\n'),
       mcpServers: servers,
       interactive: isInteractive(thread),
@@ -760,6 +930,49 @@ export class AdapterHost {
     runtimeRef.session = session;
     this.runtimes.set(thread.id, runtimeRef);
     return runtimeRef;
+  }
+
+  private async openSession(thread: Thread, planOnly = false) {
+    const mode = planOnly ? 'read_only' : thread.policy;
+    // Planning must not start anything.
+    const team = planOnly ? undefined : thread.team;
+    const runtime = await this.ensureSession({ ...thread, policy: mode, team });
+    await runtime.session.updatePolicy({
+      mode,
+      readOnly: mode === 'read_only',
+      network: thread.network,
+      workspacePath: thread.workspace.path,
+    });
+    return runtime;
+  }
+  // Two of these at the same moment would start the model twice.
+  private readonly sessionWork = new Map<string, Promise<unknown>>();
+  private inOrder<T>(threadId: string, work: () => Promise<T>): Promise<T> {
+    const next = (this.sessionWork.get(threadId) ?? Promise.resolve()).then(work, work);
+    this.sessionWork.set(threadId, next);
+    return next;
+  }
+  // The person begins to write in a task that rests. Its model starts before the message is sent.
+  warm(threadId: string, planOnly = false) {
+    return this.inOrder(threadId, () => this.warmNow(threadId, planOnly));
+  }
+  private async warmNow(threadId: string, planOnly: boolean) {
+    const thread = this.storage.getThread(threadId);
+    const project = thread && this.storage.getProject(thread.projectId);
+    if (this.closing || !project || project.archivedAt || !thread.providerSessionId) return;
+    if (thread.provider === 'mock' || !isInteractive(thread)) return;
+    // From the moment a message is sent the task no longer rests.
+    if (!['idle', 'awaiting_review', 'error', 'interrupted'].includes(thread.status)) return;
+    if (!existsSync(thread.workspace.path)) return;
+    try {
+      const fingerprint = this.storage.trustedFingerprint(thread.projectId);
+      requireTrust(thread.workspace.path, fingerprint, project.rootPath);
+    } catch {
+      // Sending the message says what is missing.
+      return;
+    }
+    const runtime = await this.openSession(thread, planOnly);
+    if (!this.closing) runtime.session.warm?.();
   }
 
   private async capture(threadId: string, turnId: string, kind: 'before' | 'after') {
@@ -814,6 +1027,10 @@ export class AdapterHost {
     );
     await this.eventStore.commit(decision);
     return item.id;
+  }
+  // A line of Viber Desktop's own in the conversation, also after the turn has ended.
+  async note(thread: Thread, turnId: Turn['id'], level: 'info' | 'warn', text: string) {
+    await this.recordItem(thread, turnId, 'completed', { type: 'notice', level, text });
   }
   private async updateWorkspace(
     threadId: string,
@@ -877,7 +1094,7 @@ export class AdapterHost {
       await this.recordItem(thread, turnId, phase, { ...body, ...result }, itemId);
       if (!ok && !signal.aborted) {
         const reason = timedOut ? 'süre aşıldı' : `çıkış kodu ${result.exitCode ?? 'yok'}`;
-        throw new DumenError('INVALID_STATE', `Kurulum tamamlanamadı (${reason}): ${command}`);
+        throw new ViberError('INVALID_STATE', `Kurulum tamamlanamadı (${reason}): ${command}`);
       }
     }
     if (signal.aborted) {
@@ -900,22 +1117,24 @@ export class AdapterHost {
   async runTurn(threadId: string, turnId: string, input: UserInput): Promise<void> {
     const thread = this.storage.getThread(threadId);
     if (!thread) {
-      throw new DumenError('NOT_FOUND', 'Thread not found', { threadId });
+      throw new ViberError('NOT_FOUND', 'Thread not found', { threadId });
     }
     const turn = this.storage.getTurn(turnId);
     if (this.closing || turn?.threadId !== threadId || turn.status !== 'running') return;
     if (thread.workspace.mode === 'worktree') await verifyWorktree(thread);
     let memory = '';
     let rules: PolicyRule[] = [];
+    const project = this.storage.getProject(thread.projectId);
     if (thread.provider !== 'mock') {
-      const project = this.storage.getProject(thread.projectId);
       if (!project || project.archivedAt)
-        throw new DumenError('INVALID_STATE', 'Project unavailable');
+        throw new ViberError('INVALID_STATE', 'Project unavailable');
       ({ context: memory, rules } = requireTrust(
         thread.workspace.path,
         this.storage.trustedFingerprint(thread.projectId),
         project.rootPath,
       ));
+      // Notes are compared with the files this task works on.
+      memory = currentNotes(memory, codeOf(thread.workspace.path));
     }
     if (
       thread.runId &&
@@ -930,20 +1149,13 @@ export class AdapterHost {
       );
       return;
     }
-    await this.capture(threadId, turnId, 'before');
+    // The CLI starts while the snapshot is taken. It gets the message after both.
+    const captured = this.capture(threadId, turnId, 'before');
+    captured.catch(() => {});
     const mode = input.planOnly ? 'read_only' : thread.policy;
-    const runtime = await this.ensureSession({
-      ...thread,
-      policy: mode,
-      // Planning must not start anything.
-      team: input.planOnly ? undefined : thread.team,
-    });
-    await runtime.session.updatePolicy({
-      mode,
-      readOnly: mode === 'read_only',
-      network: thread.network,
-      workspacePath: thread.workspace.path,
-    });
+    const runtime = await this.inOrder(threadId, () => this.openSession(thread, input.planOnly));
+    runtime.session.warm?.();
+    await captured;
     if (
       this.closing ||
       this.cancelled.has(turnId) ||
@@ -955,6 +1167,16 @@ export class AdapterHost {
     }
     runtime.activeTurnId = turnId as Turn['id'];
     runtime.rules = rules;
+    const checks =
+      // A verifier works in a copy that is thrown away.
+      project && mode !== 'read_only' && isInteractive(thread) && thread.origin !== 'verify'
+        ? trustedSetup(project.rootPath, this.storage.trustedFingerprint(thread.projectId)).verify
+        : [];
+    const treeBefore = checks.length
+      ? await workspaceTree(thread.workspace.path).catch(() => undefined)
+      : undefined;
+    runtime.verify = checks.length > 0;
+    runtime.held = undefined;
 
     const baseline =
       mode === 'read_only' || input.planOnly ? undefined : readProposals(thread.workspace.path);
@@ -980,7 +1202,7 @@ export class AdapterHost {
         ? `Record of this conversation so far, held with another model. It is context, not a new request:\n${earlier}\nEnd of record.\n\n`
         : '') +
       (baseline && thread.provider !== 'mock'
-        ? 'Optional: append durable non-sensitive project facts to .dumen-artifacts/memory-proposals.md as "- fact | reason" for human review. Never edit project memory directly. Do not mention this file in your reply.\n'
+        ? 'Optional: append durable non-sensitive project facts to .viber-desktop-artifacts/memory-proposals.md as "- fact | reason | path#symbol" for human review. The last part names the code the fact is about; leave it out if there is none. If a project note is outdated, append the corrected fact for the same place. Never edit project memory directly. Do not mention this file in your reply.\n'
         : '') +
       placeFiles(this.paths.uploadsDir, thread.workspace.path, input.files);
     const planning = 'Return an implementation plan in your response. Do not modify files.';
@@ -1002,7 +1224,9 @@ export class AdapterHost {
       const warned = this.storage
         .listItems(threadId)
         .some((i) => i.type === 'notice' && i.text === NO_SANDBOX);
-      if (!warned && (!caps.enforcesSandbox || !caps.enforcesNetworkOff)) {
+      const contained =
+        caps.enforcesSandbox || (this.isAutomatic(thread) && (await this.sandboxes?.isReady()));
+      if (!warned && !contained) {
         const { decision } = decideRecordItem(
           this.itemView(threadId),
           {
@@ -1032,12 +1256,17 @@ export class AdapterHost {
       }
       await runtime.session.sendTurn(resolvedInput);
       await runtime.sinkChain;
+      await this.verifyTurn(thread, turn, runtime, checks, treeBefore);
       if (this.storage.getTurn(turnId)?.status === 'completed') runtime.memory = memory;
       if (runtime.activeTurnId === turnId)
         throw new Error('Adapter exited without a terminal event');
     } finally {
       this.cancelled.delete(turnId);
+      await this.sandboxes?.close(threadId);
     }
+  }
+  private rewrites(thread: Thread) {
+    return Boolean(this.getAdapter(thread.provider).capabilities().rewritesCommands);
   }
 
   // Adds an entry to the running turn, in order with the messages of the provider.
@@ -1057,7 +1286,7 @@ export class AdapterHost {
   }
   canSteer(threadId: string) {
     const runtime = this.runtimes.get(threadId);
-    return Boolean(runtime?.activeTurnId && runtime.session.steer);
+    return Boolean(runtime?.activeTurnId && runtime.session.steer && !runtime.checking);
   }
   async steerTurn(threadId: string, turnId: string, input: UserInput): Promise<void> {
     const runtime = this.runtimes.get(threadId);
@@ -1089,6 +1318,7 @@ export class AdapterHost {
     const runtime = this.runtimes.get(threadId);
 
     if (runtime?.activeTurnId === turnId) {
+      runtime.checking?.abort();
       await runtime.session.interrupt();
       await runtime.sinkChain;
       return;
@@ -1129,6 +1359,7 @@ export class AdapterHost {
     await Promise.all(
       [...this.runtimes.values()].map(async (rt) => {
         try {
+          rt.checking?.abort();
           await rt.session.dispose();
         } catch {
           // Ignore dispose errors on shutdown

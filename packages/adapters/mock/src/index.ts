@@ -8,13 +8,13 @@ import type {
   ProviderSession,
   ResolvedInput,
   SessionOptions,
-} from '@dumen/adapter-sdk';
+} from '@viber-desktop/adapter-sdk';
 import {
   type AdapterCapabilities,
   createPrefixedId,
   type ModelInfo,
   type Usage,
-} from '@dumen/contracts';
+} from '@viber-desktop/contracts';
 import {
   BUILTIN_ECHO_SCENARIO,
   type MockScenario,

@@ -1,5 +1,5 @@
 import '@xterm/xterm/css/xterm.css';
-import type { TerminalView } from '@dumen/contracts';
+import type { TerminalView } from '@viber-desktop/contracts';
 import { FitAddon } from '@xterm/addon-fit';
 import { Terminal } from '@xterm/xterm';
 import { useEffect, useRef, useState } from 'react';

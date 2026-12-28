@@ -1,7 +1,7 @@
 #!/usr/bin/env node
-import { AntigravityAdapter } from '@dumen/adapter-acp';
-import { ClaudeAdapter } from '@dumen/adapter-claude';
-import { CodexAdapter } from '@dumen/adapter-codex';
+import { AntigravityAdapter } from '@viber-desktop/adapter-acp';
+import { ClaudeAdapter } from '@viber-desktop/adapter-claude';
+import { CodexAdapter } from '@viber-desktop/adapter-codex';
 import { spawn } from 'cross-spawn';
 import { formatDoctorTable, runDoctor } from './doctor.js';
 import { local } from './local.js';
@@ -12,15 +12,15 @@ export async function main(argv: string[]): Promise<number> {
   if (!command || command === '--help' || command === '-h') {
     console.log(
       [
-        'Dümen CLI',
+        'Viber Desktop CLI',
         '',
         'Kullanım:',
-        '  dumen up | daemon [--port 7420] | stop',
-        '  dumen run "<görev>" [--project yol] [--provider codex|mock|claude|acp] [--model id] [--mode supervised|read_only|auto_edits] [--plan] [--local] [--trust] [--wait]',
-        '  dumen memory status | sync [--project yol]',
-        '  dumen gc',
-        '  dumen doctor [--json] [--strict]',
-        '  dumen login codex|claude|gemini',
+        '  viber-desktop up | daemon [--port 7420] | stop',
+        '  viber-desktop run "<görev>" [--project yol] [--provider codex|mock|claude|acp] [--model id] [--mode supervised|auto_edits|auto|read_only] [--plan] [--local] [--trust] [--wait]',
+        '  viber-desktop memory status | sync [--project yol]',
+        '  viber-desktop gc',
+        '  viber-desktop doctor [--json] [--strict]',
+        '  viber-desktop login codex|claude|gemini',
       ].join('\n'),
     );
     return 0;
@@ -81,7 +81,7 @@ export async function main(argv: string[]): Promise<number> {
 
 const isDirectRun =
   process.argv[1] !== undefined &&
-  (process.argv[1].endsWith('index.js') || process.argv[1].endsWith('dumen'));
+  (process.argv[1].endsWith('index.js') || process.argv[1].endsWith('viber-desktop'));
 
 if (isDirectRun) {
   const code = await main(process.argv.slice(2));

@@ -1,6 +1,6 @@
 import { lstat, readdir, readFile, realpath } from 'node:fs/promises';
 import { isAbsolute, join, relative } from 'node:path';
-import { DumenError } from '@dumen/contracts';
+import { ViberError } from '@viber-desktop/contracts';
 
 const hidden =
   /^(?:\.|node_modules$|dist$|build$|target$|vendor$|coverage$|id_rsa|id_ed25519|credentials|secrets?|.*\.(?:key|p12|pfx|pem|sqlite|db|keystore)$)/i;
@@ -27,7 +27,7 @@ export async function findFiles(root: string, query: string) {
   return results;
 }
 export async function readSource(root: string, file: string) {
-  const denied = new DumenError(
+  const denied = new ViberError(
     'POLICY_DENIED',
     'Only regular UTF-8 project files up to 128 KiB are available',
   );

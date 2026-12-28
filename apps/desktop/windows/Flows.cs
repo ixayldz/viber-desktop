@@ -2,7 +2,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Media;
 using J = System.Text.Json.JsonElement;
-namespace Dumen;
+namespace ViberDesktop;
 
 public partial class MainWindow
 {
@@ -36,7 +36,7 @@ public partial class MainWindow
         var notes = await engine.Call("memory.proposals.list", new { projectId = pid });
         if (ticket != serial) return;
         Page.Children.Clear(); Page.Children.Add(Text("Proje hafızası", 26, Ink, true));
-        Page.Children.Add(Text(Project.S("name") + "   ·   .dumen/memory/" + doc + ".md   ·   " + status.S("bytes") + " / 12288 bayt", 12, Muted));
+        Page.Children.Add(Text(Project.S("name") + "   ·   .viber-desktop/memory/" + doc + ".md   ·   " + status.S("bytes") + " / 12288 bayt", 12, Muted));
         var editor = Input(status.S(doc), 265); editor.MaxHeight = 450; editor.FontFamily = new("Cascadia Mono, Consolas");
         bool Clean() => editor.Text.Replace("\r\n", "\n") == status.S(doc).Replace("\r\n", "\n");
         var tabs = new WrapPanel(); Page.Children.Add(tabs);
@@ -94,7 +94,7 @@ public partial class MainWindow
         string[] Lines(TextBox box) => box.Text.Split('\n', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries);
         var commands = Field("commands", "Kurulum komutları", "Her satıra bir komut yaz. Komutlar sırayla çalışır. Biri hata verirse ajan başlamaz.");
         var copy = Field("copy", "Kopyalanacak yerel dosyalar", "Yolu proje klasörüne göre yaz. Yalnızca .gitignore içindeki dosyalar kopyalanır. Ajan bu dosyaları okuyabilir.");
-        if (!editable) { Page.Children.Add(Text("Dosyada açıklama satırları var. Silinmemeleri için .dumen/config.jsonc dosyasını elle düzenle.", 13, ColorOf("#E7B15B"))); return; }
+        if (!editable) { Page.Children.Add(Text("Dosyada açıklama satırları var. Silinmemeleri için .viber-desktop/config.jsonc dosyasını elle düzenle.", 13, ColorOf("#E7B15B"))); return; }
         Btn(Page, "Kaydet", async () =>
         {
             await engine.Call("setup.save", new { projectId = pid, revision = status.S("revision"), commands = Lines(commands), copy = Lines(copy) });

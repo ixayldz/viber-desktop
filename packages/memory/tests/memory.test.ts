@@ -2,11 +2,22 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterEach, expect, it } from 'vitest';
-import { compileMemory, memoryStatus, saveMemory } from '../src/index.js';
+import { parseAnchor, parseNote, symbolCode } from '../src/anchors.js';
+import {
+  addNote,
+  codeOf,
+  compileMemory,
+  currentNotes,
+  memoryStatus,
+  readProposals,
+  reviewNote,
+  saveMemory,
+  withoutHashes,
+} from '../src/index.js';
 
 const dirs: string[] = [];
 function temp() {
-  const dir = mkdtempSync(join(tmpdir(), 'dumen-notes-'));
+  const dir = mkdtempSync(join(tmpdir(), 'viber-desktop-notes-'));
   dirs.push(dir);
   return dir;
 }
@@ -46,13 +57,80 @@ it('rejects unsafe paths, reserved markers and oversized memory', () => {
   const root = temp();
   const save = (text: string) =>
     saveMemory(root, { revision: memoryStatus(root).revision, document: 'project', text });
-  for (const text of ['a\n'.repeat(151), '<!-- dumen:end -->', 'ç'.repeat(6500)])
+  for (const text of ['a\n'.repeat(151), '<!-- viber-desktop:end -->', 'ç'.repeat(6500)])
     expect(() => save(text)).toThrow();
-  mkdirSync(join(root, '.dumen'));
+  mkdirSync(join(root, '.viber-desktop'));
   symlinkSync(
     temp(),
-    join(root, '.dumen', 'memory'),
+    join(root, '.viber-desktop', 'memory'),
     process.platform === 'win32' ? 'junction' : 'dir',
   );
   expect(() => save('x')).toThrow(/Unsafe memory/);
+});
+
+const order = (body: string) =>
+  `export const rate = 0.2;\n\nexport function total(sum: number) {\n  ${body}\n}\n\nfunction other() {\n  return 1;\n}\n`;
+it('notices when the code of a note changes and lets the person decide', () => {
+  const root = temp();
+  const file = join(root, 'order.ts');
+  writeFileSync(file, order('return sum * (1 + rate);'));
+  const add = (text: string, anchor?: string) =>
+    addNote(root, { document: 'project', revision: memoryStatus(root).revision, text, anchor });
+  add('Uses pnpm');
+  add('Totals include tax', 'order.ts#total');
+  const states = () => memoryStatus(root).notes.map((n) => n.state);
+  const sent = () => currentNotes(memoryStatus(root).project, codeOf(root));
+  expect(memoryStatus(root).project).toMatch(/\[order\.ts#total @[0-9a-f]{8}\]\n$/);
+  expect(sent()).toBe('- Uses pnpm\n- Totals include tax [order.ts#total]\n');
+  // Other code in the file and formatting do not matter.
+  writeFileSync(file, order('return sum *  (1 + rate);').replace('return 1;', 'return 2;'));
+  expect(states()).toEqual(['fresh']);
+  writeFileSync(file, order('return sum;'));
+  expect(states()).toEqual(['changed']);
+  expect(sent()).toContain('check before use');
+  // Confirming keeps the words, so the approval of the project stays valid.
+  const before = memoryStatus(root);
+  const line = before.notes[0]?.line ?? '';
+  const review = (action: 'confirm' | 'remove', revision = memoryStatus(root).revision) =>
+    reviewNote(root, { document: 'project', revision, line, action });
+  const after = review('confirm');
+  expect(states()).toEqual(['fresh']);
+  expect(withoutHashes(after.project)).toBe(withoutHashes(before.project));
+  expect(() => review('confirm')).toThrow(/changed/);
+  // A corrected note takes the place of the outdated one.
+  writeFileSync(file, order('return sum - 1;'));
+  add('Totals are net', 'order.ts#total');
+  expect(sent()).toBe('- Uses pnpm\n- Totals are net [order.ts#total]\n');
+  rmSync(file);
+  expect(states()).toEqual(['missing']);
+  expect(sent()).toBe('- Uses pnpm\n');
+});
+it('reads anchors only inside the project and finds definitions in several languages', () => {
+  expect(parseAnchor('src/a.ts#Shop.total')).toEqual({ path: 'src/a.ts', symbol: 'Shop.total' });
+  for (const bad of ['../x.ts', '/etc/passwd', 'C:/x.ts', 'a\\b.ts', 'word', 'a//b.ts'])
+    expect(parseAnchor(bad)).toBeUndefined();
+  expect(parseNote('- See the list [x]')).toBeUndefined();
+  expect(parseNote('- Plain')).toBeUndefined();
+  const python =
+    'class Shop:\n    def total(self):\n        return 1\n\n    def next(self):\n        pass\n';
+  expect(symbolCode(python, 'Shop.total')).toBe('    def total(self):\n        return 1\n');
+  const csharp =
+    'class A\n{\n    public int Total()\n    {\n        return 1;\n    }\n    int x;\n}';
+  expect(symbolCode(csharp, 'Total')).toBe(
+    '    public int Total()\n    {\n        return 1;\n    }',
+  );
+  expect(symbolCode('const a = {\n  key: 1,\n};\nconst b = 2;', 'a')).toBe(
+    'const a = {\n  key: 1,\n};',
+  );
+  expect(symbolCode(python, 'missing')).toBeUndefined();
+  const root = temp();
+  mkdirSync(join(root, '.viber-desktop-artifacts'));
+  writeFileSync(
+    join(root, '.viber-desktop-artifacts', 'memory-proposals.md'),
+    '- Tax | read it | order.ts#total\n- A | b | c\n',
+  );
+  expect([...(readProposals(root)?.values() ?? [])]).toMatchObject([
+    { text: 'Tax', justification: 'read it', anchor: 'order.ts#total' },
+    { text: 'A', justification: 'b | c' },
+  ]);
 });

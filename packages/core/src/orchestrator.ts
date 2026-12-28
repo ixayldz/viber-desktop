@@ -16,8 +16,8 @@ import type {
   Turn,
   Usage,
   UserInput,
-} from '@dumen/contracts';
-import { DumenError } from '@dumen/contracts';
+} from '@viber-desktop/contracts';
+import { ViberError } from '@viber-desktop/contracts';
 import type { PendingDomainEvent } from './projector.js';
 
 export interface OrchestratorDeps {
@@ -97,7 +97,7 @@ export function decideAddProject(
 ): DecisionOutput {
   const existing = state.projects.find((p) => p.rootPath === cmd.rootPath);
   if (existing && !existing.archivedAt) {
-    throw new DumenError('INVALID_STATE', 'Project already exists for path', {
+    throw new ViberError('INVALID_STATE', 'Project already exists for path', {
       rootPath: cmd.rootPath,
       projectId: existing.id,
     });
@@ -133,7 +133,7 @@ export function decideUpdateProject(
 ): DecisionOutput {
   const project = state.projects.find((p) => p.id === cmd.projectId);
   if (!project) {
-    throw new DumenError('NOT_FOUND', 'Project not found', {
+    throw new ViberError('NOT_FOUND', 'Project not found', {
       projectId: cmd.projectId,
     });
   }
@@ -161,7 +161,7 @@ export function decideArchiveProject(
 ): DecisionOutput {
   const project = state.projects.find((p) => p.id === cmd.projectId);
   if (!project) {
-    throw new DumenError('NOT_FOUND', 'Project not found', {
+    throw new ViberError('NOT_FOUND', 'Project not found', {
       projectId: cmd.projectId,
     });
   }
@@ -211,7 +211,7 @@ export function decideStartThread(
 ): { decision: DecisionOutput; thread: Thread; turn: Turn } {
   const project = state.projects.find((p) => p.id === cmd.projectId && !p.archivedAt);
   if (!project) {
-    throw new DumenError('NOT_FOUND', 'Project not found', {
+    throw new ViberError('NOT_FOUND', 'Project not found', {
       projectId: cmd.projectId,
     });
   }
@@ -224,7 +224,7 @@ export function decideStartThread(
         (t.status === 'running' || t.status === 'awaiting_approval' || t.status === 'preparing'),
     );
     if (busyThread) {
-      throw new DumenError(
+      throw new ViberError(
         'INVALID_STATE',
         'Another thread is already running on this workspace path',
         { busyThreadId: busyThread.id, workspacePath: cmd.workspacePath },
@@ -329,12 +329,12 @@ export function decideStartTurn(
 ): { decision: DecisionOutput; turn: Turn } {
   const thread = state.threads.find((t) => t.id === cmd.threadId);
   if (!thread) {
-    throw new DumenError('NOT_FOUND', 'Thread not found', {
+    throw new ViberError('NOT_FOUND', 'Thread not found', {
       threadId: cmd.threadId,
     });
   }
   if (thread.status === 'archived') {
-    throw new DumenError('INVALID_STATE', 'Cannot run turn on archived thread', {
+    throw new ViberError('INVALID_STATE', 'Cannot run turn on archived thread', {
       threadId: cmd.threadId,
     });
   }
@@ -343,7 +343,7 @@ export function decideStartTurn(
     thread.status === 'awaiting_approval' ||
     thread.status === 'preparing'
   ) {
-    throw new DumenError('INVALID_STATE', 'Thread already has an active turn', {
+    throw new ViberError('INVALID_STATE', 'Thread already has an active turn', {
       threadId: cmd.threadId,
       status: thread.status,
     });
@@ -356,7 +356,7 @@ export function decideStartTurn(
       (t.status === 'running' || t.status === 'awaiting_approval' || t.status === 'preparing'),
   );
   if (busyOnSamePath) {
-    throw new DumenError(
+    throw new ViberError(
       'INVALID_STATE',
       'Another thread is currently running in this workspace path',
       { busyThreadId: busyOnSamePath.id, workspacePath: thread.workspace.path },
@@ -434,7 +434,7 @@ export function decideResumeSetup(
   const thread = state.threads.find((t) => t.id === cmd.threadId);
   const input = state.turnsByThread[cmd.threadId]?.at(-1)?.input;
   if (!thread?.workspace.setupPending || !input)
-    throw new DumenError('INVALID_STATE', 'No unfinished setup', { threadId: cmd.threadId });
+    throw new ViberError('INVALID_STATE', 'No unfinished setup', { threadId: cmd.threadId });
   if (!cmd.skip) return decideStartTurn(state, { threadId: thread.id, input }, deps);
   const ready: Thread = {
     ...thread,
@@ -461,10 +461,10 @@ export function decideSteerOrQueue(
 ): { decision: DecisionOutput; steered: boolean } {
   const thread = state.threads.find((t) => t.id === cmd.threadId);
   if (!thread) {
-    throw new DumenError('NOT_FOUND', 'Thread not found', { threadId: cmd.threadId });
+    throw new ViberError('NOT_FOUND', 'Thread not found', { threadId: cmd.threadId });
   }
   if (!['running', 'awaiting_approval', 'preparing'].includes(thread.status)) {
-    throw new DumenError('INVALID_STATE', 'Thread is not currently running', {
+    throw new ViberError('INVALID_STATE', 'Thread is not currently running', {
       threadId: cmd.threadId,
       status: thread.status,
     });
@@ -537,7 +537,7 @@ export function decideUpdateQueue(
 ): DecisionOutput {
   const thread = state.threads.find((t) => t.id === cmd.threadId);
   if (!thread) {
-    throw new DumenError('NOT_FOUND', 'Thread not found', { threadId: cmd.threadId });
+    throw new ViberError('NOT_FOUND', 'Thread not found', { threadId: cmd.threadId });
   }
   const ts = deps.now();
   return {
@@ -562,10 +562,10 @@ export function decideInterruptTurn(
 ): DecisionOutput {
   const thread = state.threads.find((t) => t.id === cmd.threadId);
   if (!thread) {
-    throw new DumenError('NOT_FOUND', 'Thread not found', { threadId: cmd.threadId });
+    throw new ViberError('NOT_FOUND', 'Thread not found', { threadId: cmd.threadId });
   }
   if (!['running', 'awaiting_approval', 'preparing'].includes(thread.status)) {
-    throw new DumenError('INVALID_STATE', 'Thread is not running', {
+    throw new ViberError('INVALID_STATE', 'Thread is not running', {
       threadId: cmd.threadId,
       status: thread.status,
     });
@@ -595,17 +595,18 @@ export function decideCompleteTurn(
     error?: string;
     checkpointAfter?: string;
     reason?: string;
+    verification?: Turn['verification'];
   },
   deps: OrchestratorDeps,
 ): DecisionOutput {
   const thread = state.threads.find((t) => t.id === cmd.threadId);
   if (!thread) {
-    throw new DumenError('NOT_FOUND', 'Thread not found', { threadId: cmd.threadId });
+    throw new ViberError('NOT_FOUND', 'Thread not found', { threadId: cmd.threadId });
   }
   const turns = state.turnsByThread[thread.id] ?? [];
   const turn = turns.find((t) => t.id === cmd.turnId);
   if (!turn) {
-    throw new DumenError('NOT_FOUND', 'Turn not found', { turnId: cmd.turnId });
+    throw new ViberError('NOT_FOUND', 'Turn not found', { turnId: cmd.turnId });
   }
   if (turn.status !== 'running') {
     return { events: [], outbox: [] };
@@ -618,6 +619,7 @@ export function decideCompleteTurn(
     ...(cmd.checkpointAfter ? { checkpointAfter: cmd.checkpointAfter } : {}),
     ...(cmd.usage ? { usage: cmd.usage } : {}),
     ...(cmd.error ? { error: cmd.error } : {}),
+    ...(cmd.verification ? { verification: cmd.verification } : {}),
     endedAt: ts,
   };
 
@@ -913,7 +915,7 @@ export function decideRenameThread(
 ): DecisionOutput {
   const thread = state.threads.find((t) => t.id === cmd.threadId);
   if (!thread) {
-    throw new DumenError('NOT_FOUND', 'Thread not found', { threadId: cmd.threadId });
+    throw new ViberError('NOT_FOUND', 'Thread not found', { threadId: cmd.threadId });
   }
   const ts = deps.now();
   const updated: Thread = {
@@ -933,16 +935,16 @@ export function decideConfigureThread(
   deps: OrchestratorDeps,
 ): DecisionOutput {
   const thread = state.threads.find((t) => t.id === cmd.threadId);
-  if (!thread) throw new DumenError('NOT_FOUND', 'Thread not found', { threadId: cmd.threadId });
+  if (!thread) throw new ViberError('NOT_FOUND', 'Thread not found', { threadId: cmd.threadId });
   if (thread.archivedAt || thread.runId || (thread.role && thread.role !== 'worker'))
-    throw new DumenError('INVALID_STATE', 'This task has fixed settings');
+    throw new ViberError('INVALID_STATE', 'This task has fixed settings');
   if (cmd.team && (thread.role || thread.workspace.mode !== 'worktree'))
-    throw new DumenError('INVALID_STATE', 'A team needs a task with its own worktree');
+    throw new ViberError('INVALID_STATE', 'A team needs a task with its own worktree');
   const moved = cmd.provider !== undefined && cmd.provider !== thread.provider;
   if (moved && ['running', 'awaiting_approval', 'preparing'].includes(thread.status))
-    throw new DumenError('INVALID_STATE', 'Stop the task before changing the provider');
+    throw new ViberError('INVALID_STATE', 'Stop the task before changing the provider');
   if (moved && (cmd.provider === 'mock' || thread.provider === 'mock'))
-    throw new DumenError('POLICY_DENIED', 'Keep demo and live work separate');
+    throw new ViberError('POLICY_DENIED', 'Keep demo and live work separate');
   const pick = <T>(next: T | null | undefined, current: T | undefined) =>
     next === undefined ? current : (next ?? undefined);
   const ts = deps.now();
@@ -963,6 +965,21 @@ export function decideConfigureThread(
   };
 }
 
+export function decideSetPull(
+  state: OrchestratorStateView,
+  cmd: { threadId: string; pull: NonNullable<Thread['pull']> },
+  deps: OrchestratorDeps,
+): DecisionOutput {
+  const thread = state.threads.find((t) => t.id === cmd.threadId);
+  if (!thread) throw new ViberError('NOT_FOUND', 'Thread not found', { threadId: cmd.threadId });
+  const ts = deps.now();
+  const payload: Thread = { ...thread, pull: cmd.pull, updatedAt: ts };
+  return {
+    events: [{ streamId: thread.id, ts, body: { type: 'thread.updated', payload } }],
+    outbox: [],
+  };
+}
+
 export function decideArchiveThread(
   state: OrchestratorStateView,
   cmd: { threadId: string; archived: boolean },
@@ -970,14 +987,14 @@ export function decideArchiveThread(
 ): DecisionOutput {
   const thread = state.threads.find((t) => t.id === cmd.threadId);
   if (!thread) {
-    throw new DumenError('NOT_FOUND', 'Thread not found', { threadId: cmd.threadId });
+    throw new ViberError('NOT_FOUND', 'Thread not found', { threadId: cmd.threadId });
   }
   if (
     thread.status === 'running' ||
     thread.status === 'awaiting_approval' ||
     thread.status === 'preparing'
   ) {
-    throw new DumenError('INVALID_STATE', 'Cannot archive running thread', {
+    throw new ViberError('INVALID_STATE', 'Cannot archive running thread', {
       threadId: thread.id,
     });
   }

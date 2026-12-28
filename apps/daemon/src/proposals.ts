@@ -1,4 +1,4 @@
-import type { MemorySuggestion } from '@dumen/contracts';
+import type { MemorySuggestion } from '@viber-desktop/contracts';
 import type { RpcRouterDeps } from './rpc-router.js';
 export function suggestions(storage: RpcRouterDeps['storage'], projectId: string) {
   const known = new Set<string>(),

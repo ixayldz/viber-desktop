@@ -20,13 +20,13 @@ import {
   type ResolvedInput,
   type SessionOptions,
   str,
-} from '@dumen/adapter-sdk';
+} from '@viber-desktop/adapter-sdk';
 import {
   createPrefixedId,
   QUOTA_EXHAUSTED,
   ReasoningEffortSchema,
   type UsageWindow,
-} from '@dumen/contracts';
+} from '@viber-desktop/contracts';
 
 export function claudeTools(policy: EffectivePolicy, interactive = false, team = false) {
   return [
@@ -41,7 +41,7 @@ export function claudeTools(policy: EffectivePolicy, interactive = false, team =
 }
 // The person's and the project's notes, skills, agents and MCP servers are loaded. Their settings
 // may not decide for the person: an ask rule wins over every allow rule and permission mode, so
-// Dümen sees each request. Files the CLI may edit by itself in this mode are the exception.
+// Viber Desktop sees each request. Files the CLI may edit by itself in this mode are the exception.
 export function claudeSettings(mode: EffectivePolicy['mode']) {
   return JSON.stringify({
     disableAllHooks: true,
@@ -50,12 +50,17 @@ export function claudeSettings(mode: EffectivePolicy['mode']) {
     sandbox: { autoAllowBashIfSandboxed: false },
     permissions: {
       disableBypassPermissionsMode: 'disable',
-      ask: ['Bash', 'WebFetch', 'mcp__*', ...(mode === 'auto_edits' ? [] : editors)],
+      ask: [
+        'Bash',
+        'WebFetch',
+        'mcp__*',
+        ...(mode === 'auto_edits' || mode === 'auto' ? [] : editors),
+      ],
     },
   });
 }
 const editors = ['Edit', 'Write', 'NotebookEdit'];
-// These control the CLI itself or need its own window. Dümen has its own places for them.
+// These control the CLI itself or need its own window. Viber Desktop has its own places for them.
 const ownCommands =
   /^(?:__.*|workflow-.*|reload-.*|design.*|artifact-.*|usage.*|extra-usage|.*-widget-builder|(?:built-in|chrome)-browser|slides|docs|morning|google-workspace|computer-use|import(?:-memory)?|update-config|fewer-permission-prompts|loop|schedule|send-to-project|plugin-authoring|advisor|agents|list-agents|auto-mode-setup|autocompact|clear|color|config|output-style|effort|fast|focus|heapdump|mcp|model|rename|ultrareview|insights|recap|skill-doctor|doctor|debug|goal|team-onboarding)$/;
 export function claudeArgs(
@@ -75,7 +80,11 @@ export function claudeArgs(
     'stream-json',
     '--include-partial-messages',
     '--permission-mode',
-    policy.readOnly ? 'plan' : policy.mode === 'auto_edits' ? 'acceptEdits' : 'manual',
+    policy.readOnly
+      ? 'plan'
+      : policy.mode === 'auto_edits' || policy.mode === 'auto'
+        ? 'acceptEdits'
+        : 'manual',
     '--permission-prompts',
     'host',
     '--permission-prompt-tool',
@@ -149,7 +158,7 @@ const cut = (text: string, size = 8000) =>
 
 // Shown as a plan or a question card, or of no interest to the person.
 const hidden = ['TodoWrite', 'AskUserQuestion', 'ToolSearch'];
-type Tool = { id: string; name: string; input: Obj };
+type Tool = { id: string; name: string; input: Obj; sandboxed?: boolean };
 const windowMinutes: Record<string, number> = { five_hour: 300, seven_day: 10080 };
 // Reads the limits that come with every answer. Windows of single models are left out.
 export function claudeLimits(info: unknown): UsageWindow[] {
@@ -164,6 +173,7 @@ export function claudeLimits(info: unknown): UsageWindow[] {
 class ClaudeSession extends NativeSession {
   // Messages sent while a turn runs, until the CLI hands them to the model.
   private readonly waiting = new Set<string>();
+  private readonly tools = new Map<string, Tool>();
   constructor(
     opts: SessionOptions,
     sink: AdapterSink,
@@ -232,11 +242,11 @@ class ClaudeSession extends NativeSession {
       input,
     };
   }
-  private toolStarted(block: Obj, tools: Map<string, Tool>) {
+  private toolStarted(block: Obj) {
     const name = str(block.name),
       input = obj(block.input),
       id = createPrefixedId('itm');
-    tools.set(str(block.id), { id, name, input });
+    this.tools.set(str(block.id), { id, name, input });
     if (name === 'TodoWrite')
       return this.sink.emit({
         type: 'plan',
@@ -305,7 +315,11 @@ class ClaudeSession extends NativeSession {
             changes: [{ path, kind: result.type === 'create' ? 'add' : 'modify' }],
           }
         : body.type === 'command'
-          ? { ...body, ...claudeCommandResult(block, result) }
+          ? {
+              ...body,
+              ...claudeCommandResult(block, result),
+              ...(tool.sandboxed ? { sandboxed: true } : {}),
+            }
           : body,
     });
   }
@@ -317,13 +331,17 @@ class ClaudeSession extends NativeSession {
       req.subtype === 'can_use_tool'
         ? await this.sink.requestApproval(this.approvalFor(tool, input, msg.request_id))
         : undefined;
-    // Dümen remembers session approvals. The CLI must keep asking for every call.
+    const known = this.tools.get(str(req.tool_use_id));
+    if (known && decision?.command) known.sandboxed = true;
+    // Viber Desktop remembers session approvals. The CLI must keep asking for every call.
     const response =
       decision && decision.decision !== 'deny'
         ? {
             behavior: 'allow',
             updatedInput:
-              tool === 'AskUserQuestion' ? { ...input, answers: decision.answers ?? {} } : input,
+              tool === 'AskUserQuestion'
+                ? { ...input, answers: decision.answers ?? {} }
+                : { ...input, ...(decision.command ? { command: decision.command } : {}) },
           }
         : { behavior: 'deny', message: decision?.feedback || 'Denied' };
     this.wire?.write({
@@ -346,96 +364,102 @@ class ClaudeSession extends NativeSession {
     this.waiting.add(this.send(input));
   }
   private folder?: string;
+  private limited = false;
+  private context = 0;
+  // The CLI reports the cost of everything since it was started.
+  private spent = 0;
   private cleanup() {
     if (this.folder) rmSync(this.folder, { recursive: true, force: true });
     this.folder = undefined;
   }
   // The CLI has read the file once it reports its session. When it never gets there, the file and
   // the tokens in it must go as well.
-  override async sendTurn(input: ResolvedInput) {
-    try {
-      await super.sendTurn(input);
-    } finally {
-      this.cleanup();
+  protected override closed() {
+    this.cleanup();
+  }
+  protected async open() {
+    this.spent = 0;
+    // A file keeps tokens in headers and environment values out of the process list.
+    if (this.opts.mcpServers.length)
+      this.folder = mkdtempSync(join(tmpdir(), 'viber-desktop-mcp-'));
+    const config = this.folder && join(this.folder, 'mcp.json');
+    if (config) writeFileSync(config, claudeMcpConfig(this.opts.mcpServers), { mode: 0o600 });
+    const args = claudeArgs(this.policy, this.providerSessionId, this.opts, config);
+    this.connect('claude', args, claudeEnv);
+  }
+  protected async receive(msg: Obj) {
+    if (msg.type === 'assistant' && msg.error === 'rate_limit') this.limited = true;
+    if (msg.type === 'control_request') return this.permission(msg);
+    if (msg.type === 'rate_limit_event') this.onLimits(claudeLimits(msg.rate_limit_info));
+    if (msg.type === 'command_lifecycle' && msg.state !== 'queued')
+      this.waiting.delete(str(msg.command_uuid));
+    if (msg.type === 'system') {
+      if (msg.subtype === 'init') {
+        this.cleanup();
+        this.bind(str(msg.session_id));
+      }
+      if (msg.subtype === 'compact_boundary')
+        this.sink.emit({ type: 'notice', level: 'info', text: 'Konuşma bağlamı özetlendi.' });
+    }
+    // A subagent's own words are not part of this conversation. Its tools are shown.
+    const main = !msg.parent_tool_use_id;
+    if (msg.type === 'stream_event' && main) {
+      const delta = obj(obj(msg.event).delta);
+      if (delta.type === 'text_delta') this.append(str(delta.text));
+      if (delta.type === 'thinking_delta') this.think(str(delta.thinking));
+    }
+    if (msg.type === 'assistant') {
+      const blocks = list(obj(msg.message).content).map(obj);
+      if (main) {
+        const thought = blocks.map((b) => str(b.thinking)).join('');
+        if (thought) this.flushThought(thought);
+        const text = blocks.map((b) => str(b.text)).join('');
+        if (text) this.flush(text);
+        const u = obj(obj(msg.message).usage);
+        this.context =
+          Number(u.input_tokens ?? 0) +
+          Number(u.cache_read_input_tokens ?? 0) +
+          Number(u.cache_creation_input_tokens ?? 0);
+      }
+      for (const b of blocks) if (b.type === 'tool_use') this.toolStarted(b);
+    }
+    if (msg.type === 'user')
+      for (const b of list(obj(msg.message).content).map(obj)) {
+        const tool = this.tools.get(str(b.tool_use_id));
+        if (tool) this.toolFinished(b, obj(msg.tool_use_result), tool);
+      }
+    if (msg.type === 'result') {
+      if (this.limited && msg.is_error) return this.complete(QUOTA_EXHAUSTED);
+      const u = obj(msg.usage);
+      const size = Math.max(
+        0,
+        ...Object.values(obj(msg.modelUsage)).map((m) => Number(obj(m).contextWindow ?? 0)),
+      );
+      const total = typeof msg.total_cost_usd === 'number' ? msg.total_cost_usd : undefined;
+      this.usage = {
+        inputTokens: Number(u.input_tokens ?? 0),
+        outputTokens: Number(u.output_tokens ?? 0),
+        cachedTokens: Number(u.cache_read_input_tokens ?? 0),
+        costUsd: total === undefined ? undefined : Math.max(0, total - this.spent),
+        ...(size && this.context
+          ? { contextPercent: Math.min(100, (this.context / size) * 100) }
+          : {}),
+      };
+      const failed = msg.is_error || msg.subtype !== 'success';
+      // The CLI starts another round by itself for a message it has not read yet.
+      if (!failed && this.waiting.size) return;
+      this.spent = total ?? this.spent;
+      this.complete(
+        failed ? str(msg.result) || 'Claude Code failed. Check claude auth status' : undefined,
+      );
     }
   }
   protected async run(input: ResolvedInput) {
-    let limited = false,
-      context = 0;
+    this.limited = false;
+    this.context = 0;
     this.waiting.clear();
-    const tools = new Map<string, Tool>();
-    // A file keeps tokens in headers and environment values out of the process list.
-    if (this.opts.mcpServers.length) this.folder = mkdtempSync(join(tmpdir(), 'dumen-mcp-'));
-    const config = this.folder && join(this.folder, 'mcp.json');
-    if (config) writeFileSync(config, claudeMcpConfig(this.opts.mcpServers), { mode: 0o600 });
-    this.connect(
-      'claude',
-      claudeArgs(this.policy, this.providerSessionId, this.opts, config),
-      async (msg) => {
-        if (msg.type === 'assistant' && msg.error === 'rate_limit') limited = true;
-        if (msg.type === 'control_request') return this.permission(msg);
-        if (msg.type === 'rate_limit_event') this.onLimits(claudeLimits(msg.rate_limit_info));
-        if (msg.type === 'command_lifecycle' && msg.state !== 'queued')
-          this.waiting.delete(str(msg.command_uuid));
-        if (msg.type === 'system') {
-          if (msg.subtype === 'init') {
-            this.cleanup();
-            this.bind(str(msg.session_id));
-          }
-          if (msg.subtype === 'compact_boundary')
-            this.sink.emit({ type: 'notice', level: 'info', text: 'Konuşma bağlamı özetlendi.' });
-        }
-        // A subagent's own words are not part of this conversation. Its tools are shown.
-        const main = !msg.parent_tool_use_id;
-        if (msg.type === 'stream_event' && main) {
-          const delta = obj(obj(msg.event).delta);
-          if (delta.type === 'text_delta') this.append(str(delta.text));
-          if (delta.type === 'thinking_delta') this.think(str(delta.thinking));
-        }
-        if (msg.type === 'assistant') {
-          const blocks = list(obj(msg.message).content).map(obj);
-          if (main) {
-            const thought = blocks.map((b) => str(b.thinking)).join('');
-            if (thought) this.flushThought(thought);
-            const text = blocks.map((b) => str(b.text)).join('');
-            if (text) this.flush(text);
-            const u = obj(obj(msg.message).usage);
-            context =
-              Number(u.input_tokens ?? 0) +
-              Number(u.cache_read_input_tokens ?? 0) +
-              Number(u.cache_creation_input_tokens ?? 0);
-          }
-          for (const b of blocks) if (b.type === 'tool_use') this.toolStarted(b, tools);
-        }
-        if (msg.type === 'user')
-          for (const b of list(obj(msg.message).content).map(obj)) {
-            const tool = tools.get(str(b.tool_use_id));
-            if (tool) this.toolFinished(b, obj(msg.tool_use_result), tool);
-          }
-        if (msg.type === 'result') {
-          if (limited && msg.is_error) return this.complete(QUOTA_EXHAUSTED);
-          const u = obj(msg.usage);
-          const size = Math.max(
-            0,
-            ...Object.values(obj(msg.modelUsage)).map((m) => Number(obj(m).contextWindow ?? 0)),
-          );
-          this.usage = {
-            inputTokens: Number(u.input_tokens ?? 0),
-            outputTokens: Number(u.output_tokens ?? 0),
-            cachedTokens: Number(u.cache_read_input_tokens ?? 0),
-            costUsd: typeof msg.total_cost_usd === 'number' ? msg.total_cost_usd : undefined,
-            ...(size && context ? { contextPercent: Math.min(100, (context / size) * 100) } : {}),
-          };
-          const failed = msg.is_error || msg.subtype !== 'success';
-          // The CLI starts another round by itself for a message it has not read yet.
-          if (!failed && this.waiting.size) return;
-          this.complete(
-            failed ? str(msg.result) || 'Claude Code failed. Check claude auth status' : undefined,
-          );
-        }
-      },
-      claudeEnv,
-    );
+    this.tools.clear();
+    await this.ready();
     this.send(input);
   }
 }
@@ -472,9 +496,10 @@ export class ClaudeAdapter extends NativeAdapter {
       images: true,
       reasoningEffort: true,
       nativeSubagents: true,
+      rewritesCommands: true,
     };
   }
-  // Known only after a turn in this session of Dümen. The CLI reports it with every answer.
+  // Known only after a turn in this session of Viber Desktop. The CLI reports it with every answer.
   async limits() {
     return openWindows(this.windows);
   }

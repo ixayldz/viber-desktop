@@ -1,4 +1,4 @@
-import type { McpServerEntry, McpServerInfo } from '@dumen/contracts';
+import type { McpServerEntry, McpServerInfo } from '@viber-desktop/contracts';
 import { Globe, Plug, Trash2 } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';

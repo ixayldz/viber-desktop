@@ -1,9 +1,9 @@
 import { access, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
-import { resolveDumenPaths } from '../apps/daemon/dist/paths.js';
+import { resolveViberPaths } from '../apps/daemon/dist/paths.js';
 
-const { runDir, lockPath } = resolveDumenPaths();
+const { runDir, lockPath } = resolveViberPaths();
 const lock = await readFile(lockPath, 'utf8').catch(() => null);
 if (lock) {
   const { pid, startedAt } = JSON.parse(lock);

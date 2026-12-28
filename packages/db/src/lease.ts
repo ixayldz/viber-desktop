@@ -1,4 +1,4 @@
-import { DumenError } from '@dumen/contracts';
+import { ViberError } from '@viber-desktop/contracts';
 import Database from 'better-sqlite3';
 
 // OS file locks release automatically even on a hard crash. Never infer ownership from a PID.
@@ -9,7 +9,7 @@ export function acquireLease(path: string) {
   } catch (error) {
     lease.close();
     if ((error as { code?: string }).code === 'SQLITE_BUSY')
-      throw new DumenError('INVALID_STATE', 'Daemon already running for this home');
+      throw new ViberError('INVALID_STATE', 'Daemon already running for this home');
     throw error;
   }
   return () => {

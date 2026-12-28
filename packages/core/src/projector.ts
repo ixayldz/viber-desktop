@@ -1,4 +1,4 @@
-import type { DomainEvent, DomainEventBody, DomainEventType } from '@dumen/contracts';
+import type { DomainEvent, DomainEventBody, DomainEventType } from '@viber-desktop/contracts';
 import type { CoreTx } from './storage.js';
 
 export function applyEventProjection(tx: CoreTx, event: DomainEvent): void {

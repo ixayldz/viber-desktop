@@ -4,7 +4,7 @@ import {
   type ProviderId,
   TaskSplitSchema,
   type Thread,
-} from '@dumen/contracts';
+} from '@viber-desktop/contracts';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { messageOf } from '../lib/error-text';

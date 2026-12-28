@@ -1,6 +1,6 @@
 # Üçüncü Parti Atıflar ve Lisans Notları
 
-Dümen yalnızca MIT, Apache-2.0, ISC ve BSD uyumlu açık kaynak kütüphaneleri ve mimari desenleri kullanır; AGPL kod kopyalanmaz.
+Viber Desktop'un kendi kodu [MIT](LICENSE) lisanslıdır. Kullandığı kütüphaneler MIT, Apache-2.0, ISC, BSD ve BlueOak lisanslıdır; AGPL kod kopyalanmaz. MPL-2.0 lisanslı `lightningcss` yalnızca derlemede çalışır, uygulamayla dağıtılmaz.
 
 ## Desen Kaynakları
 

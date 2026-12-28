@@ -16,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { desktop } from '../lib/desktop';
 import { messageOf } from '../lib/error-text';
 import { useAppStore } from '../store/app-store';
+import { FallbackOrder } from './fallback-order';
 import { Limits } from './limits';
 import { views } from './sidebar';
 
@@ -49,7 +50,7 @@ export function Welcome({ add, children }: { add: () => void; children: React.Re
             />
           ))}
         </svg>
-        <img className="emblem" src="/dumen.svg" alt="" />
+        <img className="emblem" src="/viber-desktop.svg" alt="" />
         <h1>{t(id ? 'desk.goal' : 'desk.begin')}</h1>
         {!id && (
           <>
@@ -233,20 +234,21 @@ export function Dialog({
               {p.provider !== 'mock' && (p.authenticated || !desktop) && (
                 <code>
                   {!p.authenticated
-                    ? 'pnpm dumen login ' + (p.provider === 'acp' ? 'gemini' : p.provider)
+                    ? 'pnpm viber-desktop login ' + (p.provider === 'acp' ? 'gemini' : p.provider)
                     : p.version}
                 </code>
               )}
             </div>
           ))}
           {error && <p role="alert">{error}</p>}
+          <FallbackOrder />
           <label className="connection flex items-center justify-between">
             {t('desk.language')}
             <select
               value={i18n.language}
               onChange={(e) => {
                 void i18n.changeLanguage(e.target.value);
-                localStorage.setItem('dumen.lang', e.target.value);
+                localStorage.setItem('viber-desktop.lang', e.target.value);
               }}
             >
               <option value="tr">Türkçe</option>

@@ -1,4 +1,4 @@
-import type { DomainEvent, Thread } from '@dumen/contracts';
+import type { DomainEvent, Thread } from '@viber-desktop/contracts';
 import i18next from 'i18next';
 import { desktop } from './desktop';
 

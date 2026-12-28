@@ -6,9 +6,9 @@ import { startDaemon } from '../apps/daemon/dist/index.js';
 import { CodexAdapter } from '../packages/adapters/codex/dist/index.js';
 import { git } from '../packages/git/dist/index.js';
 
-if (process.env.DUMEN_LIVE !== '1')
-  throw Error('Set DUMEN_LIVE=1 to run a live Codex task. This consumes plan usage.');
-const dir = await mkdtemp(join(tmpdir(), 'dumen-probe-'));
+if (process.env.VIBER_DESKTOP_LIVE !== '1')
+  throw Error('Set VIBER_DESKTOP_LIVE=1 to run a live Codex task. This consumes plan usage.');
+const dir = await mkdtemp(join(tmpdir(), 'viber-desktop-probe-'));
 const rootPath = join(dir, 'empty');
 await mkdir(rootPath);
 const edit = process.argv.includes('--worktree');
@@ -16,7 +16,7 @@ if (edit) {
   await git(rootPath, ['init', '-b', 'main']);
   await git(rootPath, [
     '-c',
-    'user.name=Dumen',
+    'user.name=Viber Desktop',
     '-c',
     'user.email=test@example.invalid',
     'commit',
@@ -56,8 +56,8 @@ try {
     workspaceMode: edit ? 'worktree' : 'local',
     input: {
       text: edit
-        ? 'In this empty test worktree use apply_patch to add probe.txt containing only DUMEN_OK. Do nothing else. Reply only DUMEN_OK. Remember codeword river.'
-        : 'Do not call tools. Reply with exactly DUMEN_OK.',
+        ? 'In this empty test worktree use apply_patch to add probe.txt containing only VIBER_DESKTOP_OK. Do nothing else. Reply only VIBER_DESKTOP_OK. Remember codeword river.'
+        : 'Do not call tools. Reply with exactly VIBER_DESKTOP_OK.',
     },
   });
   async function wait() {
@@ -72,7 +72,7 @@ try {
   const status = d.storage.getThread(thread.id)?.status;
   const ok = d.storage
     .listItems(thread.id)
-    .some((i) => i.type === 'agent_message' && i.text.trim() === 'DUMEN_OK');
+    .some((i) => i.type === 'agent_message' && i.text.trim() === 'VIBER_DESKTOP_OK');
   console.log({ status, ok, session: Boolean(d.storage.getThread(thread.id)?.providerSessionId) });
   if (status !== 'idle' || !ok) {
     const turn = d.storage.listTurns(thread.id).at(-1);
@@ -87,7 +87,8 @@ try {
   } else if (edit) {
     const session = d.storage.getThread(thread.id).providerSessionId;
     const written =
-      (await readFile(join(thread.workspace.path, 'probe.txt'), 'utf8')).trim() === 'DUMEN_OK';
+      (await readFile(join(thread.workspace.path, 'probe.txt'), 'utf8')).trim() ===
+      'VIBER_DESKTOP_OK';
     const changes = d.storage.listItems(thread.id).some((i) => i.type === 'file_change');
     const untouched = !(await git(rootPath, ['status', '--porcelain']));
     const usage = Boolean(d.storage.listTurns(thread.id).at(-1)?.usage?.inputTokens);

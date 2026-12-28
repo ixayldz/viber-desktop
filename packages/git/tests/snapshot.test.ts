@@ -1,0 +1,69 @@
+import { existsSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { afterEach, expect, it } from 'vitest';
+import { git, workspaceTree } from '../src/index.js';
+
+const roots: string[] = [];
+afterEach(() => {
+  for (const root of roots.splice(0))
+    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+});
+async function repository() {
+  const root = mkdtempSync(join(tmpdir(), 'viber-desktop-snapshot-'));
+  roots.push(root);
+  const main = join(root, 'main');
+  await git(root, ['init', '-b', 'main', 'main']);
+  await git(main, ['config', 'user.name', 'T']);
+  await git(main, ['config', 'user.email', 't@example.com']);
+  writeFileSync(join(main, 'a.txt'), 'one\n');
+  writeFileSync(join(main, 'b.txt'), 'b\n');
+  writeFileSync(join(main, '.env.example'), 'A=1\n');
+  await git(main, ['add', '-f', '.']);
+  await git(main, ['commit', '-m', 'init']);
+  const linked = join(root, 'linked');
+  await git(main, ['worktree', 'add', '-b', 'task', linked]);
+  return { main, linked };
+}
+it('takes the same snapshot with the kept file list as without it', async () => {
+  const { main, linked } = await repository();
+  for (const cwd of [main, linked]) {
+    const folder = await git(cwd, ['rev-parse', '--absolute-git-dir']);
+    const kept = join(folder, 'viber-desktop-index');
+    const both = async () => {
+      const reused = await workspaceTree(cwd);
+      expect(existsSync(kept)).toBe(true);
+      rmSync(kept);
+      expect(await workspaceTree(cwd)).toBe(reused);
+      return reused;
+    };
+    const clean = await workspaceTree(cwd);
+    expect(clean).toBe(await git(cwd, ['rev-parse', 'HEAD^{tree}']));
+    // The size stays the same, so only the time tells Git that the file changed.
+    writeFileSync(join(cwd, 'a.txt'), 'two\n');
+    writeFileSync(join(cwd, 'new.txt'), 'new\n');
+    rmSync(join(cwd, 'b.txt'));
+    writeFileSync(join(cwd, '.env.example'), 'SECRET=1\n');
+    const changed = await both();
+    expect(await git(cwd, ['ls-tree', '-r', '--name-only', changed])).toBe(
+      '.env.example\na.txt\nnew.txt',
+    );
+    expect(await git(cwd, ['show', `${changed}:.env.example`])).toBe('A=1');
+    expect(await git(cwd, ['show', `${changed}:a.txt`])).toBe('two');
+    // Nothing of this touches what the person has staged.
+    expect(await git(cwd, ['diff', '--cached', '--name-only'])).toBe('');
+    // A new commit also moves the files a snapshot never reads.
+    await git(cwd, ['add', '-f', '-A']);
+    await git(cwd, ['commit', '-m', 'next']);
+    expect(await both()).toBe(await git(cwd, ['rev-parse', 'HEAD^{tree}']));
+    // Two at the same moment, and a damaged list.
+    writeFileSync(join(cwd, 'a.txt'), 'six\n');
+    const [first, second] = await Promise.all([workspaceTree(cwd), workspaceTree(cwd)]);
+    expect(first).toBe(second);
+    writeFileSync(kept, 'damaged');
+    expect(await workspaceTree(cwd)).toBe(first);
+    expect(readdirSync(folder).filter((f) => f.startsWith('viber-desktop-index'))).toEqual([
+      'viber-desktop-index',
+    ]);
+  }
+});

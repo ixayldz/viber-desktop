@@ -1,4 +1,4 @@
-import type { ProviderId, UsageWindow } from '@dumen/contracts';
+import type { ProviderId, UsageWindow } from '@viber-desktop/contracts';
 import { useTranslation } from 'react-i18next';
 import { useAppStore } from '../store/app-store';
 

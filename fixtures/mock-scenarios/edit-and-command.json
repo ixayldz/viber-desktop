@@ -4,7 +4,7 @@
     {
       "type": "writeFile",
       "path": "hello.txt",
-      "content": "Merhaba Dümen\n",
+      "content": "Merhaba Viber Desktop\n",
       "kind": "add",
       "delayMs": 10
     },

@@ -1216,6 +1216,31 @@ small {
   border-radius: 8px;
   padding: 6px 9px;
 }
+.team-presets {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.line.chosen {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.line-draft {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--panel);
+  border-left: 3px solid var(--accent);
+  font-size: 12px;
+}
+.line-draft > span {
+  flex: 1;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .tools {
   margin: 16px 0;
   border-block: 1px solid var(--line);
@@ -1493,6 +1518,9 @@ html.light .hl {
   font-size: 13px;
   color: var(--color-amber-300);
   overflow-wrap: anywhere;
+}
+.notice.info {
+  color: var(--color-zinc-400);
 }
 .notice.bad {
   color: var(--color-red-400);
@@ -1838,6 +1866,89 @@ html.light .hl {
 .file-viewer pre {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+.pull-strip {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  padding: 8px 16px;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}
+.pull-strip > svg {
+  flex: none;
+  width: 15px;
+  color: var(--muted);
+}
+.pull-strip[data-state="passed"] > svg {
+  color: #10b981;
+}
+.pull-strip[data-state="failed"] > svg {
+  color: #ef4444;
+}
+.pull-strip a {
+  font-weight: 600;
+}
+.pull-strip > span {
+  flex: 1;
+  min-width: 120px;
+  color: var(--muted);
+}
+.pull-strip label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.pull-strip p {
+  flex-basis: 100%;
+}
+.ask-reason {
+  color: var(--amber, #d97706);
+  font-size: 12px;
+}
+.sandboxed {
+  padding: 0 6px;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  color: var(--muted);
+  font-size: 11px;
+}
+.sandbox-status {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+.sandbox-status > svg {
+  flex: none;
+  width: 18px;
+  color: var(--muted);
+}
+.sandbox-status[data-state="ready"] > svg {
+  color: #10b981;
+}
+.sandbox-status > div {
+  flex: 1;
+}
+.sandbox-status p {
+  color: var(--muted);
+}
+.fallback > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 30px;
+}
+.fallback label {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.fallback legend {
+  font-weight: 600;
 }
 .ask-rules {
   color: var(--muted);

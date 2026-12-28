@@ -1,10 +1,11 @@
-import type { PolicyRule, PolicyStatus, PolicyTestResult } from '@dumen/contracts';
+import type { PolicyRule, PolicyStatus, PolicyTestResult } from '@viber-desktop/contracts';
 import { Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { messageOf } from '../lib/error-text';
 import { patternText } from '../lib/permission';
 import { rpcClient, useAppStore } from '../store/app-store';
+import { Sandbox } from './sandbox';
 
 const decisions = ['allow', 'ask', 'deny'] as const;
 const field = 'rounded border border-zinc-800 bg-zinc-900 px-3 py-2 text-xs text-zinc-100';
@@ -69,6 +70,7 @@ export function Permissions({ projectId }: { projectId: string | null }) {
       <div className="mx-auto max-w-3xl space-y-5">
         <h1 className="text-lg font-semibold">{t('permission.title')}</h1>
         <p className="text-zinc-400">{t(projectId ? 'permission.help' : 'memory.choose')}</p>
+        <Sandbox />
         {[...(status?.errors ?? []), error].filter(Boolean).map((text) => (
           <p key={text} role="alert" className="text-red-300">
             {text}

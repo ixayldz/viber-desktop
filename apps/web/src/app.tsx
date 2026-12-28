@@ -15,6 +15,7 @@ import { Permissions } from './components/permissions';
 import { ProjectMemory } from './components/project-memory';
 import { ProjectModal } from './components/project-modal';
 import { ProjectSetup, SetupBanner } from './components/project-setup';
+import { PullStrip } from './components/pull-strip';
 import { RightPanel } from './components/right-panel';
 import { useModelLabel } from './components/run-options';
 import { Sidebar } from './components/sidebar';
@@ -44,11 +45,11 @@ export function App() {
   const [modal, setModal] = useState<'search' | 'settings' | null>(null);
   const [left, setLeft] = useState(() => innerWidth >= 800);
   const [right, setRight] = useState(false);
-  const [light, setLight] = useState(() => localStorage.getItem('dumen.theme') === 'light');
+  const [light, setLight] = useState(() => localStorage.getItem('viber-desktop.theme') === 'light');
   useEffect(() => {
     document.documentElement.classList.toggle('light', light);
     document.documentElement.classList.toggle('dark', !light);
-    localStorage.setItem('dumen.theme', light ? 'light' : 'dark');
+    localStorage.setItem('viber-desktop.theme', light ? 'light' : 'dark');
     void desktop?.theme(!light);
   }, [light]);
   useEffect(() => {
@@ -192,6 +193,7 @@ export function App() {
                   <SetupBanner key={'setup-' + activeThread.id} thread={activeThread} />
                   <WorkingLine thread={activeThread} items={activeItems} />
                   <TeamStrip lead={activeThread} />
+                  <PullStrip key={'pull-' + activeThread.id} thread={activeThread} />
                   {activeThread.status !== 'archived' && activeThread.role !== 'reviewer' && (
                     <Composer key={'input-' + activeThread.id} activeThread={activeThread} />
                   )}

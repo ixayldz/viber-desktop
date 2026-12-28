@@ -1,4 +1,4 @@
-import type { AgentQuestion } from '@dumen/contracts';
+import type { AgentQuestion } from '@viber-desktop/contracts';
 import { list, type Obj, obj, str } from './native.js';
 
 type Field = { key: string; other?: string; type: string; question: AgentQuestion; values: Obj };

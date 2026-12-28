@@ -1,4 +1,4 @@
-import type { PipelineRecommendation, ProviderCapacity } from '@dumen/contracts';
+import type { PipelineRecommendation, ProviderCapacity } from '@viber-desktop/contracts';
 
 // Never route automatically to an unverified account or to the demo adapter.
 export function recommendPipeline(providers: ProviderCapacity[]): PipelineRecommendation {

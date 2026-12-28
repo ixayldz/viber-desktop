@@ -10,15 +10,15 @@ import {
   agyLimits,
   claudeNotes,
   offloadedImages,
-} from '@dumen/adapter-acp';
+} from '@viber-desktop/adapter-acp';
 import {
   ClaudeAdapter,
   claudeArgs,
   claudeContent,
   claudeLimits,
   claudeMcpConfig,
-} from '@dumen/adapter-claude';
-import { CodexAdapter, codexLimits, codexServers, shellScript } from '@dumen/adapter-codex';
+} from '@viber-desktop/adapter-claude';
+import { CodexAdapter, codexLimits, codexServers, shellScript } from '@viber-desktop/adapter-codex';
 import {
   type AdapterApprovalRequest,
   type AdapterEvent,
@@ -35,9 +35,9 @@ import {
   readForm,
   rpcError,
   type SessionOptions,
-} from '@dumen/adapter-sdk';
-import { QUOTA_EXHAUSTED } from '@dumen/contracts';
-import { decidePermission, permissionKey } from '@dumen/policy';
+} from '@viber-desktop/adapter-sdk';
+import { QUOTA_EXHAUSTED } from '@viber-desktop/contracts';
+import { decidePermission, permissionKey } from '@viber-desktop/policy';
 import { afterEach, describe, expect, it } from 'vitest';
 import { describeMcp, mcpServers, saveMcp } from '../src/mcp.js';
 
@@ -46,7 +46,7 @@ afterEach(() => {
   for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
 });
 function temp() {
-  const dir = mkdtempSync(join(tmpdir(), 'dumen-tools-'));
+  const dir = mkdtempSync(join(tmpdir(), 'viber-desktop-tools-'));
   dirs.push(dir);
   return dir;
 }
@@ -64,7 +64,7 @@ const servers: McpServerConfig[] = [
   { name: 'docs', url: 'https://example.com/mcp', headers: { Authorization: 'Bearer x' } },
 ];
 
-// Plays the CLI side of a turn: `script` sends messages and sees everything Dümen writes.
+// Plays the CLI side of a turn: `script` sends messages and sees everything Viber Desktop writes.
 async function play(
   adapter: (launcher: Launcher) => ProviderAdapter,
   calls: Record<string, (params: Obj) => Obj>,
@@ -104,7 +104,7 @@ async function play(
       threadId: 't',
       cwd,
       policy: { mode: 'supervised', network: 'on', workspacePath: cwd, readOnly: false },
-      systemPromptAppend: 'Inside Dümen',
+      systemPromptAppend: 'Inside Viber Desktop',
       mcpServers: [],
       interactive: true,
       env: {},
@@ -225,7 +225,7 @@ describe('Claude tools', () => {
     const token = crypto.randomUUID();
     const files = () =>
       readdirSync(tmpdir()).filter((name) => {
-        if (!name.startsWith('dumen-mcp-')) return false;
+        if (!name.startsWith('viber-desktop-mcp-')) return false;
         try {
           return readFileSync(join(tmpdir(), name, 'mcp.json'), 'utf8').includes(token);
         } catch {
@@ -531,7 +531,10 @@ describe('questions as forms', () => {
         ];
         const call = { toolCallId: 'b', name: 'update_steps', rawInput: { steps } };
         await update({ sessionUpdate: 'tool_call', ...call });
-        const Path = join(homedir(), '.gemini/antigravity-cli/mcp/dumen_app/start_app.json');
+        const Path = join(
+          homedir(),
+          '.gemini/antigravity-cli/mcp/viber_desktop_app/start_app.json',
+        );
         const lookup = { toolCallId: 'c', name: 'read_file', kind: 'read', rawInput: { Path } };
         await update({ sessionUpdate: 'tool_call', ...lookup });
         await update({ sessionUpdate: 'tool_call_update', toolCallId: 'c', status: 'completed' });
@@ -746,10 +749,10 @@ describe('shared MCP servers', () => {
       root = temp();
     saveMcp(home, 'db', { command: 'node', args: ['db.mjs'], env: { TOKEN: '${DB_TOKEN}' } });
     saveMcp(home, 'off', { command: 'node', disabled: true });
-    mkdirSync(join(root, '.dumen'));
+    mkdirSync(join(root, '.viber-desktop'));
     const docs = { url: 'https://${HOST:-example.com}/mcp', headers: { Authorization: 'k' } };
     writeFileSync(
-      join(root, '.dumen/mcp.json'),
+      join(root, '.viber-desktop/mcp.json'),
       JSON.stringify({ servers: { docs: { ...docs, url: 'https://example.com/mcp' } } }),
     );
     expect(mcpServers(home, root, { DB_TOKEN: 'secret' })).toEqual([
@@ -758,7 +761,7 @@ describe('shared MCP servers', () => {
     ]);
     const shown = describeMcp(home, root);
     expect(shown.map((s) => [s.name, s.source, s.enabled])).toEqual([
-      ['dumen_browser', 'builtin', true],
+      ['viber_desktop_browser', 'builtin', true],
       ['db', 'user', true],
       ['off', 'user', false],
       ['docs', 'project', true],

@@ -1,4 +1,4 @@
-import type { PlanStep } from '@dumen/contracts';
+import type { PlanStep } from '@viber-desktop/contracts';
 import { Check, Circle, CircleDot } from 'lucide-react';
 
 export function PlanSteps({ steps }: { steps: PlanStep[] }) {

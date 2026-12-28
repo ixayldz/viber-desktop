@@ -32,16 +32,16 @@ importers:
 
   apps/cli:
     dependencies:
-      '@dumen/adapter-acp':
+      '@viber-desktop/adapter-acp':
         specifier: workspace:*
         version: link:../../packages/adapters/acp
-      '@dumen/adapter-claude':
+      '@viber-desktop/adapter-claude':
         specifier: workspace:*
         version: link:../../packages/adapters/claude
-      '@dumen/adapter-codex':
+      '@viber-desktop/adapter-codex':
         specifier: workspace:*
         version: link:../../packages/adapters/codex
-      '@dumen/contracts':
+      '@viber-desktop/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
       cross-spawn:
@@ -50,40 +50,40 @@ importers:
 
   apps/daemon:
     dependencies:
-      '@dumen/adapter-acp':
+      '@viber-desktop/adapter-acp':
         specifier: workspace:*
         version: link:../../packages/adapters/acp
-      '@dumen/adapter-claude':
+      '@viber-desktop/adapter-claude':
         specifier: workspace:*
         version: link:../../packages/adapters/claude
-      '@dumen/adapter-codex':
+      '@viber-desktop/adapter-codex':
         specifier: workspace:*
         version: link:../../packages/adapters/codex
-      '@dumen/adapter-mock':
+      '@viber-desktop/adapter-mock':
         specifier: workspace:*
         version: link:../../packages/adapters/mock
-      '@dumen/adapter-sdk':
+      '@viber-desktop/adapter-sdk':
         specifier: workspace:*
         version: link:../../packages/adapters/adapter-sdk
-      '@dumen/contracts':
+      '@viber-desktop/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
-      '@dumen/core':
+      '@viber-desktop/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@dumen/db':
+      '@viber-desktop/db':
         specifier: workspace:*
         version: link:../../packages/db
-      '@dumen/git':
+      '@viber-desktop/git':
         specifier: workspace:*
         version: link:../../packages/git
-      '@dumen/memory':
+      '@viber-desktop/memory':
         specifier: workspace:*
         version: link:../../packages/memory
-      '@dumen/policy':
+      '@viber-desktop/policy':
         specifier: workspace:*
         version: link:../../packages/policy
-      '@dumen/verify':
+      '@viber-desktop/verify':
         specifier: workspace:*
         version: link:../../packages/verify
       '@fastify/multipart':
@@ -131,7 +131,7 @@ importers:
 
   apps/web:
     dependencies:
-      '@dumen/contracts':
+      '@viber-desktop/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts
       '@tanstack/react-virtual':
@@ -192,16 +192,16 @@ importers:
 
   packages/adapters/acp:
     dependencies:
-      '@dumen/adapter-sdk':
+      '@viber-desktop/adapter-sdk':
         specifier: workspace:*
         version: link:../adapter-sdk
-      '@dumen/contracts':
+      '@viber-desktop/contracts':
         specifier: workspace:*
         version: link:../../contracts
 
   packages/adapters/adapter-sdk:
     dependencies:
-      '@dumen/contracts':
+      '@viber-desktop/contracts':
         specifier: workspace:*
         version: link:../../contracts
       cross-spawn:
@@ -210,28 +210,28 @@ importers:
 
   packages/adapters/claude:
     dependencies:
-      '@dumen/adapter-sdk':
+      '@viber-desktop/adapter-sdk':
         specifier: workspace:*
         version: link:../adapter-sdk
-      '@dumen/contracts':
+      '@viber-desktop/contracts':
         specifier: workspace:*
         version: link:../../contracts
 
   packages/adapters/codex:
     dependencies:
-      '@dumen/adapter-sdk':
+      '@viber-desktop/adapter-sdk':
         specifier: workspace:*
         version: link:../adapter-sdk
-      '@dumen/contracts':
+      '@viber-desktop/contracts':
         specifier: workspace:*
         version: link:../../contracts
 
   packages/adapters/mock:
     dependencies:
-      '@dumen/adapter-sdk':
+      '@viber-desktop/adapter-sdk':
         specifier: workspace:*
         version: link:../adapter-sdk
-      '@dumen/contracts':
+      '@viber-desktop/contracts':
         specifier: workspace:*
         version: link:../../contracts
       zod:
@@ -251,16 +251,16 @@ importers:
 
   packages/core:
     dependencies:
-      '@dumen/contracts':
+      '@viber-desktop/contracts':
         specifier: workspace:*
         version: link:../contracts
 
   packages/db:
     dependencies:
-      '@dumen/contracts':
+      '@viber-desktop/contracts':
         specifier: workspace:*
         version: link:../contracts
-      '@dumen/core':
+      '@viber-desktop/core':
         specifier: workspace:*
         version: link:../core
       better-sqlite3:
@@ -281,7 +281,7 @@ importers:
 
   packages/git:
     dependencies:
-      '@dumen/contracts':
+      '@viber-desktop/contracts':
         specifier: workspace:*
         version: link:../contracts
       cross-spawn:
@@ -296,7 +296,7 @@ importers:
 
   packages/policy:
     dependencies:
-      '@dumen/contracts':
+      '@viber-desktop/contracts':
         specifier: workspace:*
         version: link:../contracts
 
@@ -304,7 +304,7 @@ importers:
 
   packages/verify:
     dependencies:
-      '@dumen/contracts':
+      '@viber-desktop/contracts':
         specifier: workspace:*
         version: link:../contracts
 

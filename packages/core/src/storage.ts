@@ -14,7 +14,7 @@ import type {
   Turn,
   Usage,
   UserInput,
-} from '@dumen/contracts';
+} from '@viber-desktop/contracts';
 
 export interface OutboxEntry {
   id: number;

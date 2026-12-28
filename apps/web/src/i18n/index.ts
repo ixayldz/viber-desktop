@@ -3,7 +3,8 @@ import { initReactI18next } from 'react-i18next';
 import en from './en.json';
 import tr from './tr.json';
 
-const savedLang = typeof window !== 'undefined' ? window.localStorage.getItem('dumen.lang') : null;
+const savedLang =
+  typeof window !== 'undefined' ? window.localStorage.getItem('viber-desktop.lang') : null;
 
 void i18n.use(initReactI18next).init({
   resources: {

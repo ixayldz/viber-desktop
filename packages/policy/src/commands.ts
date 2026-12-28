@@ -107,7 +107,7 @@ export function isFileWork({ words }: Part, cwd: string, root: string) {
     options.every((w) => (name === 'rm' ? w === '-f' : /^-[prvfna]+$/.test(w))) &&
     paths.every(
       (w) =>
-        !/[*?[\]]|^[^\\/]{2,}:|(?:^|[\\/])\.(?:git|dumen|claude|codex|agents|gemini|mcp)/i.test(
+        !/[*?[\]]|^[^\\/]{2,}:|(?:^|[\\/])\.(?:git|viber-desktop|claude|codex|agents|gemini|mcp)/i.test(
           w,
         ) &&
         insidePath(w, cwd, root) &&
@@ -143,6 +143,16 @@ function jobLength(words: string[]) {
   if (a === 'dotnet') return /^(?:build|test|restore|format)$/.test(b) ? 2 : 0;
   if (/^(?:python3?|py)$/.test(a)) return b === '-m' && checkers.test(c) ? 3 : 0;
   return checkers.test(a) ? 1 : 0;
+}
+const scripts =
+  /^(?:test|t|lint|build|check|typecheck|type-check|format|e2e|coverage|verify|validate)(?:[:.-][\w:.-]+)?$/;
+// Checks, builds and local commits, which every project runs many times a day.
+export function isKnownJob({ words }: Part) {
+  const [name = '', verb = '', script = ''] = words;
+  if (!jobLength(words)) return false;
+  return /^run(?:-script)?$/.test(verb) && /^(?:pnpm|npm|yarn|bun)$/.test(name)
+    ? scripts.test(script)
+    : true;
 }
 // The rule that "always allow" would save for one simple command.
 export function commandPattern({ words, text }: Part) {

@@ -1,1 +1,1 @@
-export const MCP_SERVER_PACKAGE = '@dumen/mcp-server';
+export const MCP_SERVER_PACKAGE = '@viber-desktop/mcp-server';

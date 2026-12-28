@@ -1,19 +1,19 @@
 {
   "app": {
-    "title": "Dümen",
+    "title": "Viber Desktop",
     "subtitle": "Çoklu-Agent Kontrol Düzlemi"
   },
   "auth": {
     "title": "Daemon Bağlantısı",
-    "description": "Devam etmek için yerel token'ı girin (~/.dumen/local-token).",
-    "placeholder": "dmn_...",
+    "description": "Devam etmek için yerel token'ı girin (~/.viber-desktop/local-token).",
+    "placeholder": "vbd_...",
     "connect": "Bağlan",
     "connecting": "Bağlanılıyor...",
     "error": "Bağlantı başarısız veya geçersiz token."
   },
   "nav": {
     "threads": "Konuşmalar",
-    "board": "Board",
+    "board": "Pano",
     "pipelines": "Pipeline",
     "stats": "İstatistikler",
     "approvals": "Onaylar",
@@ -125,7 +125,8 @@
     "edit": "Mesajı düzenle",
     "editHint": "Bu mesajdan önceki hâle dönen bir kopya açar. Bu görev olduğu gibi kalır.",
     "editHintLocal": "Bu mesajdan önceki konuşmayla bir kopya açar. Görev doğrudan proje klasöründe çalıştığı için dosyalar geri alınmaz.",
-    "continueWith": "{{provider}} ile devam et"
+    "continueWith": "{{provider}} ile devam et",
+    "check": "kontrol"
   },
   "rightPanel": {
     "diff": "Değişiklikler",
@@ -211,12 +212,12 @@
   },
   "setup": {
     "title": "Kurulum",
-    "help": "Her görev ayrı bir Git dizininde çalışır. Yeni dizinde bağımlılıklar ve .env dosyaları bulunmaz. Buradaki adımlar ajan başlamadan önce uygulanır.",
+    "help": "Buradaki komutları Viber Desktop kendisi çalıştırır. Projeye özeldir ve .viber-desktop/config.jsonc dosyasında durur.",
     "commands": "Kurulum komutları",
-    "commandsHint": "Her satıra bir komut yaz. Komutlar sırayla çalışır. Biri hata verirse ajan başlamaz.",
+    "commandsHint": "Yeni görev dizininde ajan başlamadan önce sırayla çalışır. Biri hata verirse ajan başlamaz.",
     "copy": "Kopyalanacak yerel dosyalar",
     "copyHint": "Yolu proje klasörüne göre yaz. Yalnızca .gitignore içindeki dosyalar kopyalanır. Ajan bu dosyaları okuyabilir.",
-    "comments": "Dosyada açıklama satırları var. Silinmemeleri için .dumen/config.jsonc dosyasını elle düzenle.",
+    "comments": "Dosyada açıklama satırları var. Silinmemeleri için .viber-desktop/config.jsonc dosyasını elle düzenle.",
     "saved": "Kaydedildi. Sonraki görevden önce bu ayarları onaylaman istenecek.",
     "unfinished": "Kurulum tamamlanmadı, ajan başlamadı.",
     "retry": "Yeniden dene",
@@ -224,7 +225,10 @@
     "runs": "Yeni görev dizinlerinde çalışacak komutlar:",
     "copies": "Görev dizinine kopyalanacak dosyalar:",
     "passes": "Kurulum komutlarına verilecek gizli ortam değişkenleri:",
-    "allows": "Sorulmadan çalışacak komutlar:"
+    "allows": "Sorulmadan çalışacak komutlar:",
+    "verify": "Bitirmeden önce yapılacak kontroller",
+    "verifyHint": "Model dosya değiştirdiğinde bunlar çalışır. Biri kalırsa çıktısı modele verilir ve düzeltmesi istenir. Tur, kontroller geçince biter.",
+    "checks": "Her değişiklikten sonra çalışacak kontroller:"
   },
   "memory": {
     "title": "Hafıza",
@@ -238,7 +242,7 @@
     "saved": "Kayıtlı sürüm",
     "save": "Kaydet",
     "saveDone": "Hafıza kaydedildi.",
-    "export": "Yalnızca Dümen’in yönettiği bölüm güncellenir. Diğer içerikler korunur.",
+    "export": "Yalnızca Viber Desktop’un yönettiği bölüm güncellenir. Diğer içerikler korunur.",
     "drift": "Yönetilen bölüm dışarıdan değişti. Dosyayı inceleyin.",
     "compile": "Dosyaları güncelle",
     "compileDone": "Dosyalar güncellendi.",
@@ -252,7 +256,14 @@
     "checked": "Taranan dizin {{checked}} · Atlanan {{skipped}} · Ortak değişen dosya {{count}}",
     "proposals": "İnceleme bekleyen agent önerileri",
     "accept": "Ekle",
-    "reject": "Reddet"
+    "reject": "Reddet",
+    "doubtful": "Gözden geçirilecek notlar",
+    "doubtfulHelp": "Bu notların bağlı olduğu kod sonradan değişti. Modele “kontrol et” uyarısıyla gider. Kodu silinen notlar gönderilmez.",
+    "changed": "kod değişti",
+    "missing": "kod artık yok",
+    "confirm": "Hâlâ doğru",
+    "remove": "Notu sil",
+    "anchored": "Koda bağlı ve güncel not: {{n}}. Bir notu koda bağlamak için sonuna [src/dosya.ts#ad] yaz."
   },
   "arena": {
     "title": "Arena",
@@ -307,7 +318,7 @@
     "close": "Kapat",
     "find": "Komut veya konuşma ara",
     "none": "Sonuç bulunamadı",
-    "accounts": "Dümen yerel CLI oturumlarını kullanır. Deneme modu modele istek göndermez.",
+    "accounts": "Viber Desktop yerel CLI oturumlarını kullanır. Deneme modu modele istek göndermez.",
     "logout": "Bağlantıyı kes",
     "local": "Yerel bağlantı",
     "active": "aktif görev",
@@ -366,7 +377,9 @@
     "manual": "Elle",
     "pre_restore": "Geri yükleme öncesi",
     "fork": "Dallandır",
-    "forkHint": "Konuşmayı ve dosyalarını kopyalar. Kopyada başka bir yol veya model deneyebilirsin."
+    "forkHint": "Konuşmayı ve dosyalarını kopyalar. Kopyada başka bir yol veya model deneyebilirsin.",
+    "automatic": "Otomatik, riskliyse sor",
+    "automaticHint": "Dosya düzenleme, test, derleme ve yerel commit sorulmadan yapılır. Silme, yayınlama, internet ve sistem işlemleri sana sorulur. Yalnızca kendi kopyasında çalışan görevlerde geçerlidir."
   },
   "effort": {
     "minimal": "En az",
@@ -385,7 +398,21 @@
     "add": "Worker ekle",
     "save": "Ekibi kaydet",
     "back": "Orkestratöre dön",
-    "needsWorktree": "Ekip için ayrı kopyada başlayan bir görev gerekir."
+    "needsWorktree": "Ekip için ayrı kopyada başlayan bir görev gerekir.",
+    "presets": "Hazır ekipler:",
+    "role": "Görevi",
+    "any": "Genel",
+    "implement": "Uygular",
+    "verify": "Doğrular",
+    "verifyHint": "Başkasının işini dener. Onun geçirmediği iş, gerekçe yazılmadan birleştirilmez.",
+    "preset": {
+      "duo": "Planla ve uygula",
+      "duoHint": "Orkestratör planlar ve inceler, diğer model kodu yazar.",
+      "checked": "Uygula ve doğrula",
+      "checkedHint": "Bir model yazar, farklı bir model işi deneyip onaylar.",
+      "full": "Tam ekip",
+      "fullHint": "İki model paralel yazar, üçüncüsü doğrular."
+    }
   },
   "ask": {
     "command": "Komut çalıştırmak istiyor",
@@ -397,7 +424,15 @@
     "question": "Sana soruyor",
     "send": "Yanıtla",
     "skip": "Yanıtlamadan geç",
-    "optional": "isteğe bağlı"
+    "optional": "isteğe bağlı",
+    "reason": {
+      "delete": "Sorulma nedeni: Dosya veya geçmiş silebilir.",
+      "publish": "Sorulma nedeni: Bu bilgisayarın dışında bir şey yayınlar veya değiştirir.",
+      "network": "Sorulma nedeni: İnternete bağlanır.",
+      "system": "Sorulma nedeni: Bilgisayarının ayarlarını veya başka programları etkileyebilir.",
+      "secrets": "Sorulma nedeni: Gizli değerler içeren bir dosyaya dokunuyor.",
+      "unknown": "Sorulma nedeni: Korumalı alanda çalıştırılamıyor ve bilinen bir proje komutu değil."
+    }
   },
   "slash": {
     "plan": "Önce plan yap, dosya değiştirme",
@@ -413,7 +448,7 @@
   },
   "mcp": {
     "title": "MCP araçları",
-    "help": "Buraya eklediğin araçları Claude, Codex ve Antigravity ortak kullanır. Anahtarlar bu bilgisayardaki ~/.dumen/mcp.json dosyasında kalır.",
+    "help": "Buraya eklediğin araçları Claude, Codex ve Antigravity ortak kullanır. Anahtarlar bu bilgisayardaki ~/.viber-desktop/mcp.json dosyasında kalır.",
     "none": "Henüz araç eklemedin.",
     "add": "Araç ekle",
     "name": "Ad",
@@ -441,7 +476,8 @@
     "binary": "İkili dosya, içeriği gösterilemiyor.",
     "truncated": "Fark çok uzun, yalnızca baş tarafı gösteriliyor.",
     "commentHint": "Bu satır için ne değişmeli?",
-    "addComment": "Ekle"
+    "addComment": "Ekle",
+    "commentRange": "Bu satıra yorum yaz. Birden çok satır için Shift ile son satıra tıkla."
   },
   "publish": {
     "apply": "Projeye aktar",
@@ -477,7 +513,7 @@
   },
   "automation": {
     "title": "Zamanlanmış görevler",
-    "help": "Yazdığın istek seçtiğin saatte kendiliğinden çalışır. Bunun için Dümen açık olmalı. Kaçırılan son çalışma, aradan 12 saat geçmediyse Dümen açılınca başlar. Yapılacak iş çıkmazsa görev arşivlenir.",
+    "help": "Yazdığın istek seçtiğin saatte kendiliğinden çalışır. Bunun için Viber Desktop açık olmalı. Kaçırılan son çalışma, aradan 12 saat geçmediyse Viber Desktop açılınca başlar. Yapılacak iş çıkmazsa görev arşivlenir.",
     "none": "Henüz zamanlanmış görev yok.",
     "add": "Yeni zamanlanmış görev",
     "name": "Ad",
@@ -527,7 +563,7 @@
     "decision": "Karar",
     "command": "Komut",
     "add": "Ekle",
-    "comments": "Kural dosyasında yorum satırları var. Silinmemesi için .dumen/policy.jsonc dosyasını elle düzenle.",
+    "comments": "Kural dosyasında yorum satırları var. Silinmemesi için .viber-desktop/policy.jsonc dosyasını elle düzenle.",
     "try": "Bir komutu dene",
     "result": {
       "allow": "Sorulmadan çalışır.",
@@ -575,5 +611,33 @@
     "running": "Çalışıyor · çıktıyı göster",
     "stopped": "Durduruldu",
     "ended": "Uygulama kapandı (kod {{code}})"
+  },
+  "sandbox": {
+    "title": "Korumalı alan",
+    "badge": "korumalı",
+    "badgeHint": "İnternetsiz çalıştı ve yalnızca görevin klasörüne yazabildi.",
+    "ready": "Hazır. Otomatik izinde komutlar internetsiz ve yalnızca görevin klasörüne yazabilecek şekilde çalışır.",
+    "setup": "Kurulu değil. Codex’in Windows koruması bir kez yönetici izni ister. Kurmazsan Viber Desktop daha çok soru sorar.",
+    "unavailable": "Bu bilgisayarda kullanılamıyor. Codex ve Git for Windows gerekir. Otomatik izin bilinen proje komutlarını çalıştırır, diğerlerini sorar.",
+    "setUp": "Kur",
+    "working": "Windows iznini bekliyor…"
+  },
+  "fallback": {
+    "title": "Kota bitince devam et",
+    "help": "İşaretlersen Viber Desktop kota dolunca görevi sormadan sıradaki modele devreder. Dosyalar ve konuşma aktarılır.",
+    "up": "{{name}} modelini öne al"
+  },
+  "pull": {
+    "none": "kontrol yok",
+    "pending": "kontroller sürüyor",
+    "passed": "kontroller geçti",
+    "failed": "kontrol kaldı",
+    "merged": "birleştirildi",
+    "closed": "kapatıldı",
+    "conflict": "ana dalla çakışıyor",
+    "fixing": "düzeltiliyor",
+    "auto": "Hataları kendiliğinden düzelt",
+    "autoHint": "GitHub kontrolü kalırsa veya inceleme yorumu gelirse model düzeltir. Viber Desktop sonucu sormadan “{{branch}}” dalına gönderir. En çok 3 deneme yapar.",
+    "refresh": "GitHub’dan yenile"
   }
 }

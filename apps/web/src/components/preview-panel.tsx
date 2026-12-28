@@ -1,4 +1,4 @@
-import type { AppStatus, Item } from '@dumen/contracts';
+import type { AppStatus, Item } from '@viber-desktop/contracts';
 import { ExternalLink, Play, RefreshCw, Square } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';

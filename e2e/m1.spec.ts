@@ -1,4 +1,5 @@
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -26,7 +27,8 @@ test.afterEach(async () => {
     daemon = null;
   }
   for (const dir of tempDirs.splice(0)) {
-    rmSync(dir, { recursive: true, force: true });
+    // Windows lets go of a folder a moment after the last file. Only this version waits for it.
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
 
@@ -37,8 +39,8 @@ async function details(page: Page, tab: string) {
 }
 
 test('opens locally, searches commands, changes theme and works on mobile', async ({ page }) => {
-  const homeDir = mkdtempSync(join(tmpdir(), 'dumen-launch-')),
-    root = mkdtempSync(join(tmpdir(), 'dumen-launch-root-'));
+  const homeDir = mkdtempSync(join(tmpdir(), 'viber-desktop-launch-')),
+    root = mkdtempSync(join(tmpdir(), 'viber-desktop-launch-root-'));
   tempDirs.push(homeDir, root);
   daemon = await startDaemon({
     homeDir,
@@ -54,7 +56,7 @@ test('opens locally, searches commands, changes theme and works on mobile', asyn
   await page.getByPlaceholder('Komut veya konuşma ara').fill('Proje ekle');
   await page.keyboard.press('Enter');
   await page.getByTestId('project-path-input').fill(root);
-  await page.getByTestId('project-name-input').fill('Dümen');
+  await page.getByTestId('project-name-input').fill('Viber Desktop');
   await page.getByTestId('project-submit-button').click();
   await expect(page.getByTestId('composer-input')).toBeVisible();
   await page.screenshot({ path: '.turbo/workspace.png' });
@@ -90,8 +92,8 @@ test('opens locally, searches commands, changes theme and works on mobile', asyn
 test('M1 AC-5: sends message, sees streaming response, and interrupts with Stop button', async ({
   page,
 }) => {
-  const homeDir = mkdtempSync(join(tmpdir(), 'dumen-e2e-home-'));
-  const repoDir = mkdtempSync(join(tmpdir(), 'dumen-e2e-repo-'));
+  const homeDir = mkdtempSync(join(tmpdir(), 'viber-desktop-e2e-home-'));
+  const repoDir = mkdtempSync(join(tmpdir(), 'viber-desktop-e2e-repo-'));
   tempDirs.push(homeDir, repoDir);
 
   daemon = await startDaemon({
@@ -128,8 +130,8 @@ test('M1 AC-5: sends message, sees streaming response, and interrupts with Stop 
 
 for (const scenario of ['approval', 'pipeline']) {
   test(scenario + ' UI integration', async ({ page }) => {
-    const homeDir = mkdtempSync(join(tmpdir(), 'dumen-ui-'));
-    const root = mkdtempSync(join(tmpdir(), 'dumen-ui-repo-'));
+    const homeDir = mkdtempSync(join(tmpdir(), 'viber-desktop-ui-'));
+    const root = mkdtempSync(join(tmpdir(), 'viber-desktop-ui-repo-'));
     tempDirs.push(homeDir, root);
     if (scenario === 'pipeline') {
       await git(root, ['init', '-b', 'dev']);
@@ -148,7 +150,7 @@ for (const scenario of ['approval', 'pipeline']) {
       await git(root, ['add', 'out']);
       await git(root, [
         '-c',
-        'user.name=Dumen',
+        'user.name=Viber Desktop',
         '-c',
         'user.email=test@example.invalid',
         'commit',
@@ -169,7 +171,7 @@ for (const scenario of ['approval', 'pipeline']) {
       await expect(page.getByRole('button', { name: 'Reddet' })).toBeVisible();
       await page.reload();
       await tools(page);
-      await page.getByRole('button', { name: 'Board' }).click();
+      await page.getByRole('button', { name: 'Pano' }).click();
       await page.getByRole('button', { name: 'Worktree dosyalarını karşılaştır' }).click();
       await expect(page.getByText(/Ortak değişen dosya 0/)).toBeVisible();
       await page.getByRole('button', { name: /Onaylar/ }).click();
@@ -207,14 +209,14 @@ for (const scenario of ['approval', 'pipeline']) {
     await expect(page.getByText('Henüz değişiklik yok.')).toBeVisible();
     await page.getByLabel('Fark kapsamı').selectOption('uncommitted');
     await page.getByRole('button', { name: 'Commit oluştur' }).click();
-    await page.getByLabel('Dal', { exact: true }).fill('dumen/reviewed');
+    await page.getByLabel('Dal', { exact: true }).fill('viber-desktop/reviewed');
     await page.getByTestId('commit').click();
-    await expect(page.getByText('Commit “dumen/reviewed” dalında.')).toBeVisible();
+    await expect(page.getByText('Commit “viber-desktop/reviewed” dalında.')).toBeVisible();
   });
 }
 
 test('browser gate rejects script errors and missing text', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'dumen-browser-'));
+  const root = mkdtempSync(join(tmpdir(), 'viber-desktop-browser-'));
   tempDirs.push(root);
   const file = 'index.html';
   const signal = new AbortController().signal;
@@ -235,7 +237,7 @@ test('boots the actual React and Vite production build offline', async () => {
   expect(result.assets).toBeGreaterThanOrEqual(2);
 });
 test('rejects a missing bundle even if the entry shows the expected text', async () => {
-  const root = mkdtempSync(join(tmpdir(), 'dumen-bundle-'));
+  const root = mkdtempSync(join(tmpdir(), 'viber-desktop-bundle-'));
   tempDirs.push(root);
   mkdirSync(join(root, 'dist'));
   const file = 'dist/index.html';
@@ -254,8 +256,8 @@ test('rejects a missing bundle even if the entry shows the expected text', async
 });
 
 test('edits shared memory, compiles it and hands off a completed task', async ({ page }) => {
-  const homeDir = mkdtempSync(join(tmpdir(), 'dumen-memory-home-'));
-  const root = mkdtempSync(join(tmpdir(), 'dumen-memory-repo-'));
+  const homeDir = mkdtempSync(join(tmpdir(), 'viber-desktop-memory-home-'));
+  const root = mkdtempSync(join(tmpdir(), 'viber-desktop-memory-repo-'));
   tempDirs.push(homeDir, root);
   daemon = await startDaemon({
     homeDir,
@@ -291,13 +293,13 @@ test('edits shared memory, compiles it and hands off a completed task', async ({
 
 test('compares parallel worktrees, reviews the winner and edits a task plan', async ({ page }) => {
   test.setTimeout(120000);
-  const homeDir = mkdtempSync(join(tmpdir(), 'dumen-arena-home-'));
-  const root = mkdtempSync(join(tmpdir(), 'dumen-arena-project-'));
+  const homeDir = mkdtempSync(join(tmpdir(), 'viber-desktop-arena-home-'));
+  const root = mkdtempSync(join(tmpdir(), 'viber-desktop-arena-project-'));
   tempDirs.push(homeDir, root);
   await git(root, ['init', '-b', 'dev']);
   await git(root, [
     '-c',
-    'user.name=Dumen',
+    'user.name=Viber Desktop',
     '-c',
     'user.email=test@example.invalid',
     'commit',
@@ -332,8 +334,11 @@ test('compares parallel worktrees, reviews the winner and edits a task plan', as
   await page.getByLabel('Yorum', { exact: true }).fill('Test note');
   await page.getByRole('button', { name: 'Ekle', exact: true }).click();
   await expect(page.getByTestId('review-finding')).toBeChecked();
-  await expect(page.getByText('Test note', { exact: false })).toBeVisible();
-  await page.getByRole('button', { name: 'Kaldır', exact: true }).click();
+  // The note stands at its line and in the list, and goes away in both.
+  const draft = page.getByTestId('line-draft');
+  await expect(draft).toContainText('Test note');
+  await draft.getByRole('button', { name: 'Kaldır' }).click();
+  await expect(draft).toHaveCount(0);
   await expect(page.getByTestId('review-finding')).toHaveCount(0);
   await page.getByTestId('cross-review').click();
   await page.getByTestId('review-finding').check({ timeout: 30000 });
@@ -366,14 +371,14 @@ test('compares parallel worktrees, reviews the winner and edits a task plan', as
 test('installs a project before the agent starts and recovers from a failed setup', async ({
   page,
 }) => {
-  const homeDir = mkdtempSync(join(tmpdir(), 'dumen-setup-home-'));
-  const root = mkdtempSync(join(tmpdir(), 'dumen-setup-repo-'));
+  const homeDir = mkdtempSync(join(tmpdir(), 'viber-desktop-setup-home-'));
+  const root = mkdtempSync(join(tmpdir(), 'viber-desktop-setup-repo-'));
   tempDirs.push(homeDir, root);
   writeFileSync(join(root, '.gitignore'), '.env.local\n');
   writeFileSync(join(root, 'package-lock.json'), '{}');
   await git(root, ['init', '-b', 'dev']);
   await git(root, ['add', '-A']);
-  const author = ['-c', 'user.name=Dumen', '-c', 'user.email=test@example.invalid'];
+  const author = ['-c', 'user.name=Viber Desktop', '-c', 'user.email=test@example.invalid'];
   await git(root, [...author, 'commit', '-m', 'initial']);
   writeFileSync(join(root, '.env.local'), 'A=1');
   daemon = await startDaemon({
@@ -420,8 +425,8 @@ test('installs a project before the agent starts and recovers from a failed setu
 });
 
 test('runs a team, applies the result to the project and opens a terminal', async ({ page }) => {
-  const homeDir = mkdtempSync(join(tmpdir(), 'dumen-team-home-'));
-  const root = mkdtempSync(join(tmpdir(), 'dumen-team-repo-'));
+  const homeDir = mkdtempSync(join(tmpdir(), 'viber-desktop-team-home-'));
+  const root = mkdtempSync(join(tmpdir(), 'viber-desktop-team-repo-'));
   tempDirs.push(homeDir, root);
   writeFileSync(join(root, 'README.md'), '# demo');
   daemon = await startDaemon({
@@ -461,8 +466,8 @@ test('runs a team, applies the result to the project and opens a terminal', asyn
   // A provider's own command is completed in the box, to be sent with its arguments.
   await page.getByTestId('composer-input').fill('/');
   await expect(page.getByRole('button', { name: '/greet' })).toBeVisible();
-  if (process.env.DUMEN_SHOTS)
-    await page.screenshot({ path: join(process.env.DUMEN_SHOTS, 'commands.png') });
+  if (process.env.VIBER_DESKTOP_SHOTS)
+    await page.screenshot({ path: join(process.env.VIBER_DESKTOP_SHOTS, 'commands.png') });
   await page.getByTestId('composer-input').fill('/gr');
   await page.keyboard.press('Enter');
   await expect(page.getByTestId('composer-input')).toHaveValue('/greet ');
@@ -492,14 +497,14 @@ test('runs a team, applies the result to the project and opens a terminal', asyn
   const terminal = page.getByTestId('terminal');
   await expect(terminal).toContainText(/>|\$/, { timeout: 20000 });
   await terminal.click();
-  await page.keyboard.type('echo dumen-$(1+1)');
+  await page.keyboard.type('echo viber-desktop-$(1+1)');
   await page.keyboard.press('Enter');
-  await expect(terminal).toContainText('dumen-2', { timeout: 15000 });
+  await expect(terminal).toContainText('viber-desktop-2', { timeout: 15000 });
 });
 
 test('changes the model of a running conversation and manages shared tools', async ({ page }) => {
-  const homeDir = mkdtempSync(join(tmpdir(), 'dumen-tools-home-'));
-  const root = mkdtempSync(join(tmpdir(), 'dumen-tools-repo-'));
+  const homeDir = mkdtempSync(join(tmpdir(), 'viber-desktop-tools-home-'));
+  const root = mkdtempSync(join(tmpdir(), 'viber-desktop-tools-repo-'));
   tempDirs.push(homeDir, root);
   daemon = await startDaemon({
     homeDir,
@@ -543,8 +548,8 @@ test('changes the model of a running conversation and manages shared tools', asy
     schedule: '30 8 * * 1-5',
     kind: 'thread_wakeup',
   });
-  if (process.env.DUMEN_SHOTS)
-    await page.screenshot({ path: `${process.env.DUMEN_SHOTS}/automations.png` });
+  if (process.env.VIBER_DESKTOP_SHOTS)
+    await page.screenshot({ path: `${process.env.VIBER_DESKTOP_SHOTS}/automations.png` });
   await page.getByLabel('Şimdi çalıştır Sabah kontrolü').click();
   await page.getByRole('button', { name: 'Son çalışma' }).click();
   await expect(page.getByTestId('item-user-message')).toHaveCount(2);
@@ -559,8 +564,8 @@ test('changes the model of a running conversation and manages shared tools', asy
   await page.getByTestId('send-turn-button').click();
   const card = page.getByTestId('approval-card');
   await expect(card.locator('.ask-rules')).toContainText('pnpm deploy');
-  if (process.env.DUMEN_SHOTS)
-    await page.screenshot({ path: `${process.env.DUMEN_SHOTS}/approval-project.png` });
+  if (process.env.VIBER_DESKTOP_SHOTS)
+    await page.screenshot({ path: `${process.env.VIBER_DESKTOP_SHOTS}/approval-project.png` });
   await card.getByRole('button', { name: 'Bu projede hep izin ver' }).click();
   await expect(page.getByTestId('item-agent-message')).toContainText('deploy tamamlandı');
   // The answered card leaves no hole behind.
@@ -594,8 +599,8 @@ test('changes the model of a running conversation and manages shared tools', asy
     await attempt.press('Enter');
     await expect(page.getByRole('status')).toContainText(result);
   }
-  if (process.env.DUMEN_SHOTS)
-    await page.screenshot({ path: `${process.env.DUMEN_SHOTS}/permissions.png` });
+  if (process.env.VIBER_DESKTOP_SHOTS)
+    await page.screenshot({ path: `${process.env.VIBER_DESKTOP_SHOTS}/permissions.png` });
   await page.getByLabel('Kuralı sil: pnpm deploy').click();
   await expect(rules).toHaveCount(1);
 
@@ -622,14 +627,14 @@ test('changes the model of a running conversation and manages shared tools', asy
   await page.getByLabel('Açık Tarayıcı').uncheck();
   await expect
     .poll(() => JSON.parse(readFileSync(join(homeDir, 'mcp.json'), 'utf8')).mcpServers)
-    .toEqual({ dumen_browser: { disabled: true } });
+    .toEqual({ viber_desktop_browser: { disabled: true } });
   await page.getByLabel('Açık Tarayıcı').check();
   await expect(page.getByLabel('Açık Tarayıcı')).toBeChecked();
 });
 
 test('goes on with another model when the quota is used up', async ({ page }) => {
-  const homeDir = mkdtempSync(join(tmpdir(), 'dumen-quota-home-'));
-  const root = mkdtempSync(join(tmpdir(), 'dumen-quota-repo-'));
+  const homeDir = mkdtempSync(join(tmpdir(), 'viber-desktop-quota-home-'));
+  const root = mkdtempSync(join(tmpdir(), 'viber-desktop-quota-repo-'));
   tempDirs.push(homeDir, root);
   const answering = Object.assign(new MockAdapter({ scenariosDir: SCENARIOS_DIR }), {
     id: 'claude',
@@ -670,8 +675,8 @@ test('goes on with another model when the quota is used up', async ({ page }) =>
   await page.getByTestId('composer-input').fill('merhaba');
   await page.getByTestId('send-turn-button').click();
   await expect(page.locator('.notice.bad')).toContainText('Bu modelin kotası doldu');
-  if (process.env.DUMEN_SHOTS)
-    await page.screenshot({ path: `${process.env.DUMEN_SHOTS}/quota.png` });
+  if (process.env.VIBER_DESKTOP_SHOTS)
+    await page.screenshot({ path: `${process.env.VIBER_DESKTOP_SHOTS}/quota.png` });
   await page.getByRole('button', { name: 'Claude ile devam et' }).click();
   await expect(page.getByTestId('item-agent-message')).toContainText('merhaba');
   await expect(page.getByLabel('Model', { exact: true })).toHaveValue(/^claude\|/);
@@ -679,8 +684,8 @@ test('goes on with another model when the quota is used up', async ({ page }) =>
 });
 
 test('runs the app of a task, shows it beside the conversation and stops it', async ({ page }) => {
-  const homeDir = mkdtempSync(join(tmpdir(), 'dumen-app-home-'));
-  const root = mkdtempSync(join(tmpdir(), 'dumen-app-repo-'));
+  const homeDir = mkdtempSync(join(tmpdir(), 'viber-desktop-app-home-'));
+  const root = mkdtempSync(join(tmpdir(), 'viber-desktop-app-repo-'));
   tempDirs.push(homeDir, root);
   const run = { dev: 'node server.cjs' };
   writeFileSync(join(root, 'package.json'), JSON.stringify({ scripts: run }));
@@ -692,7 +697,7 @@ web.listen(0, '127.0.0.1', () => console.log('Local: http://127.0.0.1:' + web.ad
   );
   await git(root, ['init', '-b', 'dev']);
   await git(root, ['add', '-A']);
-  const author = ['-c', 'user.name=Dumen', '-c', 'user.email=test@example.invalid'];
+  const author = ['-c', 'user.name=Viber Desktop', '-c', 'user.email=test@example.invalid'];
   await git(root, [...author, 'commit', '-m', 'initial']);
   daemon = await startDaemon({
     homeDir,
@@ -716,8 +721,8 @@ web.listen(0, '127.0.0.1', () => console.log('Local: http://127.0.0.1:' + web.ad
   await expect(page.frameLocator('iframe').getByRole('heading')).toHaveText('Kahve', {
     timeout: 20000,
   });
-  if (process.env.DUMEN_SHOTS)
-    await page.screenshot({ path: `${process.env.DUMEN_SHOTS}/app.png` });
+  if (process.env.VIBER_DESKTOP_SHOTS)
+    await page.screenshot({ path: `${process.env.VIBER_DESKTOP_SHOTS}/app.png` });
   const address = await page.getByLabel('Adres').inputValue();
   await page.getByRole('button', { name: 'Durdur', exact: true }).click();
   await expect(page.getByText('Durduruldu')).toBeVisible();
@@ -750,8 +755,8 @@ web.listen(0, '127.0.0.1', () => console.log('Local: http://127.0.0.1:' + web.ad
   // An earlier message can be written anew in a copy that starts right before it.
   const second = page.getByTestId('item-user-message').nth(1);
   await second.hover();
-  if (process.env.DUMEN_SHOTS)
-    await page.screenshot({ path: `${process.env.DUMEN_SHOTS}/edit.png` });
+  if (process.env.VIBER_DESKTOP_SHOTS)
+    await page.screenshot({ path: `${process.env.VIBER_DESKTOP_SHOTS}/edit.png` });
   await second.getByLabel('Mesajı düzenle').click();
   await expect(page.getByTestId('item-user-message')).toHaveCount(1);
   await expect(page.getByTestId('composer-input')).toHaveValue('#scenario:fail dene');
@@ -763,4 +768,119 @@ web.listen(0, '127.0.0.1', () => console.log('Local: http://127.0.0.1:' + web.ad
   await expect(page.getByTestId('composer-input')).toHaveValue('');
   await page.locator('.rail').getByText('merhaba (2)').click();
   await expect(page.getByTestId('composer-input')).toHaveValue('yarım kalan');
+});
+
+test('checks the work before it ends and keeps notes, comments, teams and settings', async ({
+  page,
+}) => {
+  const homeDir = mkdtempSync(join(tmpdir(), 'viber-desktop-best-home-'));
+  const root = mkdtempSync(join(tmpdir(), 'viber-desktop-best-repo-'));
+  tempDirs.push(homeDir, root);
+  const code = (body: string) => `export function total(sum) {\n  ${body}\n}\n`;
+  writeFileSync(join(root, 'order.js'), code('return sum;'));
+  const check = "if (!require('fs').readFileSync('order.js', 'utf8').includes('1.2')) throw 1";
+  writeFileSync(join(root, 'check.cjs'), check);
+  await git(root, ['init', '-b', 'dev']);
+  await git(root, ['add', '-A']);
+  const author = ['-c', 'user.name=Viber Desktop', '-c', 'user.email=test@example.invalid'];
+  await git(root, [...author, 'commit', '-m', 'initial']);
+  const texts: string[] = [];
+  // Forgets the tax at first and corrects it when the check of the project fails.
+  const scripted = (id: string) =>
+    Object.assign(new MockAdapter(), {
+      id,
+      start: async (opts: SessionOptions, sink: AdapterSink) => ({
+        providerSessionId: 'x',
+        updatePolicy: async () => {},
+        interrupt: async () => {},
+        dispose: async () => {},
+        sendTurn: async (input: { text: string }) => {
+          texts.push(input.text);
+          sink.emit({ type: 'providerSession', providerSessionId: 'x' });
+          const body = input.text.includes('check.cjs') ? 'return sum * 1.2;' : 'return sum * 1;';
+          writeFileSync(join(opts.cwd, 'order.js'), code(body));
+          sink.emit({
+            type: 'itemCompleted',
+            itemId: `itm_${texts.length}`,
+            body: { type: 'agent_message', text: `Deneme ${texts.length}` },
+          });
+          sink.emit({ type: 'turnCompleted', status: 'completed' });
+        },
+      }),
+    }) as unknown as ProviderAdapter;
+  daemon = await startDaemon({
+    homeDir,
+    port: 0,
+    webDistDir: WEB_DIST_DIR,
+    adapters: ['claude', 'codex', 'acp'].map(scripted),
+  });
+  page.on('dialog', (dialog) => void dialog.accept());
+  await page.goto(daemon.launchUrl());
+  await page.getByTestId('add-project-button').click();
+  await page.getByTestId('project-path-input').fill(root);
+  await page.getByTestId('project-submit-button').click();
+  await expect(page.getByTestId('composer-input')).toBeVisible();
+
+  // A note names the code it is about.
+  await tools(page);
+  await page.getByRole('button', { name: 'Hafıza', exact: true }).click();
+  await page.getByTestId('memory-input').fill('- Tutara vergi eklenir [order.js#total @00000000]');
+  await page.getByRole('button', { name: 'Kaydet', exact: true }).click();
+  await expect(page.getByTestId('doubtful-notes')).toContainText('order.js#total');
+  if (process.env.VIBER_DESKTOP_SHOTS)
+    await page.screenshot({ path: join(process.env.VIBER_DESKTOP_SHOTS, 'notes.png') });
+  await page.getByTestId('note-confirm').click();
+  await expect(page.getByTestId('doubtful-notes')).toBeHidden();
+  await expect(page.getByTestId('memory-input')).not.toHaveValue(/00000000/);
+
+  await page.getByRole('button', { name: 'Kurulum', exact: true }).click();
+  await page.getByTestId('setup-verify').fill('node check.cjs');
+  await page.getByTestId('setup-save').click();
+  await expect(page.getByText('Kaydedildi.')).toBeVisible();
+
+  // Ready-made teams and automatic mode.
+  await page.getByTestId('new-thread-button').click();
+  await page.getByTestId('team-toggle').click();
+  await page.getByRole('button', { name: 'Tam ekip' }).click();
+  await expect(page.locator('.team-row')).toHaveCount(3);
+  if (process.env.VIBER_DESKTOP_SHOTS)
+    await page.screenshot({ path: join(process.env.VIBER_DESKTOP_SHOTS, 'presets.png') });
+  await page.getByTestId('team-toggle').click();
+  await page.getByLabel('Onay düzeni').selectOption('auto');
+  await page.getByTestId('composer-input').fill('vergiyi ekle');
+  await page.getByTestId('send-turn-button').click();
+  await expect(page.getByText('Doğrulandı: node check.cjs')).toBeVisible({ timeout: 30000 });
+  await expect(page.getByTestId('item-agent-message')).toHaveCount(2);
+  expect(texts).toHaveLength(2);
+  expect(texts[0]).toContain('Tutara vergi eklenir');
+  if (process.env.VIBER_DESKTOP_SHOTS)
+    await page.screenshot({ path: join(process.env.VIBER_DESKTOP_SHOTS, 'verified.png') });
+
+  // One comment covers several lines and quotes them for the model.
+  await details(page, 'Değişiklikler');
+  const lines = page.getByTestId('diff-file').getByRole('button', { name: /order\.js:\d/ });
+  await lines.nth(1).click();
+  await lines.nth(2).click({ modifiers: ['Shift'] });
+  await page.getByLabel('Yorum', { exact: true }).fill('Oranı sabit yap');
+  await page.keyboard.press('Control+Enter');
+  await expect(page.getByTestId('line-draft')).toContainText('Oranı sabit yap');
+  if (process.env.VIBER_DESKTOP_SHOTS)
+    await page.screenshot({ path: join(process.env.VIBER_DESKTOP_SHOTS, 'comments.png') });
+  await page.getByTestId('send-review').click();
+  await expect.poll(() => texts.length, { timeout: 20000 }).toBeGreaterThan(2);
+  expect(texts[2]).toContain('+  return sum * 1.2;');
+  expect(texts[2]).toContain('Oranı sabit yap');
+  await expect(page.getByText('Doğrulandı: node check.cjs')).toHaveCount(2, { timeout: 30000 });
+
+  // The order of the models for an empty quota is kept.
+  await page.getByRole('button', { name: 'Ayarlar', exact: true }).click();
+  const order = page.getByTestId('fallback-order');
+  await order.getByLabel(/Codex/).check();
+  await order.getByLabel(/Claude/).check();
+  await order.getByRole('button', { name: /Claude/ }).click();
+  await expect
+    .poll(() => JSON.parse(readFileSync(join(homeDir, 'settings.json'), 'utf8')).fallback)
+    .toEqual(['claude', 'codex']);
+  if (process.env.VIBER_DESKTOP_SHOTS)
+    await page.screenshot({ path: join(process.env.VIBER_DESKTOP_SHOTS, 'settings.png') });
 });

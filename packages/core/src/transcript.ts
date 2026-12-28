@@ -1,4 +1,4 @@
-import type { Item } from '@dumen/contracts';
+import type { Item } from '@viber-desktop/contracts';
 
 function decided(outcome: NonNullable<Extract<Item, { type: 'approval' }>['outcome']>) {
   if (outcome.answers)
@@ -16,7 +16,7 @@ export function transcript(items: Item[], limit = 48000): string {
   for (const item of items.toReversed()) {
     const line =
       item.type === 'user_message'
-        ? `User: ${item.text}${item.files?.length ? ` [Attached in .dumen-artifacts/files: ${item.files.join(', ')}]` : ''}`
+        ? `User: ${item.text}${item.files?.length ? ` [Attached in .viber-desktop-artifacts/files: ${item.files.join(', ')}]` : ''}`
         : item.type === 'agent_message'
           ? `Assistant: ${item.text}`
           : item.type === 'file_change'

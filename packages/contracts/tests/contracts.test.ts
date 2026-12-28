@@ -10,7 +10,6 @@ import {
   createPrefixedId,
   DiffFileSchema,
   DomainEventSchema,
-  DumenError,
   FeatureSchema,
   ItemSchema,
   JsonRpcRequestSchema,
@@ -23,6 +22,7 @@ import {
   ThreadSchema,
   TurnSchema,
   toJsonRpcError,
+  ViberError,
 } from '../src/index.js';
 
 describe('contracts schemas', () => {
@@ -49,11 +49,11 @@ describe('contracts schemas', () => {
 
     const project = ProjectSchema.parse({
       id: projectId,
-      name: 'dumen-demo',
+      name: 'viber-desktop-demo',
       rootPath: 'D:/repos/demo',
       createdAt: now,
     });
-    expect(project.name).toBe('dumen-demo');
+    expect(project.name).toBe('viber-desktop-demo');
 
     const thread = ThreadSchema.parse({
       id: threadId,
@@ -170,7 +170,7 @@ describe('contracts schemas', () => {
     ).toThrow();
   });
 
-  it('validates domain events, RPC requests, and DumenError mapping', () => {
+  it('validates domain events, RPC requests, and ViberError mapping', () => {
     const projectId = createPrefixedId('prj', now);
     const event = DomainEventSchema.parse({
       seq: 1,
@@ -207,9 +207,9 @@ describe('contracts schemas', () => {
     expect(rpc.method).toBe('hello');
     expect(RPC_METHOD_SCOPES['approval.respond']).toBe('approve');
 
-    const err = new DumenError('POLICY_DENIED', 'Blocked by rule', { ruleId: 'r1' });
+    const err = new ViberError('POLICY_DENIED', 'Blocked by rule', { ruleId: 'r1' });
     const mapped = toJsonRpcError(err);
-    expect(mapped.data.dumenCode).toBe('POLICY_DENIED');
+    expect(mapped.data.viberCode).toBe('POLICY_DENIED');
     expect(mapped.data.details).toEqual({ ruleId: 'r1' });
   });
 
@@ -224,7 +224,7 @@ describe('contracts schemas', () => {
         threadId,
         turnId,
         kind: 'before',
-        ref: `refs/dumen/checkpoints/${threadId}/1-before`,
+        ref: `refs/viber-desktop/checkpoints/${threadId}/1-before`,
         commitSha: 'abcdef1',
         createdAt: now,
       }).kind,

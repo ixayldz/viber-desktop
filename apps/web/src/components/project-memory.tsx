@@ -1,4 +1,4 @@
-import type { MemoryStatus, MemorySuggestion } from '@dumen/contracts';
+import type { MemoryStatus, MemorySuggestion } from '@viber-desktop/contracts';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { messageOf } from '../lib/error-text';
@@ -66,6 +66,29 @@ export function ProjectMemory({ projectId }: { projectId: string | null }) {
       setBusy(false);
     }
   }
+  async function review(line: string, action: 'confirm' | 'remove') {
+    if (!status || busy || dirty) return;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const next = await rpcClient.call<MemoryStatus>('memory.reviewNote', {
+        projectId,
+        revision: status.revision,
+        document,
+        line,
+        action,
+      });
+      setStatus(next);
+      setDraft(next[document]);
+    } catch (e) {
+      setError(messageOf(e));
+    } finally {
+      setBusy(false);
+    }
+  }
+  const anchored = status?.notes.filter((n) => n.document === document) ?? [];
+  const doubtful = anchored.filter((n) => n.state !== 'fresh');
   async function submit(action: 'save' | 'compile') {
     if (!status || busy) return;
     setBusy(true);
@@ -130,7 +153,13 @@ export function ProjectMemory({ projectId }: { projectId: string | null }) {
                       >
                         <p>{n.text}</p>
                         <p className="text-xs text-zinc-400">
-                          {n.justification} · {n.threadId}
+                          {n.justification}
+                          {n.anchor && (
+                            <>
+                              {' · '}
+                              <code>{n.anchor}</code>
+                            </>
+                          )}
                         </p>
                         <button
                           type="button"
@@ -152,8 +181,52 @@ export function ProjectMemory({ projectId }: { projectId: string | null }) {
                     ))}
                   </section>
                 )}
+                {doubtful.length > 0 && (
+                  <section className="space-y-3" data-testid="doubtful-notes">
+                    <h2>
+                      {t('memory.doubtful')} ({doubtful.length})
+                    </h2>
+                    <p className="text-xs text-zinc-400">{t('memory.doubtfulHelp')}</p>
+                    {doubtful.map((n) => (
+                      <article
+                        key={n.line}
+                        className="space-y-2 break-words rounded border border-amber-500/40 p-3"
+                      >
+                        <p>{n.text}</p>
+                        <p className="text-xs text-zinc-400">
+                          <code>{n.symbol ? `${n.path}#${n.symbol}` : n.path}</code> ·{' '}
+                          {t(`memory.${n.state}`)}
+                        </p>
+                        {n.state === 'changed' && (
+                          <button
+                            type="button"
+                            data-testid="note-confirm"
+                            className="mr-4 text-blue-300 disabled:opacity-40"
+                            disabled={busy || dirty}
+                            onClick={() => void review(n.line, 'confirm')}
+                          >
+                            {t('memory.confirm')}
+                          </button>
+                        )}
+                        <button
+                          type="button"
+                          data-testid="note-remove"
+                          disabled={busy || dirty}
+                          onClick={() => void review(n.line, 'remove')}
+                        >
+                          {t('memory.remove')}
+                        </button>
+                      </article>
+                    ))}
+                  </section>
+                )}
+                {anchored.length > 0 && (
+                  <p className="text-xs text-zinc-400">
+                    {t('memory.anchored', { n: anchored.length - doubtful.length })}
+                  </p>
+                )}
                 <label className="block space-y-2 font-mono text-xs text-zinc-400">
-                  .dumen/memory/{document}.md
+                  .viber-desktop/memory/{document}.md
                   <textarea
                     data-testid="memory-input"
                     disabled={busy}

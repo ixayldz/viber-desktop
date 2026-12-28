@@ -1,4 +1,9 @@
-import { ClaudeAdapter, claudeArgs, claudeCommandResult, claudeEnv } from '@dumen/adapter-claude';
+import {
+  ClaudeAdapter,
+  claudeArgs,
+  claudeCommandResult,
+  claudeEnv,
+} from '@viber-desktop/adapter-claude';
 import {
   type AdapterApprovalRequest,
   type AdapterEvent,
@@ -7,8 +12,8 @@ import {
   launch,
   type Obj,
   obj,
-} from '@dumen/adapter-sdk';
-import { commandGuard, decidePermission, permissionKey } from '@dumen/policy';
+} from '@viber-desktop/adapter-sdk';
+import { commandGuard, decidePermission, permissionKey } from '@viber-desktop/policy';
 import { describe, expect, it, vi } from 'vitest';
 
 const cwd = process.cwd();
@@ -85,7 +90,7 @@ async function play(messages: Obj[], decide: ApprovalDecision, readOnly = false)
 }
 
 describe('Claude commands', () => {
-  it('offers Bash only to turns that may write and keeps every request with Dümen', () => {
+  it('offers Bash only to turns that may write and keeps every request with Viber Desktop', () => {
     const tools = (p: EffectivePolicy) => {
       const args = claudeArgs(p, '');
       const settings = JSON.parse(args[args.indexOf('--settings') + 1] ?? '');
@@ -230,9 +235,9 @@ describe('command guard', () => {
       expect(commandGuard(command)?.id).toBe('builtin-secrets-read');
     },
   );
-  it('blocks the local Dümen key but not its worktrees', () => {
-    expect(commandGuard('cat ~/.dumen/local-token')?.id).toBe('builtin-secrets-read');
-    expect(commandGuard('ls C:/Users/me/.dumen/worktrees/a')).toBeUndefined();
+  it('blocks the local Viber Desktop key but not its worktrees', () => {
+    expect(commandGuard('cat ~/.viber-desktop/local-token')?.id).toBe('builtin-secrets-read');
+    expect(commandGuard('ls C:/Users/me/.viber-desktop/worktrees/a')).toBeUndefined();
   });
   it.each([
     'rm -rf node_modules dist',
@@ -278,7 +283,7 @@ describe('command guard', () => {
 
 it('ends descendants together with the provider process', async () => {
   const child = 'setInterval(()=>{},1000)';
-  const parent = `const c=require('node:child_process').spawn(process.execPath,['-e',${JSON.stringify(child)}],{stdio:'ignore'});console.log(JSON.stringify({pid:c.pid,env:process.env.DUMEN_TEST_EXTRA}));setInterval(()=>{},1000)`;
+  const parent = `const c=require('node:child_process').spawn(process.execPath,['-e',${JSON.stringify(child)}],{stdio:'ignore'});console.log(JSON.stringify({pid:c.pid,env:process.env.VIBER_DESKTOP_TEST_EXTRA}));setInterval(()=>{},1000)`;
   const alive = (pid: number) => {
     try {
       process.kill(pid, 0);
@@ -294,7 +299,7 @@ it('ends descendants together with the provider process', async () => {
       cwd,
       async (msg) => resolve({ msg, close: () => wire.close() }),
       reject,
-      { DUMEN_TEST_EXTRA: 'yes' },
+      { VIBER_DESKTOP_TEST_EXTRA: 'yes' },
     );
   });
   const pid = Number(first.msg.pid);

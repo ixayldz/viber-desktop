@@ -5,7 +5,7 @@ import type {
   PushResult,
   Thread,
   WorkspaceDiff,
-} from '@dumen/contracts';
+} from '@viber-desktop/contracts';
 import { FolderInput, GitCommitHorizontal } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -33,7 +33,9 @@ export function PublishBar({ thread, review }: { thread: Thread; review: Workspa
       .then((info) => {
         setGit(info);
         const own = local && info.branch && !/^(main|master)$/.test(info.branch);
-        setBranch((b) => b || (own ? info.branch : `dumen/${slug(thread.title) || 'is'}`) || '');
+        setBranch(
+          (b) => b || (own ? info.branch : `viber-desktop/${slug(thread.title) || 'is'}`) || '',
+        );
       })
       .catch(() => {});
   }, [thread.projectId, thread.title, local]);

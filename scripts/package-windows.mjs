@@ -15,7 +15,7 @@ function locate(source, name) {
 function pack(source, dest) {
   const pkg = JSON.parse(readFileSync(join(source, 'package.json'), 'utf8'));
   const copy = (name) => cpSync(join(source, name), join(dest, name), { recursive: true });
-  if (pkg.name === '@dumen/daemon') {
+  if (pkg.name === '@viber-desktop/daemon') {
     for (const path of [
       'package.json',
       'dist/windows.mjs',
@@ -54,7 +54,8 @@ function pack(source, dest) {
   }
 }
 for (const path of [
-  'Dumen.exe',
+  'ViberDesktop.exe',
+  'LICENSE',
   'apps/daemon/drizzle',
   'scripts/stop.mjs',
   'fixtures/mock-scenarios',

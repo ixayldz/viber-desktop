@@ -28,8 +28,8 @@ export function AuthScreen() {
         className="w-full max-w-sm space-y-4 rounded-xl border border-zinc-800 bg-zinc-900 p-6"
       >
         <div className="brand">
-          <img src="/dumen.svg" alt="" />
-          Dümen
+          <img src="/viber-desktop.svg" alt="" />
+          Viber Desktop
         </div>
         <div>
           <h1 className="text-base font-semibold text-zinc-100">{t('auth.title')}</h1>

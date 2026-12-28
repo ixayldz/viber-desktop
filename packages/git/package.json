@@ -1,6 +1,7 @@
 {
-  "name": "@dumen/git",
+  "name": "@viber-desktop/git",
   "version": "0.1.0",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "main": "./dist/index.js",
@@ -18,6 +19,6 @@
   },
   "dependencies": {
     "cross-spawn": "^8.0.0",
-    "@dumen/contracts": "workspace:*"
+    "@viber-desktop/contracts": "workspace:*"
   }
 }

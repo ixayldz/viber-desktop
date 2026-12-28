@@ -1,5 +1,5 @@
 import { join, resolve } from 'node:path';
-import type { PolicyRule } from '@dumen/contracts';
+import type { PolicyRule } from '@viber-desktop/contracts';
 import { describe, expect, it } from 'vitest';
 import {
   browserRequest,
@@ -154,7 +154,7 @@ describe('small file work', () => {
     'mkdir',
     'cp a.txt .git/hooks/pre-commit',
     'mv a.json .claude/settings.json',
-    'touch .dumen/policy.jsonc',
+    'touch .viber-desktop/policy.jsonc',
     'cp .env a.txt',
     'cp a.txt ~/a.txt',
     'cp -t /tmp a.txt',
@@ -230,10 +230,10 @@ describe('file rules', () => {
     const judge = (path: string) =>
       decidePermission(file('file_write', path), 'supervised', 'off', root, 'allow', true);
     expect(judge('src/a.ts')).toBe('allow');
-    expect(judge('.dumen/policy.jsonc')).toBe('deny');
+    expect(judge('.viber-desktop/policy.jsonc')).toBe('deny');
     expect(judge('../other/a.ts')).toBe('ask');
     expect(judge('.git/hooks/pre-commit')).toBe('ask');
-    expect(commandGuard('echo x > ~/.dumen/policy.jsonc')?.id).toBe('builtin-secrets-read');
+    expect(commandGuard('echo x > ~/.viber-desktop/policy.jsonc')?.id).toBe('builtin-secrets-read');
     expect(decidePermission(request('pnpm test'), 'read_only', 'off', root, 'allow', true)).toBe(
       'deny',
     );
@@ -241,7 +241,7 @@ describe('file rules', () => {
 });
 
 describe('built-in browser', () => {
-  const call = (name: string, input: unknown = {}, server = 'dumen_browser') =>
+  const call = (name: string, input: unknown = {}, server = 'viber_desktop_browser') =>
     browserRequest({
       kind: 'mcp_tool',
       summary: name,

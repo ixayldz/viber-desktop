@@ -9,13 +9,13 @@ using System.Windows.Threading;
 using Microsoft.Win32;
 using J = System.Text.Json.JsonElement;
 using static System.Windows.Visibility;
-namespace Dumen;
+namespace ViberDesktop;
 
 public partial class MainWindow : Window
 {
     readonly Engine engine;
     readonly DispatcherTimer timer = new() { Interval = TimeSpan.FromMilliseconds(160) };
-    readonly bool test = Environment.GetCommandLineArgs().Contains("--smoke") && Environment.GetEnvironmentVariable("DUMEN_DESKTOP_TEST") == "1";
+    readonly bool test = Environment.GetCommandLineArgs().Contains("--smoke") && Environment.GetEnvironmentVariable("VIBER_DESKTOP_TEST") == "1";
     readonly Stopwatch clock = Stopwatch.StartNew();
     readonly Dictionary<string, string> drafts = new();
     readonly Dictionary<string, Button> tabs = new();
@@ -76,7 +76,7 @@ public partial class MainWindow : Window
         Notice.Visibility = Collapsed;
         try { await action(); } catch (Exception ex) { ShowError(ex.Message); if (test) throw; }
     }
-    bool Confirm(string message) => MessageBox.Show(this, message, "Dümen", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
+    bool Confirm(string message) => MessageBox.Show(this, message, "Viber Desktop", MessageBoxButton.YesNo, MessageBoxImage.Question, MessageBoxResult.No) == MessageBoxResult.Yes;
     public MainWindow()
     {
         InitializeComponent();

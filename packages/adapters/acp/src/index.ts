@@ -24,8 +24,12 @@ import {
   type SessionOptions,
   str,
   type ToolImage,
-} from '@dumen/adapter-sdk';
-import { createPrefixedId, ReasoningEffortSchema, type UsageWindow } from '@dumen/contracts';
+} from '@viber-desktop/adapter-sdk';
+import {
+  createPrefixedId,
+  ReasoningEffortSchema,
+  type UsageWindow,
+} from '@viber-desktop/contracts';
 
 // Without the elicitation capability the CLI writes its questions as text and ends the turn.
 const initialize = (questions = false) => ({
@@ -100,7 +104,7 @@ export function claudeNotes(cwd: string) {
     return '';
   }
 }
-// These control the CLI itself. Dümen has its own places for them.
+// These control the CLI itself. Viber Desktop has its own places for them.
 const ownCommands = /^(?:goal|schedule|usage|plan|agy-.*|antigravity-.*)$/;
 const fileUri = /^\/(?=[A-Za-z]:\/)/;
 // Antigravity describes each tool in `rawInput`. Other fields are only labels.
@@ -229,82 +233,84 @@ class AntigravitySession extends NativeSession {
       input: call.rawInput,
     };
   }
-  protected async run(input: ResolvedInput) {
-    // Only the person's own plan request may use the soft plan mode of the CLI.
-    if (this.policy.readOnly && !input.planOnly)
-      throw new Error('Antigravity ACP cannot guarantee read-only mode');
-    const tools = new Map<string, { id: string; call: Obj }>();
-    const refused: string[] = [];
-    let ready = false;
-    const wire = this.connect('agy', ['acp'], async (msg) => {
-      const params = obj(msg.params),
-        update = obj(params.update);
-      if (msg.id !== undefined) {
-        if (msg.method === 'elicitation/create')
-          return wire.write({
-            jsonrpc: '2.0',
-            id: msg.id,
-            result: await this.answer(params, msg.id),
-          });
-        if (msg.method !== 'session/request_permission') return wire.write(unsupported(msg.id));
-        const options = list(params.options).map(obj);
-        const allow = options.find((o) => o.kind === 'allow_once'),
-          deny = options.find((o) => o.kind === 'reject_once');
-        // Dümen remembers session approvals. The CLI keeps asking for every call.
-        const request = this.approvalFor(obj(params.toolCall), msg.id);
-        const decision = allow ? await this.sink.requestApproval(request) : null;
-        if (decision?.decidedBy === 'user') refused.push(refusalNote(request, decision));
-        const selected = decision && decision.decision !== 'deny' ? allow : deny;
+  private readonly tools = new Map<string, { id: string; call: Obj }>();
+  private readonly refused: string[] = [];
+  private session: Obj = {};
+  private loaded = false;
+  protected async receive(msg: Obj) {
+    const { wire, tools, refused } = this;
+    if (!wire) return;
+    const params = obj(msg.params),
+      update = obj(params.update);
+    if (msg.id !== undefined) {
+      if (msg.method === 'elicitation/create')
         return wire.write({
           jsonrpc: '2.0',
           id: msg.id,
-          result: {
-            outcome: selected
-              ? { outcome: 'selected', optionId: selected.optionId }
-              : { outcome: 'cancelled' },
-          },
+          result: await this.answer(params, msg.id),
         });
-      }
-      // Loading a session repeats its history. It is already in Dümen.
-      if (!ready || msg.method !== 'session/update') return;
-      if (params.sessionId !== this.providerSessionId) return;
-      const kind = update.sessionUpdate;
-      if (kind === 'agent_message_chunk') this.append(str(obj(update.content).text));
-      if (kind === 'agent_thought_chunk') this.think(str(obj(update.content).text));
-      if (kind === 'usage_update' && Number(update.size) > 0)
-        this.usage = {
-          ...this.usage,
-          contextPercent: Math.min(100, (Number(update.used ?? 0) / Number(update.size)) * 100),
-        };
-      if (kind === 'plan') this.sink.emit({ type: 'plan', steps: planSteps(update.entries) });
-      if (kind !== 'tool_call' && kind !== 'tool_call_update') return;
-      // These two are shown as the plan and as a question card.
-      if (update.name === 'update_steps') {
-        const steps = planSteps(obj(update.rawInput ?? update.args).steps);
-        if (steps.length) this.sink.emit({ type: 'plan', steps });
-        return;
-      }
-      if (update.name === 'ask_question') return;
-      const key = str(update.toolCallId),
-        known = tools.get(key);
-      const call = { ...known?.call, ...update };
-      const id = known?.id ?? createPrefixedId('itm');
-      tools.set(key, { id, call });
-      if (readsToolNotes(call)) return;
-      this.flush();
-      const body = acpItem(call, this.opts.cwd);
-      if (update.status === 'completed' || update.status === 'failed')
-        this.sink.emit({
-          type: 'itemCompleted',
-          itemId: id,
-          body,
-          status: update.status,
-          ...(body.type === 'tool_call' && body.server
-            ? { images: offloadedImages(str(update.rawOutput)) }
-            : {}),
-        });
-      else if (!known) this.sink.emit({ type: 'itemStarted', itemId: id, body });
-    });
+      if (msg.method !== 'session/request_permission') return wire.write(unsupported(msg.id));
+      const options = list(params.options).map(obj);
+      const allow = options.find((o) => o.kind === 'allow_once'),
+        deny = options.find((o) => o.kind === 'reject_once');
+      // Viber Desktop remembers session approvals. The CLI keeps asking for every call.
+      const request = this.approvalFor(obj(params.toolCall), msg.id);
+      const decision = allow ? await this.sink.requestApproval(request) : null;
+      if (decision?.decidedBy === 'user') refused.push(refusalNote(request, decision));
+      const selected = decision && decision.decision !== 'deny' ? allow : deny;
+      return wire.write({
+        jsonrpc: '2.0',
+        id: msg.id,
+        result: {
+          outcome: selected
+            ? { outcome: 'selected', optionId: selected.optionId }
+            : { outcome: 'cancelled' },
+        },
+      });
+    }
+    // Loading a session repeats its history. It is already in Viber Desktop.
+    if (!this.loaded || msg.method !== 'session/update') return;
+    if (params.sessionId !== this.providerSessionId) return;
+    const kind = update.sessionUpdate;
+    if (kind === 'agent_message_chunk') this.append(str(obj(update.content).text));
+    if (kind === 'agent_thought_chunk') this.think(str(obj(update.content).text));
+    if (kind === 'usage_update' && Number(update.size) > 0)
+      this.usage = {
+        ...this.usage,
+        contextPercent: Math.min(100, (Number(update.used ?? 0) / Number(update.size)) * 100),
+      };
+    if (kind === 'plan') this.sink.emit({ type: 'plan', steps: planSteps(update.entries) });
+    if (kind !== 'tool_call' && kind !== 'tool_call_update') return;
+    // These two are shown as the plan and as a question card.
+    if (update.name === 'update_steps') {
+      const steps = planSteps(obj(update.rawInput ?? update.args).steps);
+      if (steps.length) this.sink.emit({ type: 'plan', steps });
+      return;
+    }
+    if (update.name === 'ask_question') return;
+    const key = str(update.toolCallId),
+      known = tools.get(key);
+    const call = { ...known?.call, ...update };
+    const id = known?.id ?? createPrefixedId('itm');
+    tools.set(key, { id, call });
+    if (readsToolNotes(call)) return;
+    this.flush();
+    const body = acpItem(call, this.opts.cwd);
+    if (update.status === 'completed' || update.status === 'failed')
+      this.sink.emit({
+        type: 'itemCompleted',
+        itemId: id,
+        body,
+        status: update.status,
+        ...(body.type === 'tool_call' && body.server
+          ? { images: offloadedImages(str(update.rawOutput)) }
+          : {}),
+      });
+    else if (!known) this.sink.emit({ type: 'itemStarted', itemId: id, body });
+  }
+  protected async open() {
+    this.loaded = false;
+    const wire = this.connect('agy', ['acp']);
     const init = await wire.call('initialize', initialize(this.opts.interactive));
     if (init.protocolVersion !== 1) throw new Error('Unsupported ACP version');
     const options = {
@@ -341,11 +347,23 @@ class AntigravitySession extends NativeSession {
         });
       else await wire.call('session/set_model', { sessionId, modelId: selected });
     } else if (config || session.models) throw Error('Kullanılabilir Gemini modeli bulunamadı.');
+    this.session = session;
+    this.loaded = true;
+  }
+  protected async run(input: ResolvedInput) {
+    // Only the person's own plan request may use the soft plan mode of the CLI.
+    if (this.policy.readOnly && !input.planOnly)
+      throw new Error('Antigravity ACP cannot guarantee read-only mode');
+    this.tools.clear();
+    this.refused.length = 0;
+    await this.ready();
+    const { wire, session, refused, providerSessionId: sessionId } = this;
+    if (!wire) throw new Error('Closed transport');
     const settings = {
       thought_level: this.opts.reasoningEffort,
       mode: input.planOnly
         ? 'plan'
-        : this.policy.mode === 'auto_edits'
+        : this.policy.mode === 'auto_edits' || this.policy.mode === 'auto'
           ? 'accept-edits'
           : 'default',
     };
@@ -354,7 +372,6 @@ class AntigravitySession extends NativeSession {
       if (value && flatten(target?.options).some((o) => o.value === value))
         await wire.call('session/set_config_option', { sessionId, configId: target?.id, value });
     }
-    ready = true;
     let result = await wire.call('session/prompt', { sessionId, prompt: acpPrompt(input) });
     // The CLI only learns that a step was refused. The person's reason follows as a prompt.
     for (;;) {

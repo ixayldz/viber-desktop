@@ -1,4 +1,4 @@
-import type { DomainEvent } from '@dumen/contracts';
+import type { DomainEvent } from '@viber-desktop/contracts';
 import type { LiveBus } from './live-bus.js';
 import type { DecisionOutput } from './orchestrator.js';
 import { applyEventProjection } from './projector.js';

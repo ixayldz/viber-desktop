@@ -1,4 +1,4 @@
-// Runs one small team task with real models: DUMEN_LIVE=1 node scripts/live-team.mjs [lead] [workers…]
+// Runs one small team task with real models: VIBER_DESKTOP_LIVE=1 node scripts/live-team.mjs [lead] [workers…]
 // Each argument is provider or provider:model, for example claude:haiku acp:gemini-helium.
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -6,7 +6,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-if (process.env.DUMEN_LIVE !== '1') throw new Error('Set DUMEN_LIVE=1 to use real models');
+if (process.env.VIBER_DESKTOP_LIVE !== '1')
+  throw new Error('Set VIBER_DESKTOP_LIVE=1 to use real models');
 const { startDaemon } = await import(
   pathToFileURL(join(import.meta.dirname, '../apps/daemon/dist/index.js')).href
 );
@@ -16,8 +17,8 @@ const member = (text) => {
 };
 const [lead = 'claude:haiku', ...rest] = process.argv.slice(2);
 const team = (rest.length ? rest : ['acp', 'claude:haiku']).map(member);
-const home = mkdtempSync(join(tmpdir(), 'dumen-live-'));
-const root = mkdtempSync(join(tmpdir(), 'dumen-team-repo-'));
+const home = mkdtempSync(join(tmpdir(), 'viber-desktop-live-'));
+const root = mkdtempSync(join(tmpdir(), 'viber-desktop-team-repo-'));
 const git = (...args) => execFileSync('git', args, { cwd: root, stdio: 'pipe' });
 git('init', '-b', 'main');
 writeFileSync(join(root, 'README.md'), '# Math helpers\n');
@@ -45,7 +46,7 @@ const call = (method, params) =>
   });
 const started = Date.now();
 const seconds = () => `${((Date.now() - started) / 1000).toFixed(0)}s`;
-const limit = Number(process.env.DUMEN_SECONDS ?? 170) * 1000;
+const limit = Number(process.env.VIBER_DESKTOP_SECONDS ?? 170) * 1000;
 let ok = false;
 try {
   await call('hello', { clientName: 'live', protocolVersion: 1, token: daemon.localToken });

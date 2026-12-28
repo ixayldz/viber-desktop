@@ -1,4 +1,4 @@
-import type { Thread } from '@dumen/contracts';
+import type { Thread } from '@viber-desktop/contracts';
 import type { TFunction } from 'i18next';
 import {
   BookOpen,
@@ -57,7 +57,7 @@ export function Sidebar({
   const label = useModelLabel();
   const [search, setSearch] = useState('');
   const [all, setAll] = useState<string[]>([]);
-  const [tools, setTools] = useState(() => localStorage.getItem('dumen.tools') === 'open');
+  const [tools, setTools] = useState(() => localStorage.getItem('viber-desktop.tools') === 'open');
   const view = useAppStore((s) => s.mainView);
   const projects = useAppStore((s) => s.projects);
   const threads = useAppStore((s) => s.threads);
@@ -105,8 +105,8 @@ export function Sidebar({
   return (
     <aside className="rail">
       <div className="brand">
-        <img src="/dumen.svg" alt="" />
-        Dümen
+        <img src="/viber-desktop.svg" alt="" />
+        Viber Desktop
         <button className="mobile ml-auto" type="button" onClick={close}>
           ✕
         </button>
@@ -208,7 +208,7 @@ export function Sidebar({
           type="button"
           aria-expanded={tools}
           onClick={() => {
-            localStorage.setItem('dumen.tools', tools ? '' : 'open');
+            localStorage.setItem('viber-desktop.tools', tools ? '' : 'open');
             setTools(!tools);
           }}
         >

@@ -29,7 +29,7 @@ try {
     nativeProviders: !process.argv.includes('--demo-only'),
     port,
   });
-  console.log('Dumen · ' + d.httpUrl + ' · Ctrl+C');
+  console.log('Viber Desktop · ' + d.httpUrl + ' · Ctrl+C');
   if (!desktop && !process.argv.includes('--headless')) open(d.launchUrl());
   const request = join(
     d.paths.runDir,

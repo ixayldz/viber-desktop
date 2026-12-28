@@ -5,11 +5,12 @@ import type {
   ProviderId,
   ReasoningEffort,
   TeamMember,
-} from '@dumen/contracts';
-import { ReasoningEffortSchema } from '@dumen/contracts';
+} from '@viber-desktop/contracts';
+import { ReasoningEffortSchema } from '@viber-desktop/contracts';
 import { Plus, X } from 'lucide-react';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
+import { teamPresets } from '../lib/team-presets';
 import { useAppStore } from '../store/app-store';
 
 export interface RunOptions {
@@ -26,7 +27,7 @@ export const defaultNetwork = (provider: ProviderId): NetworkMode =>
   provider === 'claude' || provider === 'acp' ? 'on' : 'off';
 const order: ProviderId[] = ['claude', 'codex', 'acp', 'mock'];
 
-const key = 'dumen.run';
+const key = 'viber-desktop.run';
 export function loadOptions(): RunOptions {
   const { providers } = useAppStore.getState();
   const usable = (id: ProviderId | undefined) =>
@@ -177,22 +178,26 @@ export function EffortSelect({
 export function PolicySelect({
   provider,
   value,
+  attended = true,
   onChange,
 }: {
   provider: ProviderId;
   value: PolicyMode;
+  // Automatic mode counts on somebody to answer the risky questions.
+  attended?: boolean;
   onChange: (value: PolicyMode) => void;
 }) {
   const { t } = useTranslation();
   const modes = [
     ['supervised', 'desk.safe'],
     ['auto_edits', 'desk.auto'],
+    ...(attended ? [['auto', 'desk.automatic']] : []),
     ...(provider === 'acp' ? [] : [['read_only', 'desk.read']]),
   ] as Array<[PolicyMode, string]>;
   return (
     <select
       aria-label={t('composer.policy')}
-      title={t('composer.policy')}
+      title={t(value === 'auto' ? 'desk.automaticHint' : 'composer.policy')}
       value={value}
       onChange={(e) => onChange(e.target.value as PolicyMode)}
     >
@@ -216,12 +221,31 @@ export function TeamEditor({
   const { t } = useTranslation();
   const label = useModelLabel();
   const demo = lead.provider === 'mock';
+  const providers = useAppStore((s) => s.providers);
+  const ready = providers.filter((p) => p.installed && p.authenticated).map((p) => p.provider);
+  const presets = Object.entries(teamPresets(lead.provider, ready));
   const set = (at: number, next: TeamMember) => onChange(team.map((m, i) => (i === at ? next : m)));
   return (
     <div className="team-editor" data-testid="team-editor">
       <p>
         {t('team.lead')} <strong>{label(lead)}</strong> · {t('team.hint')}
       </p>
+      {!demo && (
+        <div className="team-presets">
+          <span>{t('team.presets')}</span>
+          {presets.map(([id, members]) => (
+            <button
+              key={id}
+              type="button"
+              className="chip"
+              title={t(`team.preset.${id}Hint`)}
+              onClick={() => onChange(members)}
+            >
+              {t(`team.preset.${id}`)}
+            </button>
+          ))}
+        </div>
+      )}
       {team.map((member, i) => (
         // biome-ignore lint/suspicious/noArrayIndexKey: rows have no identity besides their place.
         <div className="team-row" key={i}>
@@ -230,7 +254,13 @@ export function TeamEditor({
             label={`${t('team.worker')} ${i + 1}`}
             demo={demo}
             value={member}
-            onChange={(m) => set(i, { ...m, ...(member.note ? { note: member.note } : {}) })}
+            onChange={(m) =>
+              set(i, {
+                ...m,
+                ...(member.role ? { role: member.role } : {}),
+                ...(member.note ? { note: member.note } : {}),
+              })
+            }
           />
           <EffortSelect
             provider={member.provider}
@@ -238,6 +268,20 @@ export function TeamEditor({
             value={member.reasoningEffort}
             onChange={(reasoningEffort) => set(i, { ...member, reasoningEffort })}
           />
+          {!demo && (
+            <select
+              aria-label={`${t('team.role')} ${i + 1}`}
+              title={t(member.role === 'verify' ? 'team.verifyHint' : 'team.role')}
+              value={member.role ?? ''}
+              onChange={(e) =>
+                set(i, { ...member, role: (e.target.value || undefined) as TeamMember['role'] })
+              }
+            >
+              <option value="">{t('team.any')}</option>
+              <option value="implement">{t('team.implement')}</option>
+              <option value="verify">{t('team.verify')}</option>
+            </select>
+          )}
           <input
             value={member.note ?? ''}
             maxLength={200}

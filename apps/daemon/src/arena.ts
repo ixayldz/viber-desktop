@@ -2,18 +2,18 @@ import { join } from 'node:path';
 import {
   type ArenaPlan,
   type ArenaStart,
-  DumenError,
   type Run,
   type Thread,
-} from '@dumen/contracts';
-import { type DecisionOutput, decideArchiveThread, decideStartThread } from '@dumen/core';
-import { projectState } from '@dumen/git';
+  ViberError,
+} from '@viber-desktop/contracts';
+import { type DecisionOutput, decideArchiveThread, decideStartThread } from '@viber-desktop/core';
+import { projectState } from '@viber-desktop/git';
 import type { RpcRouterDeps } from './rpc-router.js';
 import { requireTrust } from './trust.js';
 
 function projectFor(ctx: RpcRouterDeps, projectId: string, live: boolean) {
   const project = ctx.storage.getProject(projectId);
-  if (!project || project.archivedAt) throw new DumenError('NOT_FOUND', 'Project unavailable');
+  if (!project || project.archivedAt) throw new ViberError('NOT_FOUND', 'Project unavailable');
   if (live) requireTrust(project.rootPath, ctx.storage.trustedFingerprint(project.id));
   return project;
 }
@@ -29,7 +29,7 @@ export async function planArena(ctx: RpcRouterDeps, p: ArenaPlan) {
       provider: p.provider,
       workspaceMode: 'worktree',
       workspacePath: join(ctx.worktreesDir, p.projectId, id),
-      branch: 'dumen/' + id,
+      branch: 'viber-desktop/' + id,
       role: 'planner',
       origin: 'arena',
       policy: 'read_only',
@@ -51,7 +51,7 @@ export async function planArena(ctx: RpcRouterDeps, p: ArenaPlan) {
 export async function startArena(ctx: RpcRouterDeps, p: ArenaStart) {
   const live = p.contenders.some((c) => c.provider !== 'mock');
   if (live && p.contenders.some((c) => c.provider === 'mock'))
-    throw new DumenError('VALIDATION', 'Keep demo and live tasks separate');
+    throw new ViberError('VALIDATION', 'Keep demo and live tasks separate');
   for (const c of p.contenders) ctx.adapterHost.getAdapter(c.provider);
   const project = projectFor(ctx, p.projectId, live);
   // Everyone starts from the same files.
@@ -82,7 +82,7 @@ export async function startArena(ctx: RpcRouterDeps, p: ArenaStart) {
         model: c.model,
         workspaceMode: 'worktree',
         workspacePath: join(ctx.worktreesDir, p.projectId, threadId),
-        branch: 'dumen/' + threadId,
+        branch: 'viber-desktop/' + threadId,
         baseRef,
         policy: 'supervised',
         network: 'off',
@@ -113,7 +113,7 @@ export async function startArena(ctx: RpcRouterDeps, p: ArenaStart) {
 export async function pickArena(ctx: RpcRouterDeps, id: string, winner: Thread['id']) {
   const run = ctx.storage.listPipelines('arena').find((r) => r.id === id);
   if (run?.state !== 'comparing' || !Array.isArray(run.data.ids) || !run.data.ids.includes(winner))
-    throw new DumenError('INVALID_STATE', 'No open comparison');
+    throw new ViberError('INVALID_STATE', 'No open comparison');
   const state = ctx.adapterHost.buildStateView();
   const batch: DecisionOutput = { events: [], outbox: [] };
   for (const threadId of run.data.ids) {
@@ -131,7 +131,7 @@ export async function pickArena(ctx: RpcRouterDeps, id: string, winner: Thread['
           ['preparing', 'running', 'awaiting_approval'].includes(t.status),
       )
     )
-      throw new DumenError('INVALID_STATE', 'Finish all contenders and choose a successful thread');
+      throw new ViberError('INVALID_STATE', 'Finish all contenders and choose a successful thread');
     if (threadId !== winner)
       batch.events.push(
         ...decideArchiveThread(state, { threadId, archived: true }, ctx.orchestratorDeps).events,

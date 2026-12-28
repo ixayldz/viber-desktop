@@ -1,4 +1,4 @@
-import type { Item, Thread } from '@dumen/contracts';
+import type { Item, Thread } from '@viber-desktop/contracts';
 import { X } from 'lucide-react';
 import { lazy, type PointerEvent, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -24,7 +24,9 @@ export function RightPanel({
   const { t } = useTranslation();
   const tab = useAppStore((s) => s.rightTab);
   const setRightTab = useAppStore((s) => s.setRightTab);
-  const [width, setWidth] = useState(() => Number(localStorage.getItem('dumen.panel')) || 0);
+  const [width, setWidth] = useState(
+    () => Number(localStorage.getItem('viber-desktop.panel')) || 0,
+  );
   const plan = items.findLast((i) => i.type === 'plan');
   const { usage } = thread;
   const facts: Array<[string, string | undefined]> = [
@@ -52,7 +54,7 @@ export function RightPanel({
       'pointerup',
       () => {
         bar.removeEventListener('pointermove', move);
-        if (size) localStorage.setItem('dumen.panel', String(size));
+        if (size) localStorage.setItem('viber-desktop.panel', String(size));
       },
       { once: true },
     );

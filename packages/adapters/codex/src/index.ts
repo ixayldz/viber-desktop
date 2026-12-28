@@ -20,7 +20,7 @@ import {
   str,
   toolImages,
   type Wire,
-} from '@dumen/adapter-sdk';
+} from '@viber-desktop/adapter-sdk';
 import {
   COMMAND_TEXT,
   createPrefixedId,
@@ -28,14 +28,18 @@ import {
   QUOTA_EXHAUSTED,
   ReasoningEffortSchema,
   type UsageWindow,
-} from '@dumen/contracts';
+} from '@viber-desktop/contracts';
+import { CodexSandbox } from './sandbox.js';
 import { shellScript } from './shell.js';
 
+export { CodexSandbox, connect, gitBash } from './sandbox.js';
+export { runner } from './sandbox-runner.js';
 export { shellScript };
 
 export function codexPolicy(p: EffectivePolicy) {
-  const writable = !p.readOnly && p.mode === 'auto_edits';
-  const networkAccess = !p.readOnly && p.network === 'on';
+  const writable = !p.readOnly && (p.mode === 'auto_edits' || p.mode === 'auto');
+  // Commands run without a question here, so automatic mode leaves the internet to a request.
+  const networkAccess = !p.readOnly && p.network === 'on' && p.mode !== 'auto';
   return {
     sandbox: writable ? 'workspace-write' : 'read-only',
     approvalPolicy: p.readOnly ? 'never' : 'on-request',
@@ -154,6 +158,8 @@ async function codexSkills(wire: Wire, cwd: string) {
 class CodexSession extends NativeSession {
   private chosen?: string;
   private turn = '';
+  private readonly ids = new Map<string, string>();
+  private readonly edits = new Map<string, string[]>();
   async steer(input: ResolvedInput) {
     if (!this.wire || !this.turn) throw new Error('No active turn');
     await this.wire.call('turn/steer', {
@@ -238,121 +244,121 @@ class CodexSession extends NativeSession {
     }
     return undefined;
   }
-  protected async run(input: ResolvedInput) {
-    this.turn = '';
-    const ids = new Map<string, string>();
-    const edits = new Map<string, string[]>();
-    const wire = this.connect('codex', ['app-server'], async (msg) => {
-      const p = obj(msg.params),
-        method = str(msg.method),
-        item = obj(p.item);
-      if (msg.id !== undefined) {
-        const cmd = method === 'item/commandExecution/requestApproval';
-        if (!cmd && method !== 'item/fileChange/requestApproval') {
-          const result = await this.ask(method, p, msg.id);
-          wire.write(
-            result
-              ? { id: msg.id, result }
-              : { id: msg.id, error: { code: -32601, message: 'Unsupported request' } },
-          );
-          return;
-        }
-        // Typing into a running command is not the same as starting it. No saved rule covers it.
-        const command = (p.kind === 'writeStdin' ? '[stdin] ' : '') + shellScript(str(p.command));
-        const paths = cmd ? undefined : edits.get(str(p.itemId));
-        const decision =
-          this.policy.readOnly || (p.networkApprovalContext && this.policy.network === 'off')
-            ? 'deny'
-            : (
-                await this.approve({
-                  kind: cmd ? 'command' : 'file_write',
-                  summary: str(p.reason) || command || str(p.grantRoot) || method,
-                  command: command || undefined,
-                  cwd: str(p.cwd),
-                  ...(paths?.length ? { paths } : {}),
-                  options: ['allow_once', 'allow_session', 'deny'],
-                  providerRef: msg.id,
-                })
-              ).decision;
-        wire.write({
-          id: msg.id,
-          // Dümen remembers session approvals. Codex keeps asking for every call.
-          result: { decision: decision === 'deny' ? 'decline' : 'accept' },
-        });
+  protected async receive(msg: Obj) {
+    const { wire, ids, edits } = this;
+    if (!wire) return;
+    const p = obj(msg.params),
+      method = str(msg.method),
+      item = obj(p.item);
+    if (msg.id !== undefined) {
+      const cmd = method === 'item/commandExecution/requestApproval';
+      if (!cmd && method !== 'item/fileChange/requestApproval') {
+        const result = await this.ask(method, p, msg.id);
+        wire.write(
+          result
+            ? { id: msg.id, result }
+            : { id: msg.id, error: { code: -32601, message: 'Unsupported request' } },
+        );
         return;
       }
-      if (method === 'turn/started') this.turn = str(obj(p.turn).id);
-      if (method === 'turn/plan/updated')
-        this.sink.emit({
-          type: 'plan',
-          steps: list(p.plan)
-            .map(obj)
-            .map((s) => ({ text: str(s.step), status: stepStatus[str(s.status)] ?? 'pending' })),
-        });
-      if (method === 'item/started' || method === 'item/completed') {
-        if (item.type === 'fileChange')
-          edits.set(
-            str(item.id),
-            list(item.changes).map((c) => str(obj(c).path)),
-          );
-        const body = codexItem(item);
-        if (!body) return;
-        const key = str(item.id),
-          itemId = ids.get(key) ?? createPrefixedId('itm');
-        ids.set(key, itemId);
-        this.sink.emit(
-          method === 'item/started'
-            ? { type: 'itemStarted', itemId, body }
-            : {
-                type: 'itemCompleted',
-                itemId,
-                body,
-                images: toolImages(obj(item.result).content),
-                status: item.status === 'failed' ? 'failed' : 'completed',
-              },
+      // Typing into a running command is not the same as starting it. No saved rule covers it.
+      const command = (p.kind === 'writeStdin' ? '[stdin] ' : '') + shellScript(str(p.command));
+      const paths = cmd ? undefined : edits.get(str(p.itemId));
+      const decision =
+        this.policy.readOnly || (p.networkApprovalContext && this.policy.network === 'off')
+          ? 'deny'
+          : (
+              await this.approve({
+                kind: cmd ? 'command' : 'file_write',
+                summary: str(p.reason) || command || str(p.grantRoot) || method,
+                command: command || undefined,
+                cwd: str(p.cwd),
+                ...(paths?.length ? { paths } : {}),
+                options: ['allow_once', 'allow_session', 'deny'],
+                providerRef: msg.id,
+              })
+            ).decision;
+      wire.write({
+        id: msg.id,
+        // Viber Desktop remembers session approvals. Codex keeps asking for every call.
+        result: { decision: decision === 'deny' ? 'decline' : 'accept' },
+      });
+      return;
+    }
+    if (method === 'turn/started') this.turn = str(obj(p.turn).id);
+    if (method === 'turn/plan/updated')
+      this.sink.emit({
+        type: 'plan',
+        steps: list(p.plan)
+          .map(obj)
+          .map((s) => ({ text: str(s.step), status: stepStatus[str(s.status)] ?? 'pending' })),
+      });
+    if (method === 'item/started' || method === 'item/completed') {
+      if (item.type === 'fileChange')
+        edits.set(
+          str(item.id),
+          list(item.changes).map((c) => str(obj(c).path)),
         );
-      } else if (
-        method === 'item/agentMessage/delta' ||
-        method === 'item/reasoning/summaryTextDelta' ||
-        method === 'item/commandExecution/outputDelta'
-      ) {
-        const itemId = ids.get(str(p.itemId));
-        if (itemId)
-          this.sink.emit({
-            type: 'itemDelta',
-            itemId,
-            field: method.includes('commandExecution') ? 'output' : 'text',
-            append: str(p.delta),
-          });
-      } else if (method === 'thread/tokenUsage/updated') {
-        const u = obj(obj(p.tokenUsage).last);
-        this.usage = {
-          inputTokens: Number(u.inputTokens ?? 0),
-          outputTokens: Number(u.outputTokens ?? 0),
-          cachedTokens: Number(u.cachedInputTokens ?? 0),
-        };
-        const size = Number(obj(p.tokenUsage).modelContextWindow ?? 0);
-        if (size > 0)
-          this.usage.contextPercent = Math.min(100, (Number(u.totalTokens ?? 0) / size) * 100);
-      } else if (method === 'turn/completed') {
-        const turn = obj(p.turn);
-        if (turn.status === 'failed' && obj(turn.error).codexErrorInfo === 'usageLimitExceeded')
-          return this.complete(QUOTA_EXHAUSTED);
-        if (turn.status === 'interrupted') await this.interrupt();
-        else
-          this.complete(
-            turn.status === 'completed'
-              ? undefined
-              : str(obj(turn.error).message) || 'Codex turn failed',
-          );
-      }
-    });
-    await wire.call('initialize', { clientInfo: { name: 'dumen', version: '0.1.0' } });
+      const body = codexItem(item);
+      if (!body) return;
+      const key = str(item.id),
+        itemId = ids.get(key) ?? createPrefixedId('itm');
+      ids.set(key, itemId);
+      this.sink.emit(
+        method === 'item/started'
+          ? { type: 'itemStarted', itemId, body }
+          : {
+              type: 'itemCompleted',
+              itemId,
+              body,
+              images: toolImages(obj(item.result).content),
+              status: item.status === 'failed' ? 'failed' : 'completed',
+            },
+      );
+    } else if (
+      method === 'item/agentMessage/delta' ||
+      method === 'item/reasoning/summaryTextDelta' ||
+      method === 'item/commandExecution/outputDelta'
+    ) {
+      const itemId = ids.get(str(p.itemId));
+      if (itemId)
+        this.sink.emit({
+          type: 'itemDelta',
+          itemId,
+          field: method.includes('commandExecution') ? 'output' : 'text',
+          append: str(p.delta),
+        });
+    } else if (method === 'thread/tokenUsage/updated') {
+      const u = obj(obj(p.tokenUsage).last);
+      this.usage = {
+        inputTokens: Number(u.inputTokens ?? 0),
+        outputTokens: Number(u.outputTokens ?? 0),
+        cachedTokens: Number(u.cachedInputTokens ?? 0),
+      };
+      const size = Number(obj(p.tokenUsage).modelContextWindow ?? 0);
+      if (size > 0)
+        this.usage.contextPercent = Math.min(100, (Number(u.totalTokens ?? 0) / size) * 100);
+    } else if (method === 'turn/completed') {
+      const turn = obj(p.turn);
+      if (turn.status === 'failed' && obj(turn.error).codexErrorInfo === 'usageLimitExceeded')
+        return this.complete(QUOTA_EXHAUSTED);
+      if (turn.status === 'interrupted') await this.interrupt();
+      else
+        this.complete(
+          turn.status === 'completed'
+            ? undefined
+            : str(obj(turn.error).message) || 'Codex turn failed',
+        );
+    }
+  }
+  protected async open() {
+    const wire = this.connect('codex', ['app-server']);
+    await wire.call('initialize', { clientInfo: { name: 'viber-desktop', version: '0.1.0' } });
     wire.write({ method: 'initialized' });
     const account = await wire.call('account/read', { refreshToken: false });
     if (obj(account.account).type !== 'chatgpt')
       throw new Error('ChatGPT session required. Run codex login');
-    const { sandbox, approvalPolicy, sandboxPolicy } = codexPolicy(this.policy);
+    const { sandbox, approvalPolicy } = codexPolicy(this.policy);
     const id = this.providerSessionId;
     // A user's global CLI model can be unavailable to their current ChatGPT account.
     if (!this.opts.model && !this.chosen) {
@@ -385,6 +391,16 @@ class CodexSession extends NativeSession {
       },
     });
     this.bind(str(obj(result.thread).id));
+  }
+  protected async run(input: ResolvedInput) {
+    this.turn = '';
+    this.ids.clear();
+    this.edits.clear();
+    await this.ready();
+    const { wire } = this;
+    if (!wire) throw new Error('Closed transport');
+    const { approvalPolicy, sandboxPolicy } = codexPolicy(this.policy);
+    const model = this.opts.model ?? this.chosen;
     const skills = COMMAND_TEXT.test(input.text)
       ? await codexSkills(wire, this.opts.cwd).catch(() => [])
       : [];
@@ -430,6 +446,7 @@ export function remainingQuota(data: Obj, now: number): number | null {
 }
 export class CodexAdapter extends NativeAdapter {
   readonly id = 'codex' as const;
+  readonly sandbox = new CodexSandbox();
   override readonly desktop = {
     label: 'OpenAI Codex',
     install: 'https://developers.openai.com/codex/cli/',
@@ -455,7 +472,7 @@ export class CodexAdapter extends NativeAdapter {
     );
     const timeout = setTimeout(() => wire.close(), 10000);
     try {
-      await wire.call('initialize', { clientInfo: { name: 'dumen', version: '0.1.0' } });
+      await wire.call('initialize', { clientInfo: { name: 'viber-desktop', version: '0.1.0' } });
       wire.write({ method: 'initialized' });
       if (
         obj((await wire.call('account/read', { refreshToken: false })).account).type !== 'chatgpt'

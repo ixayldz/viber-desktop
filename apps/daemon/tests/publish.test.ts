@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { MergeResult, PushResult, Thread, WorkspaceDiff } from '@dumen/contracts';
-import { git, initRepository, newPrAddress, webAddress } from '@dumen/git';
+import type { MergeResult, PushResult, Thread, WorkspaceDiff } from '@viber-desktop/contracts';
+import { git, initRepository, newPrAddress, webAddress } from '@viber-desktop/git';
 import { expect, it, vi } from 'vitest';
 import { createPullRequest } from '../src/pull-request.js';
 import { open, repo, ScriptedAdapter, temp } from './helpers.js';

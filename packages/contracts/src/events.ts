@@ -218,6 +218,8 @@ export const DomainEventBodySchema = z.discriminatedUnion('type', [
           id: z.string().min(1),
           text: z.string().min(1),
           justification: z.string().optional(),
+          // The code the note is about: "path" or "path#symbol".
+          anchor: z.string().max(300).optional(),
         }),
       ),
     }),

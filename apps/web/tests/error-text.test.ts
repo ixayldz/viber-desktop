@@ -9,7 +9,9 @@ afterAll(async () => void (await i18next.changeLanguage('en')));
 
 it('translates known messages, copies names and keeps the rest', async () => {
   expect(errorText('Workspace busy')).toContain('görevin bitmesini bekle');
-  expect(errorText('The branch dumen/x already exists')).toMatch(/^dumen\/x dalı zaten var/);
+  expect(errorText('The branch viber-desktop/x already exists')).toMatch(
+    /^viber-desktop\/x dalı zaten var/,
+  );
   expect(errorText('Invalid MCP configuration: C:\\a\\mcp.json')).toContain('C:\\a\\mcp.json');
   expect(errorText('fatal: something from Git')).toBe('fatal: something from Git');
   expect(messageOf(new Error('No changes'))).toBe('Kaydedilecek değişiklik yok.');

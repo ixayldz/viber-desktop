@@ -1,4 +1,4 @@
-import type { ThreadStatus } from '@dumen/contracts';
+import type { ThreadStatus } from '@viber-desktop/contracts';
 import { useTranslation } from 'react-i18next';
 
 const STATUS_COLOR_MAP: Record<ThreadStatus, string> = {

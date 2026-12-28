@@ -17,5 +17,11 @@
       "outputs": []
     }
   },
-  "globalPassThroughEnv": ["DUMEN_BROWSER", "DUMEN_HOME", "DUMEN_RECORD", "LOG_LEVEL", "DUMEN_LIVE"]
+  "globalPassThroughEnv": [
+    "VIBER_DESKTOP_BROWSER",
+    "VIBER_DESKTOP_HOME",
+    "VIBER_DESKTOP_RECORD",
+    "LOG_LEVEL",
+    "VIBER_DESKTOP_LIVE"
+  ]
 }

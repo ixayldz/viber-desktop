@@ -5,7 +5,7 @@ using System.Net.WebSockets;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using J = System.Text.Json.JsonElement;
-namespace Dumen;
+namespace ViberDesktop;
 
 internal static class JsonFields
 {
@@ -23,7 +23,7 @@ internal sealed class Engine : IDisposable
 {
     readonly string root;
     readonly string home = Home;
-    internal static string Home => Environment.GetEnvironmentVariable("DUMEN_HOME") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".dumen");
+    internal static string Home => Environment.GetEnvironmentVariable("VIBER_DESKTOP_HOME") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), ".viber-desktop");
     public int Port { get; private set; }
     public string Token => File.ReadAllText(Path.Combine(home, "local-token")).Trim();
     readonly bool demo;
@@ -37,10 +37,10 @@ internal sealed class Engine : IDisposable
     public bool Connected => socket?.State == WebSocketState.Open;
     public Engine(bool test)
     {
-        demo = test && Environment.GetEnvironmentVariable("DUMEN_DESKTOP_ACCOUNTS") != "1";
+        demo = test && Environment.GetEnvironmentVariable("VIBER_DESKTOP_ACCOUNTS") != "1";
         root = AppContext.BaseDirectory;
         if (!File.Exists(Path.Combine(root, "apps", "daemon", "dist", "windows.mjs"))) root = Path.GetFullPath(Path.Combine(root, "..", "..", ".."));
-        if (!File.Exists(Path.Combine(root, "apps", "daemon", "dist", "windows.mjs"))) throw new Exception("Dümen motoru bulunamadı. Dumen.exe dosyasını dağıtım klasöründe çalıştırın.");
+        if (!File.Exists(Path.Combine(root, "apps", "daemon", "dist", "windows.mjs"))) throw new Exception("Viber Desktop motoru bulunamadı. ViberDesktop.exe dosyasını dağıtım klasöründe çalıştırın.");
     }
     string Lock => Path.Combine(home, "run", "daemon.lock");
     (int Port, int Pid)? Server()
@@ -67,7 +67,7 @@ internal sealed class Engine : IDisposable
             var start = new ProcessStartInfo(node) { UseShellExecute = false, CreateNoWindow = true, WorkingDirectory = root };
             foreach (var arg in new[] { "apps/daemon/dist/windows.mjs", "--desktop", "--headless", "--port", "0" }) start.ArgumentList.Add(arg);
             if (demo) start.ArgumentList.Add("--demo-only");
-            start.Environment["DUMEN_HOME"] = home;
+            start.Environment["VIBER_DESKTOP_HOME"] = home;
             start.Environment["PATH"] = MainWindow.CliPath();
             owned = Process.Start(start) ?? throw new Exception("Motor başlatılamadı.");
             for (int i = 0; i < 300 && server is null; i++)
@@ -88,7 +88,7 @@ internal sealed class Engine : IDisposable
         _ = Task.Run(() => Read(ws));
         try
         {
-            await Call("hello", new { clientName = "dumen-windows", protocolVersion = 1, token = Token });
+            await Call("hello", new { clientName = "viber-desktop-windows", protocolVersion = 1, token = Token });
         }
         catch { ws.Abort(); throw; }
     }

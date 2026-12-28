@@ -1,5 +1,5 @@
-import type { ApprovalRequest, Item } from '@dumen/contracts';
 import { useVirtualizer } from '@tanstack/react-virtual';
+import type { ApprovalRequest, Item } from '@viber-desktop/contracts';
 import { useEffect, useMemo, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ItemCard } from './item-card';
@@ -13,7 +13,7 @@ const visible = (item: Item, pending: ApprovalRequest[]) =>
     item.outcome?.decision !== 'deny' &&
     !pending.some((a) => a.id === item.approvalId)
   ) &&
-  !(item.type === 'tool_call' && item.server === 'dumen' && item.status !== 'failed') &&
+  !(item.type === 'tool_call' && item.server === 'viber_desktop' && item.status !== 'failed') &&
   !(item.type === 'reasoning' && !item.text.trim()) &&
   !(item.type === 'agent_message' && !item.text && item.status !== 'started');
 

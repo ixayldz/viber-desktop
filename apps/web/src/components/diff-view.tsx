@@ -1,16 +1,33 @@
-import { ChevronRight, MessageSquarePlus, Undo2 } from 'lucide-react';
+import type { Comment } from '@viber-desktop/contracts';
+import { ChevronRight, MessageSquarePlus, Undo2, X } from 'lucide-react';
 import { type ReactNode, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { type CodeLine, useHighlight } from '../lib/highlight';
 import { type PatchFile, parsePatch } from '../lib/patch';
 import { Line } from './code';
 
+export interface LineNote {
+  path: string;
+  startLine: number;
+  endLine: number;
+  snippet: string;
+  body: string;
+}
 interface Actions {
   revert?: (path: string, hunk?: number) => void;
-  comment?: (path: string, line: number, body: string) => Promise<void>;
+  comment?: (note: LineNote) => Promise<void>;
+  dismiss?: (commentId: string) => void;
+  drafts?: Comment[];
   busy: boolean;
 }
 type Hunk = PatchFile['hunks'][number];
+const marks: Record<string, string> = { add: '+', del: '-' };
+// The chosen lines the way a diff shows them, so that removed lines are not mistaken for new ones.
+export const quoted = (lines: Hunk['lines']) =>
+  lines
+    .map((l) => `${marks[l.kind] ?? ' '}${l.text}`)
+    .join('\n')
+    .slice(0, 8000);
 function Colours({
   hunk,
   path,
@@ -25,9 +42,30 @@ function Colours({
 function File({ file, open: initial, ...act }: { file: PatchFile; open: boolean } & Actions) {
   const { t } = useTranslation();
   const [open, setOpen] = useState(initial);
-  const [at, setAt] = useState('');
+  const [at, setAt] = useState<{ hunk: number; from: number; to: number }>();
   const [body, setBody] = useState('');
-  const { revert, comment, busy } = act;
+  const { revert, comment, dismiss, drafts = [], busy } = act;
+  const own = drafts.filter((c) => c.path === file.path);
+  // A second click with Shift extends the comment over several lines.
+  const choose = (hunk: number, line: number, extend: boolean) => {
+    if (extend && at?.hunk === hunk)
+      setAt({ hunk, from: Math.min(at.from, line), to: Math.max(at.from, line) });
+    else setAt(at?.hunk === hunk && at.to === line ? undefined : { hunk, from: line, to: line });
+  };
+  async function add(hunk: Hunk) {
+    if (!at || !comment || !body.trim()) return;
+    const lines = hunk.lines.slice(at.from, at.to + 1);
+    const numbers = lines.map((l) => l.line);
+    await comment({
+      path: file.path,
+      startLine: Math.min(...numbers),
+      endLine: Math.max(...numbers),
+      snippet: quoted(lines),
+      body: body.trim(),
+    });
+    setAt(undefined);
+    setBody('');
+  }
   return (
     <section className="diff-file" data-testid="diff-file">
       <header>
@@ -64,17 +102,22 @@ function File({ file, open: initial, ...act }: { file: PatchFile; open: boolean 
             <Colours hunk={hunk} path={file.path}>
               {(colours) =>
                 hunk.lines.map((line, n) => {
-                  const id = `${h}:${n}`;
+                  const chosen = at?.hunk === h && n >= at.from && n <= at.to;
+                  const here = own.filter(
+                    (c) =>
+                      (c.endLine ?? c.startLine) === line.line &&
+                      (!c.snippet || c.snippet.split('\n').at(-1) === quoted([line])),
+                  );
                   return (
                     // biome-ignore lint/suspicious/noArrayIndexKey: lines never move inside one diff.
                     <div key={n}>
-                      <div className={`line ${line.kind}`}>
+                      <div className={`line ${line.kind}${chosen ? ' chosen' : ''}`}>
                         {comment ? (
                           <button
                             type="button"
-                            title={t('desk.comment')}
+                            title={t('diff.commentRange')}
                             aria-label={`${t('desk.comment')} ${file.path}:${line.line}`}
-                            onClick={() => setAt(at === id ? '' : id)}
+                            onClick={(e) => choose(h, n, e.shiftKey)}
                           >
                             {line.line}
                             <MessageSquarePlus />
@@ -86,16 +129,28 @@ function File({ file, open: initial, ...act }: { file: PatchFile; open: boolean 
                           <Line text={line.text || ' '} line={colours[n]} />
                         </code>
                       </div>
-                      {at === id && comment && (
+                      {here.map((c) => (
+                        <div key={c.id} className="line-draft" data-testid="line-draft">
+                          <span>{c.body}</span>
+                          {dismiss && (
+                            <button
+                              type="button"
+                              disabled={busy}
+                              aria-label={t('desk.dismiss')}
+                              title={t('desk.dismiss')}
+                              onClick={() => dismiss(c.id)}
+                            >
+                              <X />
+                            </button>
+                          )}
+                        </div>
+                      ))}
+                      {at?.hunk === h && at.to === n && comment && (
                         <form
                           className="line-note"
                           onSubmit={(e) => {
                             e.preventDefault();
-                            if (!body.trim()) return;
-                            void comment(file.path, line.line, body.trim()).then(() => {
-                              setAt('');
-                              setBody('');
-                            });
+                            void add(hunk);
                           }}
                         >
                           <textarea
@@ -106,6 +161,12 @@ function File({ file, open: initial, ...act }: { file: PatchFile; open: boolean 
                             aria-label={t('desk.body')}
                             placeholder={t('diff.commentHint')}
                             onChange={(e) => setBody(e.target.value)}
+                            onKeyDown={(e) => {
+                              if (e.key === 'Escape') setAt(undefined);
+                              if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey)) return;
+                              e.preventDefault();
+                              void add(hunk);
+                            }}
                           />
                           <button type="submit" disabled={busy || !body.trim()}>
                             {t('diff.addComment')}

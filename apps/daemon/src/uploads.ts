@@ -1,7 +1,7 @@
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { basename, extname, join } from 'node:path';
-import { imageTypes, type ToolImage } from '@dumen/adapter-sdk';
-import { createPrefixedId, type UploadId, type UserInput } from '@dumen/contracts';
+import { imageTypes, type ToolImage } from '@viber-desktop/adapter-sdk';
+import { createPrefixedId, type UploadId, type UserInput } from '@viber-desktop/contracts';
 
 const MAX_BYTES = 20_000_000;
 
@@ -28,7 +28,7 @@ export function uploadPath(dir: string, uploadId: string) {
   const meta = JSON.parse(readFileSync(join(dir, `${uploadId}.json`), 'utf8'));
   return join(dir, basename(String(meta.storedName)));
 }
-const FOLDER = '.dumen-artifacts/files';
+const FOLDER = '.viber-desktop-artifacts/files';
 // A copied conversation still talks about its attached files, and Git does not carry them over.
 export function copyFiles(from: string, to: string) {
   const source = join(from, FOLDER);
@@ -37,7 +37,7 @@ export function copyFiles(from: string, to: string) {
   hideFolder(to);
 }
 function hideFolder(workspace: string) {
-  const ignore = join(workspace, '.dumen-artifacts', '.gitignore');
+  const ignore = join(workspace, '.viber-desktop-artifacts', '.gitignore');
   if (!existsSync(ignore)) writeFileSync(ignore, '*\n');
 }
 // Copies attached files into the task folder, which models may read without asking, and tells the

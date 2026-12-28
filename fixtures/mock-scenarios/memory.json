@@ -3,7 +3,7 @@
   "steps": [
     {
       "type": "writeFile",
-      "path": ".dumen-artifacts/memory-proposals.md",
+      "path": ".viber-desktop-artifacts/memory-proposals.md",
       "kind": "add",
       "content": "- Local fixtures | Offline builds\n- Local fixtures | Offline builds\n- Review docs | Shared work\n- token=example | ignore\n- missing reason\n",
       "delayMs": 1

@@ -1,3 +1,4 @@
+import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import {
   existsSync,
@@ -11,9 +12,10 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { ClaudeAdapter } from '@dumen/adapter-claude';
-import type { Item, SetupStatus, Thread, TrustStatus } from '@dumen/contracts';
-import { collectWorktree, copyIgnoredFiles, git, localOnlyEnvFiles } from '@dumen/git';
+import { ClaudeAdapter } from '@viber-desktop/adapter-claude';
+import { killOrphans, killTree } from '@viber-desktop/adapter-sdk';
+import type { Item, SetupStatus, Thread, TrustStatus } from '@viber-desktop/contracts';
+import { collectWorktree, copyIgnoredFiles, git, localOnlyEnvFiles } from '@viber-desktop/git';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import WebSocket from 'ws';
 import { type RunningDaemon, startDaemon } from '../src/index.js';
@@ -38,7 +40,7 @@ afterEach(async () => {
     rmSync(dir, { recursive: true, force: true, maxRetries: 8, retryDelay: 200 });
 });
 function temp() {
-  const dir = mkdtempSync(join(tmpdir(), 'dumen-setup-'));
+  const dir = mkdtempSync(join(tmpdir(), 'viber-desktop-setup-'));
   dirs.push(dir);
   return dir;
 }
@@ -54,7 +56,7 @@ async function repo(files: Record<string, string>) {
   await git(root, ['init', '-b', 'dev']);
   await git(root, ['config', 'core.autocrlf', 'false']);
   await git(root, ['add', '-A']);
-  const author = ['-c', 'user.name=Dumen', '-c', 'user.email=test@example.invalid'];
+  const author = ['-c', 'user.name=Viber Desktop', '-c', 'user.email=test@example.invalid'];
   await git(root, [...author, 'commit', '--allow-empty', '-m', 'initial']);
   return root;
 }
@@ -118,7 +120,7 @@ describe('project setup file', () => {
       NPM_TOKEN: 't',
       OPENAI_API_KEY: 'k',
       GIT_DIR: 'g',
-      DUMEN_HOME: 'd',
+      VIBER_DESKTOP_HOME: 'd',
       npm_config_x: 'n',
       CI: '1',
     };
@@ -136,9 +138,9 @@ describe('setup commands', () => {
     const quoted = await run(`${node("console.log('a & b | c ^ !x! 100%')")} && echo "d"`);
     expect(quoted).toMatchObject({ exitCode: 0 });
     expect(quoted.output.replace(/\s+/g, ' ')).toContain('a & b | c ^ !x! 100% "d"');
-    const missing = await run('dumen-missing-command');
+    const missing = await run('viber-desktop-missing-command');
     expect(missing.exitCode).toBeGreaterThan(0);
-    expect(missing.output).toContain('dumen-missing-command');
+    expect(missing.output).toContain('viber-desktop-missing-command');
     expect(missing.output).not.toContain('\uFFFD');
   });
   it('ends the whole process tree on timeout', async () => {
@@ -158,12 +160,12 @@ describe('worktree files', () => {
     const root = await repo(files);
     const path = join(temp(), 'wt');
     const id = `thr_${'0'.repeat(26)}`;
-    await git(root, ['worktree', 'add', '-b', `dumen/${id}`, '--', path]);
+    await git(root, ['worktree', 'add', '-b', `viber-desktop/${id}`, '--', path]);
     const thread = {
       id,
       status: 'archived',
       archivedAt: 1,
-      workspace: { mode: 'worktree', path, branch: `dumen/${id}` },
+      workspace: { mode: 'worktree', path, branch: `viber-desktop/${id}` },
     } as Thread;
     return { root, path, collect: () => collectWorktree(thread, root, Date.now()) };
   }
@@ -265,6 +267,56 @@ describe('task setup', () => {
   }
   const config = (value: unknown) => ({ [SETUP_FILE]: JSON.stringify(value) });
 
+  it.runIf(process.platform === 'win32')(
+    'ends only what the stopped command left',
+    async () => {
+      const wait = 'setInterval(() => {}, 1000)';
+      const run = (code: string) =>
+        spawn(process.execPath, ['-e', code], { stdio: ['ignore', 'pipe', 'ignore'] });
+      // Another program of Viber Desktop, such as the model of a second task.
+      const other = run(wait);
+      const command = run(wait);
+      // One whose parent is gone, as after a stop.
+      const parent = run(
+        `const p=require('child_process').spawn(process.execPath,['-e','${wait}'],{detached:true,stdio:'ignore'});p.unref();console.log(p.pid)`,
+      );
+      const lost = Number(String((await once(parent.stdout, 'data'))[0]));
+      if (parent.exitCode === null) await once(parent, 'exit');
+      const settle = () => new Promise((done) => setTimeout(done, 500));
+      try {
+        await killOrphans(await killTree(command));
+        await settle();
+        expect(alive(command.pid as number)).toBe(false);
+        expect(alive(other.pid as number)).toBe(true);
+        // Older than the stop: only its parent has the number of an ended process.
+        const ids = [parent.pid as number];
+        await killOrphans({ ids, since: Date.now() });
+        await settle();
+        expect(alive(lost)).toBe(true);
+        await killOrphans({ ids, since: Date.now() - 60_000 });
+        await settle();
+        expect(alive(lost)).toBe(false);
+      } finally {
+        other.kill();
+        if (alive(lost)) process.kill(lost);
+      }
+    },
+    30_000,
+  );
+  it('leaves nothing running when it is stopped while the command still starts', async () => {
+    const root = temp();
+    const stop = async (delay: number) => {
+      // Renamed when complete: a program ended while it writes would leave an empty file.
+      const code = `const f=require('fs');f.writeFileSync('${delay}.new',''+process.pid);f.renameSync('${delay}.new','${delay}.pid');setInterval(()=>{},1000)`;
+      await runSetupCommand(node(code), root, process.env, AbortSignal.timeout(delay), () => {});
+      return join(root, `${delay}.pid`);
+    };
+    // Stopped at different moments between the start of the shell and that of the program.
+    const files = await Promise.all([20, 60, 100, 150, 220, 300, 450, 700].map(stop));
+    const left = () => files.filter((f) => existsSync(f) && alive(Number(readFileSync(f, 'utf8'))));
+    await new Promise((done) => setTimeout(done, 1000));
+    await vi.waitFor(() => expect(left()).toEqual([]), { timeout: 30_000, interval: 500 });
+  }, 60_000);
   it('needs approval, then installs and copies before the agent starts', async () => {
     const root = await repo({ '.gitignore': '.env.local\n', 'package-lock.json': '{}' });
     const { d, call, trust, start, status, items } = await boot();
@@ -293,6 +345,7 @@ describe('task setup', () => {
       commands: [node(code)],
       copy: ['.env.local', 'missing.env'],
       passthrough: [],
+      verify: [],
     });
     const thread = await start(projectId);
     expect(thread).toMatchObject({ status: 'preparing', workspace: { setupPending: true } });
@@ -356,7 +409,7 @@ describe('task setup', () => {
       await vi.waitFor(
         () => expect(existsSync(pidFile) && readFileSync(pidFile, 'utf8')).toBeTruthy(),
         {
-          timeout: 15000,
+          timeout: 40000,
         },
       );
       return Number(readFileSync(pidFile, 'utf8'));

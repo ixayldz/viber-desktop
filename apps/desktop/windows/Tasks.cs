@@ -6,7 +6,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using J = System.Text.Json.JsonElement;
 using static System.Windows.Visibility;
-namespace Dumen;
+namespace ViberDesktop;
 
 public partial class MainWindow
 {

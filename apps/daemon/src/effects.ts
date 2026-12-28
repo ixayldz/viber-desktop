@@ -1,5 +1,5 @@
-import type { UserInput } from '@dumen/contracts';
-import type { EffectWorker } from '@dumen/core';
+import type { UserInput } from '@viber-desktop/contracts';
+import type { EffectWorker } from '@viber-desktop/core';
 import type { AdapterHost } from './adapter-host.js';
 
 export function registerEffectHandlers(

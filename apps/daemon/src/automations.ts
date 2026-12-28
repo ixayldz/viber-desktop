@@ -3,28 +3,28 @@ import {
   type Automation,
   type AutomationCreateParams,
   type DomainEventBody,
-  DumenError,
   type Thread,
-} from '@dumen/contracts';
-import { decideArchiveThread, decideStartThread, decideStartTurn } from '@dumen/core';
-import { git, workspaceTree } from '@dumen/git';
+  ViberError,
+} from '@viber-desktop/contracts';
+import { decideArchiveThread, decideStartThread, decideStartTurn } from '@viber-desktop/core';
+import { git, workspaceTree } from '@viber-desktop/git';
 import { Cron } from 'croner';
 import type { RpcRouterDeps } from './rpc-router.js';
 import { requireTrust } from './trust.js';
 
-const NOOP = 'DUMEN_NOOP';
+const NOOP = 'VIBER_DESKTOP_NOOP';
 const HOUR = 3_600_000;
 const busy = ['preparing', 'running', 'awaiting_approval'];
 
 // Starts saved prompts on a schedule. Works only while the daemon runs, so a tick also catches up
-// on what was missed while the computer slept or Dümen was closed.
+// on what was missed while the computer slept or Viber Desktop was closed.
 export class Automations {
   private timer?: NodeJS.Timeout;
   private work: Promise<unknown> = Promise.resolve();
   constructor(
     private readonly ctx: Omit<
       RpcRouterDeps,
-      'apps' | 'automations' | 'pipelines' | 'team' | 'terminals'
+      'apps' | 'automations' | 'pipelines' | 'team' | 'terminals' | 'sandboxes' | 'pulls'
     >,
   ) {}
   private get now() {
@@ -48,7 +48,7 @@ export class Automations {
   list = () => this.ctx.storage.listAutomations();
   private get(id: string) {
     const found = this.list().find((a) => a.id === id);
-    if (!found) throw new DumenError('NOT_FOUND', 'Automation not found');
+    if (!found) throw new ViberError('NOT_FOUND', 'Automation not found');
     return found;
   }
   private next(a: Pick<Automation, 'schedule' | 'timezone'>) {
@@ -66,18 +66,18 @@ export class Automations {
   create(p: AutomationCreateParams) {
     return this.queue(async () => {
       const project = this.ctx.storage.getProject(p.projectId);
-      if (!project || project.archivedAt) throw new DumenError('NOT_FOUND', 'Project unavailable');
+      if (!project || project.archivedAt) throw new ViberError('NOT_FOUND', 'Project unavailable');
       this.ctx.adapterHost.getAdapter(p.provider);
       if (p.provider === 'acp' && p.policyMode === 'read_only')
-        throw new DumenError('POLICY_DENIED', 'Antigravity cannot work read-only');
+        throw new ViberError('POLICY_DENIED', 'Antigravity cannot work read-only');
       const thread = p.threadId ? this.ctx.storage.getThread(p.threadId) : undefined;
       if (
         (p.kind === 'thread_wakeup') !== Boolean(thread) ||
         (thread && thread.projectId !== p.projectId)
       )
-        throw new DumenError('VALIDATION', 'Choose a task of this project');
+        throw new ViberError('VALIDATION', 'Choose a task of this project');
       const nextRunAt = this.next(p);
-      if (!nextRunAt) throw new DumenError('VALIDATION', 'This schedule never runs');
+      if (!nextRunAt) throw new ViberError('VALIDATION', 'This schedule never runs');
       return this.save({ ...p, id: this.ctx.orchestratorDeps.createId('aut'), nextRunAt });
     });
   }
@@ -103,7 +103,7 @@ export class Automations {
     return this.queue(async () => {
       const found = this.get(id);
       if (this.running(found))
-        throw new DumenError('INVALID_STATE', 'The last run is not done yet');
+        throw new ViberError('INVALID_STATE', 'The last run is not done yet');
       return this.fire(found);
     });
   }
@@ -146,7 +146,7 @@ export class Automations {
   private begin(a: Automation) {
     const { storage, adapterHost, orchestratorDeps: deps, worktreesDir } = this.ctx;
     const project = storage.getProject(a.projectId);
-    if (!project || project.archivedAt) throw new DumenError('NOT_FOUND', 'Project unavailable');
+    if (!project || project.archivedAt) throw new ViberError('NOT_FOUND', 'Project unavailable');
     if (a.provider !== 'mock')
       requireTrust(project.rootPath, storage.trustedFingerprint(project.id));
     adapterHost.getAdapter(a.provider);
@@ -170,7 +170,7 @@ export class Automations {
         origin: 'automation',
         workspaceMode: 'worktree',
         workspacePath: join(worktreesDir, project.id, threadId),
-        branch: `dumen/${threadId}`,
+        branch: `viber-desktop/${threadId}`,
         policy: a.policyMode,
         network: a.network,
         title: a.name,
@@ -210,6 +210,6 @@ function cron({ schedule, timezone }: Pick<Automation, 'schedule' | 'timezone'>)
   try {
     return new Cron(schedule, { timezone, paused: true });
   } catch (error) {
-    throw new DumenError('VALIDATION', error instanceof Error ? error.message : 'Bad schedule');
+    throw new ViberError('VALIDATION', error instanceof Error ? error.message : 'Bad schedule');
   }
 }

@@ -155,6 +155,8 @@ export const AdapterCapabilitiesSchema = z.object({
   enforcesNetworkOff: z.boolean(),
   enforcesSandbox: z.boolean(),
   canInterceptAllTools: z.boolean(),
+  // The answer to a permission request may change the command, for example to run it in a sandbox.
+  rewritesCommands: z.boolean().optional(),
 });
 export type AdapterCapabilities = z.infer<typeof AdapterCapabilitiesSchema>;
 

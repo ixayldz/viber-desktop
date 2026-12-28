@@ -34,6 +34,7 @@ export const ThreadOriginSchema = z.enum([
   'handoff',
   'fork',
   'team',
+  'verify',
 ]);
 export type ThreadOrigin = z.infer<typeof ThreadOriginSchema>;
 
@@ -87,12 +88,35 @@ export const TeamMemberSchema = z.object({
   provider: ProviderIdSchema,
   model: z.string().min(1).max(150).optional(),
   reasoningEffort: ReasoningEffortSchema.optional(),
+  // 'implement' writes the code while the lead plans. 'verify' only checks the work of others.
+  role: z.enum(['implement', 'verify']).optional(),
   // What the person wants this model used for.
   note: z.string().trim().max(200).optional(),
 });
 export type TeamMember = z.infer<typeof TeamMemberSchema>;
 export const TeamSchema = z.array(TeamMemberSchema).min(1).max(6);
 
+// The pull request of a task, as GitHub last reported it.
+export const PullWatchSchema = z.object({
+  url: z.url(),
+  number: z.number().int().positive(),
+  branch: z.string().min(1),
+  state: z.enum(['open', 'merged', 'closed']),
+  checks: z.enum(['none', 'pending', 'passed', 'failed']),
+  failing: z.array(z.string()).default([]),
+  conflict: z.boolean().default(false),
+  // Sends failures and review comments to the model and pushes what it changes.
+  autoFix: z.boolean().default(false),
+  // Fixes in a row without a green result.
+  attempts: z.number().int().nonnegative().default(0),
+  // The failures and comments that were already passed on.
+  handled: z.array(z.string()).default([]),
+  // Why the automatic fixing stopped, or what the last look at GitHub ran into.
+  problem: z.string().optional(),
+  // The turn that works on a fix right now.
+  fixing: TurnIdSchema.optional(),
+});
+export type PullWatch = z.infer<typeof PullWatchSchema>;
 export const ThreadSchema = z.object({
   id: ThreadIdSchema,
   projectId: ProjectIdSchema,
@@ -111,6 +135,7 @@ export const ThreadSchema = z.object({
   status: ThreadStatusSchema,
   providerSessionId: z.string().min(1).optional(),
   team: TeamSchema.optional(),
+  pull: PullWatchSchema.optional(),
   usage: UsageSchema,
   createdAt: z.number().int().nonnegative(),
   updatedAt: z.number().int().nonnegative(),
@@ -154,6 +179,8 @@ export const TurnSchema = z.object({
   checkpointAfter: z.string().min(1).optional(),
   usage: UsageSchema.optional(),
   error: z.string().optional(),
+  // The result of the project's own checks, which ran before the turn ended.
+  verification: z.enum(['passed', 'failed']).optional(),
   startedAt: z.number().int().nonnegative(),
   endedAt: z.number().int().nonnegative().optional(),
 });
@@ -202,6 +229,10 @@ export const ItemBodySchema = z.discriminatedUnion('type', [
     cwd: z.string(),
     output: z.string(),
     exitCode: z.number().int().optional(),
+    // It ran without internet and could write in the folder of the task only.
+    sandboxed: z.boolean().optional(),
+    // Viber Desktop ran it to verify the work of the model.
+    check: z.boolean().optional(),
   }),
   z.object({
     type: z.literal('file_change'),
@@ -296,6 +327,16 @@ export const AgentQuestionSchema = z.object({
 export type AgentQuestion = z.infer<typeof AgentQuestionSchema>;
 export type ApprovalKind = z.infer<typeof ApprovalKindSchema>;
 
+// Why automatic mode leaves a command to the person.
+export const AskReasonSchema = z.enum([
+  'delete',
+  'publish',
+  'network',
+  'system',
+  'secrets',
+  'unknown',
+]);
+export type AskReason = z.infer<typeof AskReasonSchema>;
 export const ApprovalRequestSchema = z.object({
   id: ApprovalIdSchema,
   threadId: ThreadIdSchema,
@@ -310,6 +351,7 @@ export const ApprovalRequestSchema = z.object({
   options: z.array(ApprovalOptionSchema).min(1),
   // What 'allow_project' would allow from now on.
   rules: z.array(z.string()).optional(),
+  reason: AskReasonSchema.optional(),
   providerRef: z.unknown(),
 });
 export type ApprovalRequest = z.infer<typeof ApprovalRequestSchema>;

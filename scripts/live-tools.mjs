@@ -1,5 +1,5 @@
-// Live check of everyday tools through Dümen: image, web, MCP, question, plan and steering.
-// Usage: DUMEN_LIVE=1 node scripts/live-tools.mjs <claude|codex|acp> [model]
+// Live check of everyday tools through Viber Desktop: image, web, MCP, question, plan and steering.
+// Usage: VIBER_DESKTOP_LIVE=1 node scripts/live-tools.mjs <claude|codex|acp> [model]
 import { once } from 'node:events';
 import { existsSync, statSync } from 'node:fs';
 import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -13,15 +13,16 @@ import { ClaudeAdapter } from '../packages/adapters/claude/dist/index.js';
 import { CodexAdapter } from '../packages/adapters/codex/dist/index.js';
 import { git } from '../packages/git/dist/index.js';
 
-if (process.env.DUMEN_LIVE !== '1') throw Error('Set DUMEN_LIVE=1. This consumes plan usage.');
+if (process.env.VIBER_DESKTOP_LIVE !== '1')
+  throw Error('Set VIBER_DESKTOP_LIVE=1. This consumes plan usage.');
 const [provider, model] = process.argv.slice(2);
-const only = process.env.DUMEN_ONLY?.split(',');
+const only = process.env.VIBER_DESKTOP_ONLY?.split(',');
 const adapter = {
   claude: () => new ClaudeAdapter(),
   codex: () => new CodexAdapter(),
   acp: () => new AntigravityAdapter(),
 }[provider]();
-const dir = await mkdtemp(join(tmpdir(), 'dumen-live-'));
+const dir = await mkdtemp(join(tmpdir(), 'viber-desktop-live-'));
 const rootPath = join(dir, 'repo');
 await mkdir(rootPath);
 const skill =
@@ -30,7 +31,7 @@ for (const folder of ['.claude/skills/badge', '.agents/skills/badge']) {
   await mkdir(join(rootPath, folder), { recursive: true });
   await writeFile(join(rootPath, folder, 'SKILL.md'), skill);
 }
-// Only Claude looks for this file by itself. Dümen gives it to the others.
+// Only Claude looks for this file by itself. Viber Desktop gives it to the others.
 await writeFile(join(rootPath, 'CLAUDE.md'), 'The code name of this project is ORCHID.\n');
 const echo = resolve(import.meta.dirname, '../fixtures/mcp/echo.mjs');
 const mcp = { echo: { command: process.execPath, args: [echo], env: { WORD: 'zebra' } } };
@@ -46,7 +47,7 @@ ${end}`,
 );
 await git(rootPath, ['init', '-b', 'main']);
 await git(rootPath, ['add', '.']);
-const author = ['-c', 'user.name=Dumen', '-c', 'user.email=test@example.invalid'];
+const author = ['-c', 'user.name=Viber Desktop', '-c', 'user.email=test@example.invalid'];
 await git(rootPath, [...author, 'commit', '-m', 'initial']);
 
 function png(red, green, blue, size = 64) {
@@ -254,14 +255,14 @@ await Promise.all([
   check(
     'browser',
     {
-      text: `Use the dumen_browser tools: open ${shopUrl}, click the Buy button, then take a screenshot. Reply with the new text of the button and the background color.`,
+      text: `Use the viber_desktop_browser tools: open ${shopUrl}, click the Buy button, then take a screenshot. Reply with the new text of the button and the background color.`,
     },
     ({ text, items, asked }) =>
       /kiwi/i.test(text) &&
       /green|17, 170, 17|11aa11/i.test(text) &&
       items.some((i) => i.type === 'tool_call' && i.images?.length) &&
       asked.length > 0 &&
-      asked.every((a) => a.tool?.startsWith('mcp__dumen_browser__')) &&
+      asked.every((a) => a.tool?.startsWith('mcp__viber_desktop_browser__')) &&
       !asked.some((a) => /navigate|snapshot|screenshot/.test(a.tool)),
   ),
   // The app must outlive the turn that started it.
@@ -275,7 +276,7 @@ await Promise.all([
       const page = app?.url && (await fetch(app.url).then((r) => r.text()));
       return (
         /MANGO/.test(page ?? '') &&
-        items.some((i) => i.type === 'tool_call' && i.server === 'dumen_app')
+        items.some((i) => i.type === 'tool_call' && i.server === 'viber_desktop_app')
       );
     },
   ),

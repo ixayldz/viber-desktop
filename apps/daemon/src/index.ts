@@ -25,7 +25,7 @@ if (isDirectRun) {
     webDistDir: process.argv.includes('--web') ? undefined : false,
     rebuild: process.argv.includes('--rebuild'),
   });
-  console.log(`dumen daemon listening on ${running.httpUrl}`);
+  console.log(`viber-desktop daemon listening on ${running.httpUrl}`);
 
   const shutdown = async () => {
     await running.stop();

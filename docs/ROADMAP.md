@@ -1,10 +1,10 @@
-# Dümen yol haritası ve orkestratör tasarımı
+# Viber Desktop yol haritası ve orkestratör tasarımı
 
-Güncelleme: 28 Aralık 2026, 04:35. Durum işaretleri: [ ] bekliyor, [~] sürüyor, [x] bitti ve test edildi.
+Güncelleme: 28 Aralık 2026, 12:00. Durum işaretleri: [ ] bekliyor, [~] sürüyor, [x] bitti ve test edildi.
 
 ## Hedef
 
-Kullanıcı `Dumen.exe`'yi açar ve Claude, Codex ve Antigravity uygulamalarında yaptığı günlük işleri tek
+Kullanıcı `ViberDesktop.exe`'yi açar ve Claude, Codex ve Antigravity uygulamalarında yaptığı günlük işleri tek
 pencerede yapar. İstediği modeli orkestratör, istediğini worker seçer. Ekran sade kalır: gelişmiş ayarlar
 ancak istenince görünür.
 
@@ -15,9 +15,9 @@ Kullanıcı uyuyor ve "devam et" yazamaz. Adımlar sırayla, onay beklemeden yü
 
 1. [x] Worktree kurulumu: bağımlılık komutları ve seçilen `.env` dosyaları
 2. [x] Bu belge
-3. [x] Dumen.exe tek pencerede tam arayüzü (React) WebView2 ile açar. Eski WPF ekranları `--classic` ile kalır.
+3. [x] ViberDesktop.exe tek pencerede tam arayüzü (React) WebView2 ile açar. Eski WPF ekranları `--classic` ile kalır.
 4. [x] Claude: web araçları, MCP, görsel, düşünme, efor, yapılacaklar listesi, soru, plan, yönlendirme
-5. [x] Codex: oturum izni, canlı yönlendirme, görsel, MCP, web araması, yapılacaklar listesi. Kota 28 Aralık 03:56’da açık bulundu, hepsi gerçek modelle denendi.
+5. [x] Codex: oturum izni, canlı yönlendirme, görsel, MCP, web araması, yapılacaklar listesi. Hepsi gerçek modelle denendi.
 6. [x] Antigravity: `agy`'yi kendiliğinden bulma, plan ve efor, görsel, MCP, oturum izni, hazır tarayıcı (üç sağlayıcıda)
 7. [x] Orkestratör/worker (aşağıdaki tasarım)
 8. [x] Terminal, projeye aktarma, commit, push ve PR
@@ -30,9 +30,25 @@ Kullanıcı uyuyor ve "devam et" yazamaz. Adımlar sırayla, onay beklemeden yü
 
 Notlar:
 
-- Gerçek denemeler kısa tutulur. Gemini’nin haftalık kotası 28 Aralık 03:56’da %52 kalmıştı.
-- `agy` 1.6.4 `%LOCALAPPDATA%\agy\bin` altında kurulu, PATH'te değil. Gemini haftalık kotası 01:17'de %99 boştu.
-- Claude Code 2.1.316, Codex CLI 0.164.0, Claude planı Pro. Gerçek Claude denemeleri Haiku ile ve kısa yapılır.
+- Gerçek denemeler kısa tutulur.
+- `agy` 1.6.4 `%LOCALAPPDATA%\agy\bin` altında kurulu, PATH'te değil.
+- Claude Code 2.1.316, Codex CLI 0.164.0. Gerçek Claude denemeleri Haiku ile ve kısa yapılır.
+
+## Rakiplerin güçlü yönleri (28 Aralık)
+
+Karşılaştırmada öne çıkan dört ürünün güçlü yönleri tek yerde toplandı. Ayrıntılar ADR-032 ile ADR-040 arasında.
+
+| Kaynak         | Onlarda                                                  | Viber Desktop'ta                                                                                    |
+| -------------- | -------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| WrongStack     | Koda bağlı hafıza                                        | [x] Not tanıma bağlanır, kod değişince modele uyarı gider, kullanıcı onaylar veya siler             |
+| WrongStack     | Yedek model zinciri                                      | [x] Sıra ayarlardan seçilir, kota bitince konuşma ve dosyalarla devredilir                          |
+| WrongStack     | "Bitti" demeden doğrulama                                | [x] Projenin kontrolleri tur bitmeden çalışır, 3 düzeltme hakkı                                     |
+| Codex          | Windows sandbox                                          | [x] Aynı koruma Claude ve Gemini komutlarında da çalışır                                            |
+| Codex          | Hız                                                      | [x] Araç mesajlar arasında açık kalır. İlk mesajın açılış süresi sürüyor                            |
+| Claude Desktop | PR hatalarını kendiliğinden düzeltme                     | [x] Kontroller, inceleme yorumları ve sınırlar. Gerçek bir PR ile denenmedi                         |
+| Claude Desktop | Satır yorumu                                             | [x] Birden çok satır, alıntılı kod, satırında duran taslaklar                                       |
+| Claude Desktop | Oturumlar arası çalışma                                  | [x] `viber_desktop_tasks` araçları                                                                  |
+| Antigravity    | Planlayıcı/uygulayıcı ikilisi, doğrulayıcılı ajan takımı | [x] Üç hazır ekip. Doğrulayıcı farklı bir firmanın modelidir ve birleştirme kuralı araçta uygulanır |
 
 ## Orkestratör ve worker
 
@@ -44,7 +60,7 @@ Worker'lar orkestratörün altında durumlarıyla listelenir ve tıklanınca ken
 
 ### Nasıl çalışır
 
-1. Orkestratör sıradan bir Dümen görevidir. Fazladan küçük bir araç seti alır (yerel MCP sunucusu):
+1. Orkestratör sıradan bir Viber Desktop görevidir. Fazladan küçük bir araç seti alır (yerel MCP sunucusu):
    `list_team`, `start_worker`, `wait_workers`, `message_worker`, `worker_result`, `merge_worker`, `stop_worker`.
 2. Araçlar daemon'daki yerel HTTP MCP adresinden (`/mcp/team`) gelir. Üç CLI da bu adrese yalnızca o göreve ait bir
    anahtarla bağlanır.
@@ -71,19 +87,19 @@ Worker'lar orkestratörün altında durumlarıyla listelenir ve tıklanınca ken
 ## WrongStack karşılaştırması
 
 [WrongStack](https://github.com/WrongStack/WrongStack) (MIT) kendi ajanını yazan bir araç. Claude aboneliğiyle
-giriş yok; Antigravity için Google'ın belgelenmemiş uç noktasını kullanıyor. Dümen resmî CLI'ları kullanıcının
+giriş yok; Antigravity için Google'ın belgelenmemiş uç noktasını kullanıyor. Viber Desktop resmî CLI'ları kullanıcının
 kendi abonelikleriyle çalıştırdığı için bu konuda daha güvenli yerde.
 
-| WrongStack'te var                                        | Dümen'de                                | Karar            |
+| WrongStack'te var                                        | Viber Desktop'ta                        | Karar            |
 | -------------------------------------------------------- | --------------------------------------- | ---------------- |
-| Rol/faz başına model ve yedek zinciri                    | Yönlendirme var, yedek zinciri yok      | Ekipten sonra    |
+| Rol/faz başına model ve yedek zinciri                    | Var, kota bitince sırayla               | Var              |
 | Director ve uzman worker'lar                             | Ekip: her model orkestratör veya worker | Var              |
-| Biten iş "İnceleme"ye düşer, doğrulama geçmeden kapanmaz | Pipeline'da kısmen                      | Sonra            |
+| Biten iş "İnceleme"ye düşer, doğrulama geçmeden kapanmaz | Var, projenin kontrol komutlarıyla      | Var              |
 | Deneme/süre/maliyet sınırlı hedefler                     | Pipeline bütçesi var                    | Sonra            |
 | Başka sağlayıcıdan bağımsız doğrulayıcı                  | Çapraz inceleme var                     | Var              |
-| Dosya ve commit'e bağlı ortak hafıza                     | Ortak hafıza var, bağ yok               | Sonra            |
+| Dosya ve commit'e bağlı ortak hafıza                     | Var, dosya veya tanıma bağlı            | Var              |
 | Zamanlanmış otomasyon, uzak panel                        | Otomasyon var, uzak panel yok           | Uzak panel sonra |
 
 ## Bu geceden sonraya kalanlar
 
-Onaysız çalışma modu (kullanıcı kararı gerekir), telefondan erişim, otomatik yedek model, Gemini/Codex için canlı değerlendirici, wiki.
+Telefondan erişim, izlenebilen canlı tarayıcı, PR çakışmalarının kendiliğinden çözülmesi, Windows 11'de gerçek deneme, Gemini/Codex için canlı değerlendirici, wiki.

@@ -1,8 +1,8 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import type { AdapterSink } from '@dumen/adapter-sdk';
-import type { ApprovalRequest, Item, Thread } from '@dumen/contracts';
-import { transcript } from '@dumen/core';
+import type { AdapterSink } from '@viber-desktop/adapter-sdk';
+import type { ApprovalRequest, Item, Thread } from '@viber-desktop/contracts';
+import { transcript } from '@viber-desktop/core';
 import { expect, it, vi } from 'vitest';
 import { shortPaths } from '../src/adapter-host.js';
 import { placeFiles } from '../src/uploads.js';
@@ -201,7 +201,10 @@ it('sends a command as written and lists commands only for a reviewed project', 
 it('copies attached files into the task, tells the model and keeps them out of the result', async () => {
   const seen: string[] = [];
   const run = async (_: unknown, opts: { cwd: string }, text: string) => {
-    seen.push(text, readFileSync(join(opts.cwd, '.dumen-artifacts/files/rapor.csv'), 'utf8'));
+    seen.push(
+      text,
+      readFileSync(join(opts.cwd, '.viber-desktop-artifacts/files/rapor.csv'), 'utf8'),
+    );
     writeFileSync(join(opts.cwd, 'new.txt'), 'x');
   };
   const { call, daemon, project, settled } = await open([new ScriptedAdapter(run, run)]);
@@ -220,7 +223,7 @@ it('copies attached files into the task, tells the model and keeps them out of t
     input: { text: 'Read it', files: [{ uploadId, name: 'rapor.csv' }] },
   });
   const { items, thread } = await settled(id);
-  expect(seen[0]).toContain('- .dumen-artifacts/files/rapor.csv');
+  expect(seen[0]).toContain('- .viber-desktop-artifacts/files/rapor.csv');
   expect(seen[0]?.endsWith('Read it')).toBe(true);
   expect(seen[1]).toBe('a;b');
   expect(items[0]).toMatchObject({ type: 'user_message', files: ['rapor.csv'] });
@@ -230,7 +233,9 @@ it('copies attached files into the task, tells the model and keeps them out of t
   const copy = await call<Thread>('thread.fork', { threadId: id });
   await call('turn.start', { threadId: copy.id, input: { text: 'Again' } });
   await settled(copy.id);
-  expect(seen[2]).toContain('User: Read it [Attached in .dumen-artifacts/files: rapor.csv]');
+  expect(seen[2]).toContain(
+    'User: Read it [Attached in .viber-desktop-artifacts/files: rapor.csv]',
+  );
   expect(seen[3]).toBe('a;b');
   // A file over the limit is refused instead of being cut.
   expect((await upload(new Uint8Array(21 * 1024 * 1024))).status).toBe(413);
@@ -248,10 +253,10 @@ it('gives attached files safe names and never overwrites a different one', () =>
     placeFiles(uploads, root, [{ uploadId: add(uploadId, text), name }]);
   mkdirSync(join(root, 'src'));
   expect(placeFiles(uploads, root)).toBe('');
-  expect(existsSync(join(root, '.dumen-artifacts'))).toBe(false);
-  expect(place('a', '..\\..\\x?.txt', '1')).toContain('- .dumen-artifacts/files/x_.txt\n');
-  expect(place('b', 'x_.txt', '2')).toContain('- .dumen-artifacts/files/x_-2.txt\n');
-  expect(place('c', 'x_.txt', '1')).toContain('- .dumen-artifacts/files/x_.txt\n');
-  expect(readFileSync(join(root, '.dumen-artifacts/files/x_.txt'), 'utf8')).toBe('1');
-  expect(readFileSync(join(root, '.dumen-artifacts/.gitignore'), 'utf8')).toBe('*\n');
+  expect(existsSync(join(root, '.viber-desktop-artifacts'))).toBe(false);
+  expect(place('a', '..\\..\\x?.txt', '1')).toContain('- .viber-desktop-artifacts/files/x_.txt\n');
+  expect(place('b', 'x_.txt', '2')).toContain('- .viber-desktop-artifacts/files/x_-2.txt\n');
+  expect(place('c', 'x_.txt', '1')).toContain('- .viber-desktop-artifacts/files/x_.txt\n');
+  expect(readFileSync(join(root, '.viber-desktop-artifacts/files/x_.txt'), 'utf8')).toBe('1');
+  expect(readFileSync(join(root, '.viber-desktop-artifacts/.gitignore'), 'utf8')).toBe('*\n');
 });

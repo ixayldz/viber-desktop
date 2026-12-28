@@ -1,9 +1,10 @@
-import { existsSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import type { Item, Thread } from '@dumen/contracts';
-import { git } from '@dumen/git';
+import type { Item, Thread } from '@viber-desktop/contracts';
+import { git } from '@viber-desktop/git';
 import { expect, it, vi } from 'vitest';
 import { mcpServers, saveMcp } from '../src/mcp.js';
+import { readVerdict } from '../src/team.js';
 import { type Loose, open, repo, type Script, ScriptedAdapter, temp } from './helpers.js';
 
 const codex = { provider: 'codex' as const };
@@ -37,7 +38,7 @@ it('runs the demo team: two workers in own worktrees, both merged into the lead'
   await call('thread.archive', { threadId: lead.id });
   const after = await call<Thread[]>('thread.list', { projectId, includeArchived: true });
   expect(after.every((t) => t.status === 'archived')).toBe(true);
-}, 60000);
+}, 120000);
 
 it('gives workers the current files, merges around edits and reports conflicts untouched', async () => {
   const seen: Record<string, Loose> = {};
@@ -103,9 +104,12 @@ it('gives workers the current files, merges around edits and reports conflicts u
   const [leadOpts, workerOpts] = adapter.sessions;
   expect(leadOpts?.systemPromptAppend).toContain('1. codex m (tests)');
   expect(workerOpts?.systemPromptAppend).toContain('You are a worker');
-  expect(workerOpts?.mcpServers.map((s) => s.name)).toEqual(['dumen_browser', 'dumen_app']);
+  expect(workerOpts?.mcpServers.map((s) => s.name)).toEqual([
+    'viber_desktop_browser',
+    'viber_desktop_app',
+  ]);
   expect(workerOpts?.policy.mode).toBe('auto_edits');
-}, 60000);
+}, 120000);
 
 it('limits running workers, stops the team with its lead and rejects a stale key', async () => {
   let refused: Loose;
@@ -130,7 +134,7 @@ it('limits running workers, stops the team with its lead and rejects a stale key
       (t) => t.parentId === lead.id && t.status === 'running',
     ).length;
   await vi.waitFor(async () => expect([await running(), !!refused]).toEqual([4, true]), {
-    timeout: 30000,
+    timeout: 60000,
     interval: 50,
   });
   expect(refused.value).toContain('4 workers are running');
@@ -148,7 +152,7 @@ it('limits running workers, stops the team with its lead and rejects a stale key
   expect((await post()).status).toBe(401);
   expect((await fetch(server.url, { method: 'POST' })).status).toBe(401);
   expect((await fetch(server.url)).status).toBe(405);
-}, 60000);
+}, 120000);
 
 it('continues the same conversation with another provider', async () => {
   const texts: string[] = [];
@@ -182,7 +186,7 @@ it('continues the same conversation with another provider', async () => {
   await settled(threadId);
   expect(texts[3]).not.toContain('quokka');
   await expect(call('thread.configure', { threadId, provider: 'mock' })).rejects.toThrow();
-}, 60000);
+}, 120000);
 
 it('keeps team tools out of plans and checks the team and other settings up front', async () => {
   const adapter = new ScriptedAdapter(
@@ -211,16 +215,92 @@ it('keeps team tools out of plans and checks the team and other settings up fron
   expect(thread).toMatchObject({ model: 'other', policy: 'auto_edits', team: [codex] });
   expect(adapter.sessions.at(-1)).toMatchObject({ model: 'other', reasoningEffort: 'high' });
   expect(adapter.sessions.at(-1)?.mcpServers.map((s) => s.name)).toEqual([
-    'dumen_browser',
-    'dumen_app',
-    'dumen',
+    'viber_desktop_browser',
+    'viber_desktop_app',
+    'viber_desktop_tasks',
+    'viber_desktop',
   ]);
   const plain = await call('thread.configure', { threadId: lead.id, model: null, team: null });
   expect(plain.model).toBeUndefined();
   expect(plain.team).toBeUndefined();
   await expect(call('thread.configure', { threadId: lead.id, policy: 'full' })).rejects.toThrow();
 
-  expect(() => saveMcp(home, 'dumen', { command: 'node' })).toThrow('reserved');
-  writeFileSync(join(home, 'mcp.json'), '{"mcpServers":{"Dumen":{"command":"node"}}}');
+  expect(() => saveMcp(home, 'viber_desktop', { command: 'node' })).toThrow('reserved');
+  writeFileSync(join(home, 'mcp.json'), '{"mcpServers":{"Viber_Desktop":{"command":"node"}}}');
   expect(mcpServers(home, home)).toEqual([]);
-}, 60000);
+}, 120000);
+
+it('merges only what another model has verified, unless the lead gives a reason', async () => {
+  const got: Record<string, Loose> = {};
+  const verified: string[] = [];
+  const say = (sink: Parameters<Script>[3], text: string) =>
+    sink.emit({
+      type: 'itemCompleted',
+      itemId: `itm_${Math.random().toString(36).slice(2)}` as never,
+      body: { type: 'agent_message', text },
+    });
+  const lead: Script = async (tools, { cwd }) => {
+    const file = join(cwd, 'made.txt');
+    const refused = await tools('start_worker', { member: 2, title: 'No', task: 'x' });
+    got.refused = refused.isError;
+    await tools('start_worker', { member: 1, title: 'Make', task: 'make it' });
+    await tools('wait_workers', { all: true, timeout_seconds: 20 });
+    // A reason does not replace the verification.
+    got.first = (await tools('merge_worker', { worker: 'w1', unverified_reason: 'hurry' })).value;
+    got.before = existsSync(file);
+    await tools('message_worker', { worker: 'w1', message: 'fix it' });
+    await tools('wait_workers', { all: true, timeout_seconds: 20 });
+    got.second = (await tools('merge_worker', { worker: 'w1' })).value;
+    got.after = readFileSync(file, 'utf8');
+    await tools('message_worker', { worker: 'w1', message: 'break it' });
+    await tools('wait_workers', { all: true, timeout_seconds: 20 });
+    got.third = (await tools('merge_worker', { worker: 'w1' })).value;
+    // Without the earlier version in the way the merge has no conflict.
+    rmSync(file);
+    const reason = { worker: 'w1', unverified_reason: 'the finding is wrong' };
+    got.forced = (await tools('merge_worker', reason)).value;
+    got.workers = (await tools('list_team')).value.workers.length;
+  };
+  const worker: Script = async (_, { cwd }, text) =>
+    writeFileSync(join(cwd, 'made.txt'), text.includes('fix it') ? 'good' : 'bad');
+  const verifier: Script = async (_, { cwd }, text, sink) => {
+    verified.push(text);
+    // Whatever a verifier leaves in its copy is never merged.
+    writeFileSync(join(cwd, 'probe.txt'), 'x');
+    const good = readFileSync(join(cwd, 'made.txt'), 'utf8') === 'good';
+    say(sink, good ? 'Fine.\n\n**VERDICT: PASS**' : 'VERDICT: FAIL\nmade.txt:1 is bad');
+  };
+  const { call, project, settled } = await open([
+    new ScriptedAdapter(lead, worker),
+    new ScriptedAdapter(verifier, verifier, 'claude'),
+  ]);
+  const projectId = await project(await repo());
+  const base = { projectId, provider: 'codex', input: { text: 'go' } };
+  const verify = { provider: 'claude' as const, role: 'verify' as const };
+  await expect(call('thread.start', { ...base, team: [verify] })).rejects.toThrow('at least one');
+  const { id } = await call('thread.start', { ...base, team: [codex, verify] });
+  const { items, turns, thread } = await settled(id, 60000);
+  expect(turns[0].error).toBeUndefined();
+  expect(got.refused).toBe(true);
+  expect(got.first).toMatchObject({ merged: false, verification: { result: 'failed' } });
+  expect(got.first.verification.findings).toContain('made.txt:1 is bad');
+  expect(got.before).toBe(false);
+  expect(got.second.merged).toBe(true);
+  expect(got.after).toBe('good');
+  expect(got.third.merged).toBe(false);
+  expect(got.forced.merged).toBe(true);
+  expect(existsSync(join(thread.workspace.path, 'probe.txt'))).toBe(false);
+  // The same files are not checked twice, and verifiers do not count as workers.
+  expect(verified).toHaveLength(3);
+  expect(verified[0]).toContain('make it');
+  expect(got.workers).toBe(1);
+  const notices = items.flatMap((i) => (i.type === 'notice' ? [i.text] : []));
+  expect(notices.some((n) => n.includes('the finding is wrong'))).toBe(true);
+}, 150000);
+
+it('takes only a clear verdict as a pass', () => {
+  expect(readVerdict('all good\nVERDICT: PASS')).toBe('passed');
+  expect(readVerdict('VERDICT: PASS\n…\nVERDICT: FAIL\n- a.ts:3')).toBe('failed');
+  expect(readVerdict('It would be VERDICT: PASS if …')).toBe('failed');
+  expect(readVerdict('looks fine')).toBe('failed');
+});

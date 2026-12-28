@@ -6,11 +6,11 @@ import { type BetterSQLite3Database, drizzle } from 'drizzle-orm/better-sqlite3'
 import { migrate } from 'drizzle-orm/better-sqlite3/migrator';
 import * as schema from './schema.js';
 
-export type DumenDatabase = BetterSQLite3Database<typeof schema>;
+export type ViberDatabase = BetterSQLite3Database<typeof schema>;
 
 export interface OpenedDatabase {
   sqlite: Database.Database;
-  db: DumenDatabase;
+  db: ViberDatabase;
   close: () => void;
 }
 

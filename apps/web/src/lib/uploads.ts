@@ -1,4 +1,4 @@
-import type { UploadId } from '@dumen/contracts';
+import type { UploadId } from '@viber-desktop/contracts';
 import { useAppStore } from '../store/app-store';
 
 export const imageTypes = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'];

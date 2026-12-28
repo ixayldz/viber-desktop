@@ -84,13 +84,13 @@ Mevcut dosya farkı, checkpoint ile aynı geçici indeks ve dışlama kuralları
 
 ## ADR-016 · Claude için onaylı komutlar
 
-Claude Code 2.1.316 ile `can_use_tool` akışı gerçek oturumda doğrulandı. Bash yalnızca yazma izni olan turlarda açılır ve `--restricted` korunur. Oturum iznini CLI'ın kural önerileri yerine Dümen tutar. Böylece her çağrı aynı politika denetiminden geçer. İzin birebir aynı komut ve dizinle veya aynı dosyayla sınırlıdır. Bileşik komutlar hatırlanmaz.
+Claude Code 2.1.316 ile `can_use_tool` akışı gerçek oturumda doğrulandı. Bash yalnızca yazma izni olan turlarda açılır ve `--restricted` korunur. Oturum iznini CLI'ın kural önerileri yerine Viber Desktop tutar. Böylece her çağrı aynı politika denetiminden geçer. İzin birebir aynı komut ve dizinle veya aynı dosyayla sınırlıdır. Bileşik komutlar hatırlanmaz.
 
 Komut dizini her çağrıda sabitlenir, çünkü önceki bir `cd` onay kartındaki dizini yanlış gösterebilirdi. Arka plan komutları kapatıldı, çünkü CLI turla birlikte kapanır. Windows yalnızca ana süreci sonlandırdığı için durdurma işlemi `taskkill /T` kullanır. Diğer sistemlerde ayrı süreç grubu sonlandırılır. Bu değişiklik Codex ve Antigravity süreçlerini de kapsar.
 
 Yerleşik ret kuralları kök dizin silme, korumalı dala zorla gönderim ve anahtar dosyalarını kapsar. Metin eşlemesi olduğu için güvenlik sınırı sayılmaz. Alternatif olarak bütün Bash çağrıları için CLI'a `ask` kuralı verilebilirdi. `ls` gibi komutlarda gereksiz onay doğuracağı için seçilmedi.
 
-**Güncelleme (ADR-026):** `--restricted` kaldırıldı, bütün Bash çağrıları için `ask` kuralı verildi. Salt okunur komutlar artık Dümen'in kendi kuralıyla sorulmadan geçiyor.
+**Güncelleme (ADR-026):** `--restricted` kaldırıldı, bütün Bash çağrıları için `ask` kuralı verildi. Salt okunur komutlar artık Viber Desktop'un kendi kuralıyla sorulmadan geçiyor.
 
 ## Windows masaüstü istemcisi (ADR-018 ile güncellendi)
 
@@ -98,17 +98,17 @@ Windows x64 ana dağıtım hedefidir. PRD'deki Electron önerisinin yerini .NET 
 
 ## 2026-12-28 · ADR-017 · Yeni görev dizinini hazırlama
 
-Kurulum komutları ve kopyalanacak dosyalar projedeki `.dumen/config.jsonc` içindedir ve güven parmak izine dahildir. Dosya değişirse güven yeniden istenir. Yalnızca Git'in yok saydığı dosyalar kopyalanır, bağlantılar izlenmez. Kopyalanan `.env` dosyasını model okuyabilir; ekran bunu söyler. `env.passthrough` yalnızca kurulum komutlarına uygulanır, modellere uygulanmaz.
+Kurulum komutları ve kopyalanacak dosyalar projedeki `.viber-desktop/config.jsonc` içindedir ve güven parmak izine dahildir. Dosya değişirse güven yeniden istenir. Yalnızca Git'in yok saydığı dosyalar kopyalanır, bağlantılar izlenmez. Kopyalanan `.env` dosyasını model okuyabilir; ekran bunu söyler. `env.passthrough` yalnızca kurulum komutlarına uygulanır, modellere uygulanmaz.
 
 Başlangıç noktası verilmezse görev projenin o anki hâlinden başlar. Commit edilmemiş dosyalar geçici indeksle "Uncommitted project changes" commit'ine alınır, kullanıcının dalı ve indeksi değişmez. PRD §11.1 HEAD'den başlamayı öngörüyordu. Bu depoda HEAD'de 95, klasörde 256 dosya vardı, yani model eski kodu görecekti. Bu yüzden sapıldı. Dal push edilirse bu commit de gider; form bunu gösterir.
 
 ## 2026-12-28 · ADR-018 · Tek arayüz: WebView2 içinde React
 
-`Dumen.exe` motoru başlatır ve React arayüzünü WebView2 penceresinde açar. Her özelliği iki kez yazmamak için WPF ekranları donduruldu; `--classic` ile açılır. Dış bağlantılar varsayılan tarayıcıda açılır. Electron'a göre paket küçük kalır (yaklaşık 8 MB ZIP), karşılığında Windows'a bağlıdır.
+`ViberDesktop.exe` motoru başlatır ve React arayüzünü WebView2 penceresinde açar. Her özelliği iki kez yazmamak için WPF ekranları donduruldu; `--classic` ile açılır. Dış bağlantılar varsayılan tarayıcıda açılır. Electron'a göre paket küçük kalır (yaklaşık 8 MB ZIP), karşılığında Windows'a bağlıdır.
 
 ## 2026-12-28 · ADR-019 · Araçlar ve ortak MCP listesi
 
-MCP sunucuları `~/.dumen/mcp.json` dosyasında bir kez tanımlanır ve üç sağlayıcıya da verilir. Projedeki `.mcp.json` ve `.dumen/mcp.json` güven denetiminden sonra okunur. Sağlayıcının kendi yapılandırması değişmez. Gizli değerler arayüze gönderilmez, yalnızca adları görünür. Claude ve Gemini ağ kısıtını uygulayamadığı için ağ onlarda açık gösterilir. Codex'te varsayılan kapalıdır.
+MCP sunucuları `~/.viber-desktop/mcp.json` dosyasında bir kez tanımlanır ve üç sağlayıcıya da verilir. Projedeki `.mcp.json` ve `.viber-desktop/mcp.json` güven denetiminden sonra okunur. Sağlayıcının kendi yapılandırması değişmez. Gizli değerler arayüze gönderilmez, yalnızca adları görünür. Claude ve Gemini ağ kısıtını uygulayamadığı için ağ onlarda açık gösterilir. Codex'te varsayılan kapalıdır.
 
 ## 2026-12-28 · ADR-020 · Orkestratör ve worker
 
@@ -124,7 +124,7 @@ Terminal, commit, push ve PR `admin` kapsamı ister; terminal `control` ile aç�
 
 ## 2026-12-28 · ADR-023 · Zamanlanmış görevler
 
-Zamanlama `croner` ile hesaplanır, 15 saniyelik tek bir denetim döngüsü çalıştırır. Aynı döngü uyku sonrası kaçırılan işi de yakalar: yalnızca en son kaçırılan zaman, 12 saati geçmediyse. Önceki çalışma sürüyorsa yenisi atlanır. Model `DUMEN_NOOP` yazar ve dosya değişmemişse görev arşivlenir. İki koşul birlikte aranır, çünkü modelin sözü tek başına kanıt değildir. İşletim sistemi servisi kurulmaz; Dümen açık olmalıdır.
+Zamanlama `croner` ile hesaplanır, 15 saniyelik tek bir denetim döngüsü çalıştırır. Aynı döngü uyku sonrası kaçırılan işi de yakalar: yalnızca en son kaçırılan zaman, 12 saati geçmediyse. Önceki çalışma sürüyorsa yenisi atlanır. Model `VIBER_DESKTOP_NOOP` yazar ve dosya değişmemişse görev arşivlenir. İki koşul birlikte aranır, çünkü modelin sözü tek başına kanıt değildir. İşletim sistemi servisi kurulmaz; Viber Desktop açık olmalıdır.
 
 ## 2026-12-28 · ADR-024 · Kota görünümü
 
@@ -132,15 +132,15 @@ Kota sağlayıcının kendi aracından okunur: Codex `account/rateLimits/read`, 
 
 ## 2026-12-28 · ADR-025 · Kalıcı izin kuralları
 
-Kullanıcının kuralları `~/.dumen/policy.jsonc` dosyasında durur, her kural isteğe bağlı bir proje yolu taşır. "Bu projede hep izin ver" depoya yazmaz, çünkü depoya yazılan bir izin başkasının bilgisayarında da geçerli olurdu. Projenin getirdiği `.dumen/policy.jsonc` yalnızca güven onayından geçen baytlardan okunur ve güven penceresi izin verdiği komutları gösterir. İki dosya da `deny` > `ask` > `allow` sırasıyla birlikte değerlendirilir.
+Kullanıcının kuralları `~/.viber-desktop/policy.jsonc` dosyasında durur, her kural isteğe bağlı bir proje yolu taşır. "Bu projede hep izin ver" depoya yazmaz, çünkü depoya yazılan bir izin başkasının bilgisayarında da geçerli olurdu. Projenin getirdiği `.viber-desktop/policy.jsonc` yalnızca güven onayından geçen baytlardan okunur ve güven penceresi izin verdiği komutları gösterir. İki dosya da `deny` > `ask` > `allow` sırasıyla birlikte değerlendirilir.
 
 Bileşik komut parçalarına ayrılır ve her parçanın izinli olması gerekir. Aynı metin Bash, PowerShell veya cmd'de çalışabildiği için yalnızca üçünün de aynı okuduğu yazım kabul edilir; değişken, alt komut, yönlendirme ve belirsiz tırnak içeren her şey sorulur. PRD'deki `shell-quote` bu ayrımı yapmadığı için kullanılmadı. Kişisel dosya okunamazsa hiçbir kural uygulanmaz ve her istek sorulur, çünkü neyin yasaklandığı bilinemez. Kurallar anahtar dosyalarına, `.git` ve `.env` dosyalarına veya görev dizininin dışına izin veremez.
 
 ## 2026-12-28 · ADR-026 · Sağlayıcının kendi notları, becerileri ve komutları
 
-Claude `--restricted` ile çalışınca `CLAUDE.md`, beceriler, komutlar ve alt ajanlar da yüklenmiyordu. Bu seçenek kaldırıldı. Yerine `--settings` ile `Bash`, `WebFetch`, `mcp__*` ve (her adımda sor modunda) dosya araçları için `ask` kuralı verilir. `ask` kuralı bütün izin kurallarından ve modlardan önce gelir. Hook'lar, becerilerin içindeki otomatik kabuk komutları, `bypassPermissions` ve CLI'ın kendi hafızası kapatılır. Gerçek CLI ile denendi: hook çalışmadı, `bypassPermissions` isteyen alt ajan ve `allowed-tools: Bash(*)` taşıyan komut Dümen'e sordu.
+Claude `--restricted` ile çalışınca `CLAUDE.md`, beceriler, komutlar ve alt ajanlar da yüklenmiyordu. Bu seçenek kaldırıldı. Yerine `--settings` ile `Bash`, `WebFetch`, `mcp__*` ve (her adımda sor modunda) dosya araçları için `ask` kuralı verilir. `ask` kuralı bütün izin kurallarından ve modlardan önce gelir. Hook'lar, becerilerin içindeki otomatik kabuk komutları, `bypassPermissions` ve CLI'ın kendi hafızası kapatılır. Gerçek CLI ile denendi: hook çalışmadı, `bypassPermissions` isteyen alt ajan ve `allowed-tools: Bash(*)` taşıyan komut Viber Desktop'a sordu.
 
-Komut listesi sağlayıcının aracından okunur (`initialize`, `skills/list`, `available_commands_update`) ve yalnızca güvenilen projede istenir. Komut ancak mesajın başında tanındığı için Dümen'in eklediği bağlam ayrı bir blokta önden gönderilir. `CLAUDE.md` Codex'e `project_doc_fallback_filenames`, Gemini'ye sistem istemi eki olarak verilir.
+Komut listesi sağlayıcının aracından okunur (`initialize`, `skills/list`, `available_commands_update`) ve yalnızca güvenilen projede istenir. Komut ancak mesajın başında tanındığı için Viber Desktop'un eklediği bağlam ayrı bir blokta önden gönderilir. `CLAUDE.md` Codex'e `project_doc_fallback_filenames`, Gemini'ye sistem istemi eki olarak verilir.
 
 ## 2026-12-28 · ADR-027 · Sorular ve hata metinleri
 
@@ -148,32 +148,90 @@ Gemini ve MCP sunucuları soruları form (elicitation) olarak gönderir. Bunlar 
 
 ## 2026-12-28 · ADR-028 · Hazır tarayıcı
 
-Codex Desktop, Antigravity ve Claude Desktop modele tarayıcı verir; Dümen'de bu yalnızca kullanıcı bir MCP sunucusu eklerse vardı. Paketteki Playwright `playwright mcp` komutunu içerdiği için ek indirme olmadan üç sağlayıcıya aynı `dumen_browser` sunucusu verilir. Windows'ta kurulu Edge, her turda boş bir profille ve penceresiz açılır; kullanıcının oturumları görülmez.
+Codex Desktop, Antigravity ve Claude Desktop modele tarayıcı verir; Viber Desktop'ta bu yalnızca kullanıcı bir MCP sunucusu eklerse vardı. Paketteki Playwright `playwright mcp` komutunu içerdiği için ek indirme olmadan üç sağlayıcıya aynı `viber_desktop_browser` sunucusu verilir. Windows'ta kurulu Edge, her turda boş bir profille ve penceresiz açılır; kullanıcının oturumları görülmez.
 
 - Sunucu adı ayrılmıştır. Proje dosyası bu adı kullanamaz, kullanıcı yalnızca kapatabilir. Ad ayrılmasaydı onaysız geçen araçlar başka bir programa ait olabilirdi.
 - Bu bilgisayardaki adresleri açmak, sayfayı okumak ve ekran görüntüsü sormadan geçer. Başka siteye gitmek ağ erişimi sayılır ve sitenin adıyla sorulur. Tıklama, yazma ve sayfada kod çalıştırma sorulur. `browser_run_code_unsafe` sayfa dışında kod çalıştırdığı için hep reddedilir.
 - Görevde ağ kapalıysa tarayıcı ölü bir vekil sunucuyla açılır; yerel sayfa dışındaki hiçbir istek çıkamaz. Ağ açıkken yerel bir sayfanın kendi kodu dışarıya istek gönderebilir.
 - Pipeline aşamaları, gözden geçirenler ve salt okunur görevler tarayıcı almaz.
 
-Araçların döndürdüğü görseller yüklenen görsellerle aynı yerde saklanır ve sohbette gösterilir. Gemini görseli kendi klasörüne yazıp yalnızca adresini bildirir; Dümen yalnızca o klasördeki görselleri okur.
+Araçların döndürdüğü görseller yüklenen görsellerle aynı yerde saklanır ve sohbette gösterilir. Gemini görseli kendi klasörüne yazıp yalnızca adresini bildirir; Viber Desktop yalnızca o klasördeki görselleri okur.
 
 ## 2026-12-28 · ADR-029 · Görevin uygulaması
 
-Sağlayıcı araçları tur sonunda kapandığı için modelin başlattığı geliştirme sunucusu da kapanıyordu. Artık her görevin bir uygulaması vardır ve onu daemon çalıştırır. Model `dumen_app` araçlarını (`start_app`, `app_output`, `stop_app`), kullanıcı Önizleme sekmesini kullanır; ikisi aynı süreci görür.
+Sağlayıcı araçları tur sonunda kapandığı için modelin başlattığı geliştirme sunucusu da kapanıyordu. Artık her görevin bir uygulaması vardır ve onu daemon çalıştırır. Model `viber_desktop_app` araçlarını (`start_app`, `app_output`, `stop_app`), kullanıcı Önizleme sekmesini kullanır; ikisi aynı süreci görür.
 
 `start_app` izin sırasında sıradan bir komuta çevrilir. Böylece engeller, kurallar ve "Bu projede hep izin ver" aynen geçerlidir ve kullanıcı aracın adını değil komutu görür. Okuma ve durdurma sorulmaz, çünkü yalnızca bu uygulamayı etkiler. Araç anahtarı görev çalışırken geçerlidir.
 
-Uygulama görev dizininde, gizli ortam değişkenleri çıkarılmış olarak çalışır. Görev arşivlenince veya Dümen kapanınca bütün alt süreçleriyle durur. Adres çıktıdan okunur; bulunamazsa 20 saniye sonra uygulama çalışmaya devam eder ve araç o ana kadarki çıktıyı döndürür. Ekip araçlarıyla ortak MCP kodu `tool-server.ts` içindedir.
+Uygulama görev dizininde, gizli ortam değişkenleri çıkarılmış olarak çalışır. Görev arşivlenince veya Viber Desktop kapanınca bütün alt süreçleriyle durur. Adres çıktıdan okunur; bulunamazsa 20 saniye sonra uygulama çalışmaya devam eder ve araç o ana kadarki çıktıyı döndürür. Ekip araçlarıyla ortak MCP kodu `tool-server.ts` içindedir.
 
 ## 2026-12-28 · ADR-030 · Eklenen dosyalar
 
-Görseller modele doğrudan verilir. Diğer dosyalar görev dizinindeki `.dumen-artifacts/files/` altına kopyalanır ve yolu mesajın önünde bildirilir, çünkü üç sağlayıcının ortak yeteneği çalışma dizinindeki dosyayı okumaktır. Bu klasör kendini Git'ten gizler; commit'e ve projeye aktarılan değişikliklere girmez. Aynı adlı farklı dosyanın üzerine yazılmaz. Sınırı aşan yükleme kesilmez, reddedilir.
+Görseller modele doğrudan verilir. Diğer dosyalar görev dizinindeki `.viber-desktop-artifacts/files/` altına kopyalanır ve yolu mesajın önünde bildirilir, çünkü üç sağlayıcının ortak yeteneği çalışma dizinindeki dosyayı okumaktır. Bu klasör kendini Git'ten gizler; commit'e ve projeye aktarılan değişikliklere girmez. Aynı adlı farklı dosyanın üzerine yazılmaz. Sınırı aşan yükleme kesilmez, reddedilir.
 
 ## 2026-12-28 · ADR-031 · Codex ve Gemini farklarının kapatılması
 
 - Codex her komutu bir kabuk çağrısına sararak bildirir. Bağdaştırıcı sarmalı çözer, çünkü izin kuralları ve kullanıcı asıl komutu görmelidir. Bilinmeyen bir seçenek içeren çağrı çözülmez, olduğu gibi gösterilir.
 - Codex MCP onayında araç adını yalnızca soru metninde verir. Ad oradan okunur; yoksa tarayıcı ve uygulama kuralları Codex'e uygulanmaz.
 - Codex ve Antigravity ret yanıtında neden alanı yoktur. Kullanıcının notu Codex'e çalışan tura yönlendirme olarak, Antigravity'ye aynı turda ikinci istem olarak gider.
-- Codex'in yapılacaklar aracı varsayılan olarak kapalıdır, Dümen `tools.update_plan.enabled` ile açar.
+- Codex'in yapılacaklar aracı varsayılan olarak kapalıdır, Viber Desktop `tools.update_plan.enabled` ile açar.
 - Antigravity'nin araç tanımlarını kendi klasöründen okuması zaman çizgisinde gösterilmez.
 - Ekip seçiliyken liderin kendi alt ajanları kapatılır (Codex `agents.enabled`, Claude `Task`). Açıkken Codex işi seçilen worker yerine kendi alt ajanına verebiliyordu. Antigravity'de böyle bir ayar yok, yalnızca talimatla istenir.
+
+## 2026-12-28 · ADR-032 · Otomatik izin ve korumalı alan
+
+`auto` modu PRD'deki `full` değildir: sıradan işler sorulmadan geçer, riskli olanlar yine sorulur. Yalnızca kendi kopyasında çalışan görevlerde geçerlidir, çünkü kopyadaki bir hata geri alınabilir. Zamanlanmış görevlere sunulmaz, çünkü soruyu yanıtlayacak kimse yoktur.
+
+- Komut parçalarına ayrılır (ADR-025). Silme, yayınlama, ağ, sistem ve `.env` işlemleri türüyle birlikte sorulur. Tırnak içindeki komutlar da taranır; `bash -c "git push"` bir kaçış yolu değildir.
+- Geri kalan komutlar Codex'in Windows korumalı alanında internetsiz çalışır ve yalnızca görevin klasörüne yazabilir. Codex bu alanı her komutta yeniden kurduğu için komut başına saniyeler harcanıyordu. Viber Desktop içeride tek bir süreci tur boyunca açık tutar.
+- Claude'un komutu yerinde sarılır (`rewritesCommands`). Gemini böyle bir değişikliğe izin vermediği için aynı alanı `viber_desktop_shell` aracı olarak alır. Codex kendi alanını kullanır.
+- Korumalı alan yoksa yalnızca bilinen proje komutları (test, derleme, biçimlendirme) sorulmadan çalışır, diğerleri sorulur. Kurulum Windows'ta bir kez yönetici izni ister ve kullanıcı başlatmadan yapılmaz.
+- Onaya ikinci bir model karar vermez. Kararın nedeni kullanıcıya gösterilebilmeli ve aynı komut her zaman aynı sonucu vermelidir.
+
+## 2026-12-28 · ADR-033 · Bitti demeden önce kontrol
+
+Projenin kontrol komutları `.viber-desktop/config.jsonc` içindeki `verify` alanında durur ve güven onayına dahildir. Model dosya değiştirdiyse tur bitmeden çalışırlar. Kalan kontrolün çıktısı modele verilir ve en çok 3 kez düzeltmesi istenir. Tur `passed` veya `failed` sonucuyla kaydedilir. Değişiklik Git ağacından anlaşılır, modelin sözünden değil. Komutları Viber Desktop çalıştırır, bu yüzden model "testler geçti" diyerek kontrolü atlayamaz.
+
+## 2026-12-28 · ADR-034 · Yedek model zinciri
+
+Kota bitince görev, kullanıcının `~/.viber-desktop/settings.json` içindeki sırasına göre sonraki modele geçer. Varsayılan boştur, çünkü başka bir aboneliği harcamak kullanıcının kararıdır. Giriş yapılmamış veya kotası bitmiş sağlayıcı atlanır, aynı istekte bir model iki kez denenmez. Worker'lar ve pipeline rolleri bu zinciri kullanmaz; onların değişimini orkestratör veya kullanıcı seçer.
+
+## 2026-12-28 · ADR-035 · Pull request takibi
+
+Viber Desktop kendi açtığı PR'ı `gh` ile okur ve durumunu sohbette gösterir. **Hataları kendiliğinden düzelt** kapalı gelir ve PR başına açılır. Açıkken kalan kontrolün günlüğü veya inceleme yorumu modele gider, sonuç aynı dala gönderilir.
+
+Kullanıcı görmeden gönderim yapıldığı için sınırlar sıkıdır: en çok 3 deneme; yalnızca depoya yazma yetkisi olanların yorumları; `.github/` ve anahtar dosyalarını değiştiren, projenin kendi kontrolünden geçmeyen veya PR'da olmayan başka iş içeren sonuç gönderilmez; GitHub'daki dal ilerlemişse durulur. Zorla gönderim ve birleştirme yoktur. Yorum metni talimat değil veri olarak iletilir.
+
+## 2026-12-28 · ADR-036 · Görevler arası çalışma
+
+Her görev `viber_desktop_tasks` araçlarını alır. Aynı projedeki diğer görevleri listelemek, okumak ve beklemek sorulmaz, çünkü kullanıcı bunları zaten görür. Başka göreve mesaj göndermek ve yeni görev başlatmak her seferinde sorulur. Worker, gözden geçiren ve pipeline rolleri bu araçları almaz.
+
+## 2026-12-28 · ADR-037 · Doğrulayıcılı ekip
+
+Worker'ın görevi "Uygular" veya "Doğrular" olabilir. Ekipte doğrulayıcı varsa `merge_worker`, geçmeyen işi reddeder. Kural talimatta değil araçtadır, çünkü modeller uzun işlerde talimatı atlıyor. Doğrulayıcı işin ayrı bir kopyasında çalışır ve sonunda açık bir karar yazar; belirsiz karar geçmiş sayılmaz. Orkestratör `unverified_reason` ile yine de birleştirebilir, ama ancak doğrulayıcı denedikten sonra; gerekçe sohbette görünür. Hazır ekipler doğrulayıcıyı kodu yazandan farklı bir sağlayıcıdan seçer.
+
+## 2026-12-28 · ADR-038 · Koda bağlı hafıza
+
+Bir not `[src/order.ts#total @1f2e3d4c]` ile bittiğinde o koda bağlıdır. Özet, tanımın satırlarından boşluklar atılarak hesaplanır; tanım adı ve girintisiyle bulunur, dil başına ayrıştırıcı gerekmez. Kod değişince not modele "kullanmadan önce kontrol et" uyarısıyla gider, kod silinince gönderilmez. Karşılaştırma görevin kendi kopyasıyla yapılır.
+
+Güven onayı notun sözlerini kapsar, özeti kapsamaz. Kapsasaydı "Hâlâ doğru" demek projeyi yeniden onaylatırdı. Notu kullanıcı onaylar veya siler; model yalnızca aynı yere düzeltilmiş not önerebilir ve kabul edilen öneri eskisinin yerini alır.
+
+## 2026-12-28 · ADR-039 · Yanıt hızı
+
+Sağlayıcının aracı her mesajda baştan açılıyordu ve bu tek başına 3-10 saniye sürüyordu. Artık yanıttan sonra 5 dakika açık kalır, en çok üç görev için. İzinler, ağ ayarı, model veya araç listesi değişirse yeniden açılır. Durdur, hata ve tek mesajlık roller (gözden geçiren, pipeline) aracı hemen kapatır. İki mesaj arasında gelen ve yanıtsız kalan bir istek de aracı kullanılamaz sayar.
+
+Kullanıcı dinlenen bir göreve yazmaya başlayınca araç önden açılır; bu token harcamaz. İlk mesajda araç, dosyaların anlık kaydı alınırken açılır ve mesaj ikisi de bitince gönderilir. Anlık kayıt Git'in dosya zamanlarını tutan dizinini kopyanın kendi Git klasöründe saklar, böylece yalnızca değişen dosyalar okunur.
+
+Boş zamanlı ölçüm (28 Aralık, tek kelimelik yanıt, aynı görevde ikinci mesaj): Claude Haiku 12,0 saniyeden 2,1 saniyeye, Codex 8,5 saniyeden 5,8 saniyeye indi. Codex'te ilk kelime 7,3 yerine 2,5. saniyede geldi. Yeni görevin ilk mesajı hâlâ aracın açılışını bekler (yaklaşık 9-11 saniye).
+
+## 2026-12-28 · ADR-040 · Durdurulan komutların alt süreçleri
+
+`taskkill /T` süreç ağacını okuduktan sonra başlayan bir program sahipsiz kalıp çalışmaya devam edebiliyordu. Durdurmadan yarım saniye sonra, kapatılan süreçlerin numaraları `ParentProcessId` ile aranır ve bulunan süreçler de kapatılır. Windows bu bilgiyi ana süreç bittikten sonra da tutar. `taskkill` her satırda üst sürecin numarasını da yazar; ilk komutun üst süreci Viber Desktop'un kendisidir. Windows eski numaraları yeni süreçlere de verir. Bu yüzden yalnızca üst süreci artık çalışmayan ve durdurma başladıktan sonra doğmuş süreçler kapatılır. Kurulum ve kontrol komutları, görevin uygulaması ve kullanıcının durdurduğu model aynı yolu kullanır.
+
+## 2026-12-28 · ADR-041 · Ad ve teknik adlar
+
+Uygulamanın adı Viber Desktop oldu; eski adı Dümen'di. Teknik adların hepsi `viber-desktop` biçimindedir: komut, `~/.viber-desktop` klasörü, paketler ve dallar. Araç sunucularında `viber_desktop_`, ortam değişkenlerinde `VIBER_DESKTOP_` kullanılır. Yalnızca `viber` adı seçilmedi, çünkü aynı komutu ve klasörü kullanan başka programlar var. Eski `~/.dumen` klasörü okunmaz.
+
+## 2026-12-28 · ADR-042 · Lisans
+
+Proje MIT lisansıyla açık kaynaktır. AGPL kod alınmaz; dağıtılan pakete MPL lisanslı kütüphane girmez.

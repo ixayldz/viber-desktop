@@ -1,15 +1,15 @@
 import { createHash } from 'node:crypto';
 import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { isAbsolute, join, relative } from 'node:path';
-import { DumenError, type PolicyRule } from '@dumen/contracts';
-import { memorySource } from '@dumen/memory';
+import { type PolicyRule, ViberError } from '@viber-desktop/contracts';
+import { memorySource, withoutHashes } from '@viber-desktop/memory';
 import { PROJECT_RULES, parseRules } from './policy-rules.js';
 import { parseConfig, SETUP_FILE, setupFrom } from './project-setup.js';
 
 const configFiles = [
   SETUP_FILE,
   PROJECT_RULES,
-  '.dumen/mcp.json',
+  '.viber-desktop/mcp.json',
   '.mcp.json',
   '.claude/settings.json',
   '.claude/settings.local.json',
@@ -31,7 +31,7 @@ function inspectTrust(root: string, memoryRoot: string) {
     const rel = relative(base, realpathSync.native(path));
     const stat = lstatSync(path);
     if (!stat.isFile() || stat.size > 1024 * 1024 || isAbsolute(rel) || rel.startsWith('..'))
-      throw new DumenError('POLICY_DENIED', 'Invalid project configuration: ' + name);
+      throw new ViberError('POLICY_DENIED', 'Invalid project configuration: ' + name);
     files.push(name);
     const data = readFileSync(path);
     if (name === SETUP_FILE) setup = setupFrom(parseConfig(data.toString('utf8')));
@@ -39,21 +39,21 @@ function inspectTrust(root: string, memoryRoot: string) {
     hash.update(JSON.stringify([name, stat.size])).update(data);
   }
   if (memory.context) {
-    if (memory.project.trim()) files.push('.dumen/memory/project.md');
-    if (memory.conventions.trim()) files.push('.dumen/memory/conventions.md');
-    hash.update(JSON.stringify(['memory', memory.context]));
+    if (memory.project.trim()) files.push('.viber-desktop/memory/project.md');
+    if (memory.conventions.trim()) files.push('.viber-desktop/memory/conventions.md');
+    hash.update(JSON.stringify(['memory', withoutHashes(memory.context)]));
   }
   return { fingerprint: hash.digest('hex'), files, context: memory.context, setup, rules };
 }
 export function fingerprint(root: string) {
   const { fingerprint, files, setup, rules } = inspectTrust(root, root);
-  const { commands, copy, passthrough } = setup;
+  const { commands, verify, copy, passthrough } = setup;
   const allows = rules.filter((r) => r.decision === 'allow').map((r) => r.match);
-  return { fingerprint, files, setup: { commands, copy, passthrough }, allows };
+  return { fingerprint, files, setup: { commands, verify, copy, passthrough }, allows };
 }
 function check(info: ReturnType<typeof inspectTrust>, approved?: string) {
   if (info.fingerprint !== approved)
-    throw new DumenError('POLICY_DENIED', 'Review project configuration before running a provider');
+    throw new ViberError('POLICY_DENIED', 'Review project configuration before running a provider');
 }
 // The notes and rules come from the same bytes that were checked.
 export function requireTrust(root: string, approved?: string, memoryRoot = root) {
@@ -64,6 +64,7 @@ export function requireTrust(root: string, approved?: string, memoryRoot = root)
 // The returned commands come from the same bytes that were checked.
 export function trustedSetup(root: string, approved?: string) {
   const info = inspectTrust(root, root);
-  if (info.setup.commands.length || info.setup.copy.length) check(info, approved);
+  if (info.setup.commands.length || info.setup.verify.length || info.setup.copy.length)
+    check(info, approved);
   return info.setup;
 }

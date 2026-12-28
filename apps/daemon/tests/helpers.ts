@@ -1,11 +1,12 @@
-import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { MockAdapter } from '@dumen/adapter-mock';
-import type { AdapterSink, ProviderAdapter, SessionOptions } from '@dumen/adapter-sdk';
-import type { Item, Thread } from '@dumen/contracts';
-import { git } from '@dumen/git';
+import { MockAdapter } from '@viber-desktop/adapter-mock';
+import type { AdapterSink, ProviderAdapter, SessionOptions } from '@viber-desktop/adapter-sdk';
+import type { Item, Thread } from '@viber-desktop/contracts';
+import { git } from '@viber-desktop/git';
 import { afterEach, vi } from 'vitest';
 import WebSocket from 'ws';
 import { type RunningDaemon, startDaemon } from '../src/index.js';
@@ -14,10 +15,12 @@ const dirs: string[] = [];
 const daemons: RunningDaemon[] = [];
 afterEach(async () => {
   for (const d of daemons.splice(0)) await d.stop();
-  for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true, maxRetries: 3 });
+  // Windows lets go of a folder a moment after the last file. Only this version waits for it.
+  for (const dir of dirs.splice(0))
+    await rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 });
 export function temp() {
-  const dir = mkdtempSync(join(tmpdir(), 'dumen-team-'));
+  const dir = mkdtempSync(join(tmpdir(), 'viber-desktop-team-'));
   dirs.push(dir);
   return dir;
 }
@@ -65,9 +68,12 @@ export class ScriptedAdapter implements ProviderAdapter {
       dispose: async () => stop?.(),
       interrupt: async () => stop?.(),
       sendTurn: async (input: { text: string }) => {
-        const server = opts.mcpServers.find((s) => s.name === 'dumen');
-        const call: Tools = async (name, args) => {
-          if (!server || !('url' in server)) throw new Error('no team tools');
+        const lead = opts.mcpServers.some((s) => s.name === 'viber_desktop');
+        // The team tools by default, or those of another server as "server/tool".
+        const call: Tools = async (path, args) => {
+          const [name, owner = 'viber_desktop'] = path.split('/').reverse();
+          const server = opts.mcpServers.find((s) => s.name === owner);
+          if (!server || !('url' in server)) throw new Error(`no tools of ${owner}`);
           const res = await fetch(server.url, {
             method: 'POST',
             headers: {
@@ -90,11 +96,11 @@ export class ScriptedAdapter implements ProviderAdapter {
         const stopped = new Promise<'stopped'>((done) => {
           stop = () => done('stopped');
         });
-        const script = server ? this.lead : this.worker;
+        const script = lead ? this.lead : this.worker;
         const outcome = await Promise.race([
           script(call, opts, input.text, sink).then(
             () => 'done',
-            (err) => String(err),
+            (err) => (typeof err === 'string' ? err : String(err)),
           ),
           stopped,
         ]);
@@ -147,7 +153,8 @@ export async function open(adapters?: ProviderAdapter[], homeDir = temp()) {
     await call('project.trust', { projectId: id, fingerprint });
     return id as string;
   };
-  const settled = (threadId: string, timeout = 30000) =>
+  // A turn starts Git dozens of times, which takes long on a busy Windows computer.
+  const settled = (threadId: string, timeout = 60000) =>
     vi.waitFor(
       async () => {
         const data = await call<{ thread: Thread; items: Item[]; turns: Loose[] }>('thread.get', {

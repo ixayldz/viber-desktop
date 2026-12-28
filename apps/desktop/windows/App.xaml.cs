@@ -1,5 +1,5 @@
 using System.Windows;
-namespace Dumen;
+namespace ViberDesktop;
 
 public partial class App : Application
 {
@@ -7,7 +7,7 @@ public partial class App : Application
     protected override void OnStartup(StartupEventArgs e)
     {
         base.OnStartup(e);
-        bool test = Environment.GetEnvironmentVariable("DUMEN_DESKTOP_TEST") == "1";
+        bool test = Environment.GetEnvironmentVariable("VIBER_DESKTOP_TEST") == "1";
         if (e.Args.Contains("--classic") || (test && e.Args.Contains("--smoke"))) { new MainWindow().Show(); return; }
         if (test && e.Args.Contains("--smoke-shell")) { new ShellWindow(true).Show(); return; }
         show = new EventWaitHandle(false, EventResetMode.AutoReset, ShellWindow.InstanceName, out bool first);
@@ -25,6 +25,6 @@ public partial class App : Application
                 });
             }) { IsBackground = true }.Start();
         }
-        catch (Exception ex) { MessageBox.Show(ex.Message, "Dümen", MessageBoxButton.OK, MessageBoxImage.Error); Shutdown(1); }
+        catch (Exception ex) { MessageBox.Show(ex.Message, "Viber Desktop", MessageBoxButton.OK, MessageBoxImage.Error); Shutdown(1); }
     }
 }

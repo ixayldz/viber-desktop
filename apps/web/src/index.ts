@@ -1,1 +1,1 @@
-export const WEB_PACKAGE = '@dumen/web';
+export const WEB_PACKAGE = '@viber-desktop/web';

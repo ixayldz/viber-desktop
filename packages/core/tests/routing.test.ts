@@ -1,4 +1,4 @@
-import type { ProviderCapacity } from '@dumen/contracts';
+import type { ProviderCapacity } from '@viber-desktop/contracts';
 import { expect, it } from 'vitest';
 import { recommendPipeline } from '../src/routing.js';
 

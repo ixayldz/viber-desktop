@@ -10,7 +10,7 @@ import {
   QUOTA_EXHAUSTED,
   type Usage,
   type UsageWindow,
-} from '@dumen/contracts';
+} from '@viber-desktop/contracts';
 import { spawn } from 'cross-spawn';
 import type {
   AdapterSink,
@@ -22,6 +22,7 @@ import type {
   SessionOptions,
 } from './index.js';
 
+export { spawn };
 export type Obj = Record<string, unknown>;
 export const obj = (v: unknown): Obj =>
   v && typeof v === 'object' && !Array.isArray(v) ? (v as Obj) : {};
@@ -81,6 +82,7 @@ export async function probe(
   command: string,
   args: string[],
   source = process.env,
+  timeoutMs = 6500,
 ): Promise<string | null> {
   try {
     return await new Promise((resolve) => {
@@ -94,7 +96,7 @@ export async function probe(
       const timer = setTimeout(() => {
         p.kill();
         resolve(null);
-      }, 6500);
+      }, timeoutMs);
       p.stdout?.on('data', (chunk) => {
         if (out.length < 8192) out += chunk.toString();
       });
@@ -115,7 +117,10 @@ export async function probe(
 export interface Wire {
   call(method: string, params: Obj): Promise<Obj>;
   write(message: Obj): void;
-  close(): void;
+  // A CLI that is stopped in the middle of its work may just be starting a command.
+  close(working?: boolean): void;
+  // Resolves when the process is gone and no longer holds its folder.
+  readonly gone?: Promise<void>;
 }
 export type Launcher = (
   command: string,
@@ -127,25 +132,75 @@ export type Launcher = (
 ) => Wire;
 
 // Ending only the CLI leaves approved commands running, on Windows in particular.
-export function killTree(p: ChildProcess) {
-  if (!p.pid || p.exitCode !== null || p.signalCode !== null) return;
+const system = (...path: string[]) =>
+  join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', ...path);
+// Ends a process with everything it started. The numbers it returns are those of the ended
+// processes and of their parents, so the one that started the first process is among them.
+// It also reports a failure when one of them was just ending by itself, so they are kept then too.
+function taskkill(pid: number): Promise<{ done: boolean; ids: number[] }> {
+  return new Promise((resolve) => {
+    const killer = spawn(system('taskkill.exe'), ['/PID', String(pid), '/T', '/F'], {
+      shell: false,
+      windowsHide: true,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    });
+    let text = '';
+    for (const stream of [killer.stdout, killer.stderr])
+      stream?.on('data', (chunk) => {
+        text += chunk;
+      });
+    killer.once('error', () => resolve({ done: false, ids: [pid] }));
+    // The sentences are in the language of Windows. Only the numbers count.
+    killer.once('close', (code) =>
+      resolve({ done: !code, ids: [pid, ...(text.match(/\d+/g) ?? []).map(Number)] }),
+    );
+  });
+}
+export interface Ended {
+  ids: number[];
+  since: number;
+}
+export async function killTree(p: ChildProcess): Promise<Ended> {
+  const since = Date.now();
+  if (!p.pid || p.exitCode !== null || p.signalCode !== null) return { ids: [], since };
   if (process.platform !== 'win32') {
     try {
       process.kill(-p.pid, 'SIGTERM');
     } catch {
       p.kill();
     }
-    return;
+    return { ids: [], since };
   }
-  const killer = spawn(
-    join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'taskkill.exe'),
-    ['/PID', String(p.pid), '/T', '/F'],
-    { shell: false, windowsHide: true, stdio: 'ignore' },
-  );
-  killer.once('error', () => p.kill());
-  killer.once('close', (code) => {
-    if (code) p.kill();
-  });
+  const { done, ids } = await taskkill(p.pid);
+  if (!done) p.kill();
+  return { ids, since };
+}
+function alive(pid: number) {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code !== 'ESRCH';
+  }
+}
+// A process that was started while its tree was being ended has lost its parent and runs on.
+// Windows still knows which process that was. It also gives old numbers to new processes, so an
+// orphan has to be younger than the stop, and its parent has to be gone.
+export async function killOrphans(ended: Ended, rounds = 3): Promise<void> {
+  const ids = [...new Set(ended.ids)].filter((id) => id > 4 && !alive(id));
+  if (process.platform !== 'win32' || !ids.length) return;
+  const filter = ids.map((id) => `ParentProcessId=${id}`).join(' OR ');
+  const line = `'{0} {1}' -f $_.ProcessId, ([DateTimeOffset]$_.CreationDate).ToUnixTimeMilliseconds()`;
+  const query = `Get-CimInstance Win32_Process -Filter '${filter}' | ForEach-Object { ${line} }`;
+  const shell = system('WindowsPowerShell', 'v1.0', 'powershell.exe');
+  // PowerShell itself takes long to start on a busy computer.
+  const args = ['-NoProfile', '-NonInteractive', '-Command', query];
+  const found = await probe(shell, args, process.env, 30_000);
+  const more: number[] = [];
+  for (const [, id, started] of found?.matchAll(/(\d+) (\d+)/g) ?? [])
+    if (Number(started) >= ended.since) more.push(...(await taskkill(Number(id))).ids);
+  // An orphan may have been starting a program of its own just then.
+  if (more.length && rounds > 1) await killOrphans({ ids: more, since: ended.since }, rounds - 1);
 }
 
 // The text of an RPC error can hold anything, so only its meaning is passed on.
@@ -167,19 +222,25 @@ export const launch: Launcher = (command, args, cwd, receive, fail, env) => {
   let id = 0,
     closed = false;
   const pending = new Map<number, { resolve: (value: Obj) => void; reject: (e: Error) => void }>();
-  function end(err: Error) {
+  function end(err: Error, working = false) {
     if (closed) return;
     closed = true;
     for (const req of pending.values()) req.reject(err);
     pending.clear();
     fail(err);
-    killTree(p);
+    void killTree(p).then((ended) => {
+      if (working) setTimeout(() => void killOrphans(ended), 500);
+    });
     p.stdin?.destroy();
   }
   p.once('error', () => end(new Error(command + ' unavailable')));
   let errors = '';
   p.stderr?.on('data', (chunk) => {
     errors = (errors + chunk).slice(-4000);
+  });
+  const gone = new Promise<void>((resolve) => {
+    p.once('error', () => resolve());
+    p.once('exit', () => resolve());
   });
   p.once('close', () => {
     const reason = errors.trim().split(/\r?\n/).at(-1)?.trim().slice(0, 300);
@@ -207,21 +268,32 @@ export const launch: Launcher = (command, args, cwd, receive, fail, env) => {
   }
   return {
     write,
+    gone,
     call(method, params) {
       return new Promise((resolve, reject) => {
         pending.set(++id, { resolve, reject });
         write({ jsonrpc: '2.0', id, method, params });
       });
     },
-    close() {
-      end(new Error('Session closed'));
+    close(working) {
+      end(new Error('Session closed'), working);
     },
   };
 };
 
+// Starting a CLI with its tools takes seconds. After an answer it waits for the next message.
+const KEEP_MS = 5 * 60_000;
+const KEEP_COUNT = 3;
+const waiting = new Set<NativeSession>();
+
 export abstract class NativeSession implements ProviderSession {
   protected policy: EffectivePolicy;
   protected wire?: Wire;
+  // The policy the running CLI was started with.
+  private startedWith?: string;
+  private opening: Promise<void> = Promise.resolve();
+  private leaving?: Promise<void>;
+  private timer?: NodeJS.Timeout;
   protected usage?: Usage;
   private finish?: (status: 'completed' | 'failed' | 'interrupted', error?: string) => void;
   private text = '';
@@ -238,29 +310,79 @@ export abstract class NativeSession implements ProviderSession {
   async updatePolicy(policy: EffectivePolicy) {
     this.policy = policy;
   }
+  // Starts the CLI and its conversation.
+  protected abstract open(): Promise<void>;
+  // Sends one message to the open conversation.
   protected abstract run(input: ResolvedInput): Promise<void>;
-  protected connect(
-    command: string,
-    args: string[],
-    receive: (msg: Obj) => Promise<void>,
-    env?: Record<string, string>,
-  ) {
-    const finish = this.finish;
-    const wire = this.launcher(
+  protected abstract receive(msg: Obj): Promise<void>;
+  protected closed() {}
+  protected ready(): Promise<void> {
+    const policy = JSON.stringify(this.policy);
+    if (this.wire && this.startedWith === policy) return this.opening;
+    this.close();
+    this.startedWith = policy;
+    this.opening = this.open();
+    // A start that failed ahead of a message is tried again with the message.
+    this.opening.catch(() => {
+      this.startedWith = undefined;
+    });
+    return this.opening;
+  }
+  protected connect(command: string, args: string[], env?: Record<string, string>) {
+    const wire: Wire = this.launcher(
       command,
       args,
       this.opts.cwd,
-      async (m) => {
-        if (finish === this.finish) await receive(m);
+      async (msg) => {
+        if (this.wire !== wire) return;
+        if (this.finish) return this.receive(msg);
+        // Nobody answers a question between two messages, so this CLI cannot be used again.
+        if (msg.type === 'control_request' || (msg.method && msg.id !== undefined))
+          this.startedWith = undefined;
       },
-      (err) => finish?.('failed', err.message),
+      (err) => {
+        if (this.wire !== wire) return;
+        this.close();
+        this.finish?.('failed', err.message);
+      },
       env,
     );
     this.wire = wire;
     return wire;
   }
+  private use() {
+    clearTimeout(this.timer);
+    waiting.delete(this);
+  }
+  private keep() {
+    this.use();
+    // Reviewers and pipeline steps get one message only.
+    if (!this.opts.interactive) return this.close();
+    waiting.add(this);
+    for (const session of waiting) {
+      if (waiting.size <= KEEP_COUNT) break;
+      session.close();
+    }
+    this.timer = setTimeout(() => this.close(), KEEP_MS);
+    this.timer.unref();
+  }
+  private close(working = false) {
+    this.use();
+    const wire = this.wire;
+    if (!wire) return;
+    this.wire = undefined;
+    this.leaving = wire.gone;
+    wire.close(working);
+    this.closed();
+  }
+  warm() {
+    if (this.finish) return;
+    void this.ready().catch(() => {});
+    this.keep();
+  }
   protected bind(id: string) {
     if (!id) throw new Error('Missing session ID');
+    if (id === this.providerSessionId) return;
     this.providerSessionId = id;
     this.sink.emit({ type: 'providerSession', providerSessionId: id });
   }
@@ -320,6 +442,7 @@ export abstract class NativeSession implements ProviderSession {
   async sendTurn(input: ResolvedInput) {
     if (this.finish) throw new Error('Session busy');
     this.usage = undefined;
+    this.use();
     await new Promise<void>((resolve) => {
       const timeout = setTimeout(() => finish('failed', 'Provider timeout'), 60 * 60 * 1000);
       const finish = (status: 'failed' | 'completed' | 'interrupted', error?: string) => {
@@ -330,8 +453,8 @@ export abstract class NativeSession implements ProviderSession {
         if (status === 'completed') this.flush();
         this.text = '';
         this.itemId = '';
-        this.wire?.close();
-        this.wire = undefined;
+        if (status === 'completed') this.keep();
+        else this.close(status === 'interrupted');
         if (status === 'failed')
           this.sink.emit({ type: 'error', message: error || 'Provider failed', retryable: false });
         this.sink.emit({ type: 'turnCompleted', status, usage: this.usage, error });
@@ -348,6 +471,14 @@ export abstract class NativeSession implements ProviderSession {
   }
   async dispose() {
     await this.interrupt();
+    this.close();
+    // Windows cannot delete the folder of a process that still runs.
+    let timer: NodeJS.Timeout | undefined;
+    const late = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, 5000);
+    });
+    await Promise.race([this.leaving, late]);
+    clearTimeout(timer);
   }
 }
 export abstract class NativeAdapter implements ProviderAdapter {

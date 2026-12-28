@@ -1,10 +1,11 @@
 {
-  "name": "@dumen/cli",
+  "name": "@viber-desktop/cli",
   "version": "0.1.0",
+  "license": "MIT",
   "private": true,
   "type": "module",
   "bin": {
-    "dumen": "./dist/index.js"
+    "viber-desktop": "./dist/index.js"
   },
   "scripts": {
     "build": "tsc -p tsconfig.json",
@@ -12,10 +13,10 @@
     "test": "vitest run"
   },
   "dependencies": {
-    "@dumen/contracts": "workspace:*",
+    "@viber-desktop/contracts": "workspace:*",
     "cross-spawn": "^8.0.0",
-    "@dumen/adapter-codex": "workspace:*",
-    "@dumen/adapter-claude": "workspace:*",
-    "@dumen/adapter-acp": "workspace:*"
+    "@viber-desktop/adapter-codex": "workspace:*",
+    "@viber-desktop/adapter-claude": "workspace:*",
+    "@viber-desktop/adapter-acp": "workspace:*"
   }
 }

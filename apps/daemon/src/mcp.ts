@@ -2,25 +2,27 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import type { McpServerConfig } from '@dumen/adapter-sdk';
+import type { McpServerConfig } from '@viber-desktop/adapter-sdk';
 import {
-  DumenError,
   McpFileSchema,
   type McpServerEntry,
   McpServerEntrySchema,
   type McpServerInfo,
   type NetworkMode,
-} from '@dumen/contracts';
-import { BROWSER_SERVER } from '@dumen/policy';
+  ViberError,
+} from '@viber-desktop/contracts';
+import { BROWSER_SERVER } from '@viber-desktop/policy';
 import { APP_SERVER } from './app-runner.js';
+import { SHELL_SERVER } from './sandbox.js';
+import { TASKS_SERVER } from './tasks.js';
 import { TEAM_SERVER } from './team.js';
 
 // One list for every provider. Servers configured inside a provider's own CLI stay there and
 // keep working for that provider alone.
-const projectFiles = ['.mcp.json', '.dumen/mcp.json'];
+const projectFiles = ['.mcp.json', '.viber-desktop/mcp.json'];
 const userFile = (home: string) => join(home, 'mcp.json');
 
-// Runs from Dümen's own files with a fresh profile, so no download and no signed-in account.
+// Runs from Viber Desktop's own files with a fresh profile, so no download and no signed-in account.
 function browserServer(env: NodeJS.ProcessEnv, network: NetworkMode): McpServerConfig | undefined {
   let folder: string;
   try {
@@ -29,10 +31,10 @@ function browserServer(env: NodeJS.ProcessEnv, network: NetworkMode): McpServerC
     return undefined;
   }
   const options = {
-    browser: env.DUMEN_BROWSER || (process.platform === 'win32' ? 'msedge' : 'chrome'),
+    browser: env.VIBER_DESKTOP_BROWSER || (process.platform === 'win32' ? 'msedge' : 'chrome'),
     'snapshot-mode': 'none',
     codegen: 'none',
-    'output-dir': join(tmpdir(), 'dumen-browser'),
+    'output-dir': join(tmpdir(), 'viber-desktop-browser'),
     'output-max-size': '100000000',
     // Without network access only pages of this computer load. Everything else meets a dead proxy.
     ...(network === 'off'
@@ -52,7 +54,9 @@ function browserServer(env: NodeJS.ProcessEnv, network: NetworkMode): McpServerC
   };
 }
 const reserved = (name: string) =>
-  [TEAM_SERVER, APP_SERVER, BROWSER_SERVER].includes(name.toLowerCase());
+  [TEAM_SERVER, APP_SERVER, TASKS_SERVER, SHELL_SERVER, BROWSER_SERVER].includes(
+    name.toLowerCase(),
+  );
 const browserOff = (home: string) => read(userFile(home))[BROWSER_SERVER]?.disabled === true;
 
 function read(path: string): Record<string, McpServerEntry> {
@@ -61,7 +65,7 @@ function read(path: string): Record<string, McpServerEntry> {
     const file = McpFileSchema.parse(JSON.parse(readFileSync(path, 'utf8').replace(/^\uFEFF/, '')));
     return { ...file.mcpServers, ...file.servers };
   } catch {
-    throw new DumenError('VALIDATION', `Invalid MCP configuration: ${path}`);
+    throw new ViberError('VALIDATION', `Invalid MCP configuration: ${path}`);
   }
 }
 // ${NAME} and ${NAME:-default} keep tokens out of files that are shared through Git.
@@ -128,7 +132,7 @@ export function saveMcp(home: string, name: string, server: McpServerEntry | nul
   // The built-in browser can be turned off, not replaced.
   const isSwitch = name === BROWSER_SERVER && !server?.command && !server?.url;
   if (server && reserved(name) && !isSwitch)
-    throw new DumenError('VALIDATION', `The name ${name} is reserved`);
+    throw new ViberError('VALIDATION', `The name ${name} is reserved`);
   const path = userFile(home);
   const { [name]: current, ...rest } = read(path);
   const servers = server

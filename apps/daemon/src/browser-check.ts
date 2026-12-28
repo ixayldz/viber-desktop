@@ -1,9 +1,13 @@
 import { existsSync } from 'node:fs';
 import { posix } from 'node:path';
-import { type BrowserCheck, BrowserCheckSchema, type BrowserResult } from '@dumen/contracts';
+import {
+  type BrowserCheck,
+  BrowserCheckSchema,
+  type BrowserResult,
+} from '@viber-desktop/contracts';
 import { assetRequest, previewOrigin, readPreviewFile } from './preview-files.js';
 
-export type { BrowserResult } from '@dumen/contracts';
+export type { BrowserResult } from '@viber-desktop/contracts';
 
 export async function checkPage(
   root: string,
@@ -21,9 +25,9 @@ export async function checkPage(
     headless: true,
     chromiumSandbox: true,
     timeout: 12000,
-    ...(process.env.DUMEN_BROWSER === 'chrome' ||
+    ...(process.env.VIBER_DESKTOP_BROWSER === 'chrome' ||
     (process.platform === 'win32' && !existsSync(chromium.executablePath()))
-      ? { channel: process.env.DUMEN_BROWSER || 'msedge' }
+      ? { channel: process.env.VIBER_DESKTOP_BROWSER || 'msedge' }
       : {}),
   });
   const close = () => {

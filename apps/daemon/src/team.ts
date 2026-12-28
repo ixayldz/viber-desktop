@@ -1,40 +1,32 @@
 import { join } from 'node:path';
-import { DumenError, type TeamMember, type Thread } from '@dumen/contracts';
+import { type TeamMember, type Thread, ViberError } from '@viber-desktop/contracts';
 import {
   decideInterruptTurn,
   decideStartThread,
   decideStartTurn,
   decideSteerOrQueue,
-} from '@dumen/core';
-import { changedFiles, checkpoint, mergeSnapshot, preview } from '@dumen/git';
+} from '@viber-desktop/core';
+import { changedFiles, checkpoint, mergeSnapshot } from '@viber-desktop/git';
 import { z } from 'zod';
 import type { RpcRouterDeps } from './rpc-router.js';
+import { statusText, taskReport } from './tasks.js';
 import { describeTools, TaskKeys, type ToolServer } from './tool-server.js';
 
 // The name is reserved: a configured MCP server cannot use it, and its tools need no approval.
-export const TEAM_SERVER = 'dumen';
+export const TEAM_SERVER = 'viber_desktop';
 const MAX_ACTIVE = 4;
 const MAX_PER_TURN = 12;
 const MAX_WAIT_SECONDS = 240;
 const busy = ['preparing', 'running', 'awaiting_approval'];
 
-type Deps = Omit<RpcRouterDeps, 'apps' | 'automations' | 'pipelines' | 'team' | 'terminals'>;
-const cut = (text: string, size: number) =>
-  text.length > size ? `${text.slice(0, size)}\n… (${text.length - size} more characters)` : text;
-const memberName = (m: TeamMember) =>
+type Deps = Omit<
+  RpcRouterDeps,
+  'apps' | 'automations' | 'pipelines' | 'team' | 'terminals' | 'sandboxes' | 'pulls'
+>;
+const memberName = (m: Pick<TeamMember, 'provider' | 'model' | 'reasoningEffort'>) =>
   [m.provider, m.model, m.reasoningEffort && `effort ${m.reasoningEffort}`]
     .filter(Boolean)
     .join(' ');
-const status: Record<Thread['status'], string> = {
-  preparing: 'running',
-  running: 'running',
-  awaiting_approval: 'waiting for the user',
-  awaiting_review: 'done',
-  idle: 'done',
-  error: 'failed',
-  interrupted: 'stopped',
-  archived: 'archived',
-};
 
 const worker = z.string().describe('Worker ID such as w1');
 const tools = {
@@ -81,16 +73,34 @@ const tools = {
   merge_worker: {
     description:
       "Applies a finished worker's changes to your files. On a conflict nothing is applied and " +
-      'the conflicting files are listed. Run the project checks yourself after merging.',
-    input: z.object({ worker }),
+      'the conflicting files are listed. Run the project checks yourself after merging. ' +
+      'If the team has a verifier, it checks the work first and only passed work is applied.',
+    input: z.object({
+      worker,
+      unverified_reason: z
+        .string()
+        .trim()
+        .min(1)
+        .max(500)
+        .optional()
+        .describe(
+          'Applies work that did not pass. Only when no verifier could run, or when you have made sure that its findings are wrong. The user sees this reason.',
+        ),
+    }),
   },
   stop_worker: { description: 'Stops a running worker.', input: z.object({ worker }) },
 } as const;
 type Tool = keyof typeof tools;
 type Input<T extends Tool> = z.output<(typeof tools)[T]['input']>;
 
+const roles = { implement: 'writes the code', verify: 'verifies, cannot be started' };
 const roster = (team: TeamMember[]) =>
-  team.map((m, i) => `${i + 1}. ${memberName(m)}${m.note ? ` (${m.note})` : ''}`).join('\n');
+  team
+    .map((m, i) => {
+      const what = [m.role && roles[m.role], m.note].filter(Boolean).join('; ');
+      return `${i + 1}. ${memberName(m)}${what ? ` (${what})` : ''}`;
+    })
+    .join('\n');
 export function teamPrompt(team: TeamMember[]) {
   return `You lead a team of coding agents through the \`${TEAM_SERVER}\` tools (MCP). The user chose this team:
 ${roster(team)}
@@ -99,10 +109,19 @@ ${roster(team)}
 - A worker starts from your files as they are at that moment and works in its own directory. It cannot see this conversation or start workers.
 - After starting workers, use wait_workers, then worker_result, then merge_worker. Review what you merge. You are responsible for the result.
 - After merging, run the project's checks in your own workspace. Parts that pass alone can break together.
-- The user answers the permission requests of workers. If a worker fails because of a quota or sign-in problem, use another member.`;
+${team.some((m) => m.role === 'implement') ? '- You plan and review, the members that write the code implement. Analyse the task, decide the approach, hand over precise tasks and check the results. Edit files yourself only for small corrections after merging.\n' : ''}${team.some((m) => m.role === 'verify') ? '- merge_worker has another model verify the work first. When it reports problems, check them and send the real ones to the worker with message_worker, then merge again.\n' : ''}- The user answers the permission requests of workers. If a worker fails because of a quota or sign-in problem, use another member.`;
 }
 export const workerPrompt = `You are a worker in a team led by another agent. Do only the given task.
 Finish with a short message: what you changed, which checks you ran with their results, and what is still open.`;
+export const verifierPrompt = `You verify the work of another coding agent. You did not write it, and its own report may be wrong.
+Read the changed code, run the project's checks and try the cases that are most likely to break. You work in a throwaway copy: you may add tests there, but do not repair the work.
+Report only problems that you have confirmed and that matter for the task. Finish with a line that says exactly VERDICT: PASS or VERDICT: FAIL. After FAIL list every problem with its file, line and how to reproduce it.`;
+// The last line that names a verdict counts. An answer without one is not a pass.
+export const readVerdict = (answer: string) =>
+  [...answer.matchAll(/^[\s*_`#>]*VERDICT:[\s*_`]*(PASS|FAIL)\b/gim)].at(-1)?.[1]?.toUpperCase() ===
+  'PASS'
+    ? ('passed' as const)
+    : ('failed' as const);
 
 export class Team implements ToolServer {
   readonly name = TEAM_SERVER;
@@ -112,6 +131,8 @@ export class Team implements ToolServer {
   baseUrl = '';
   private readonly keys = new TaskKeys();
   private readonly locks = new Map<string, Promise<unknown>>();
+  // Verifications whose result is already in the conversation.
+  private readonly told = new Set<string>();
   constructor(private readonly ctx: Deps) {}
 
   // Rejects teams that could never run before a task is created.
@@ -119,10 +140,12 @@ export class Team implements ToolServer {
     for (const member of team) {
       this.ctx.adapterHost.getAdapter(member.provider);
       if ((member.provider === 'mock') !== (lead.provider === 'mock'))
-        throw new DumenError('POLICY_DENIED', 'Keep demo and live work separate');
+        throw new ViberError('POLICY_DENIED', 'Keep demo and live work separate');
       if (member.provider === 'acp' && lead.policy === 'read_only')
-        throw new DumenError('POLICY_DENIED', 'Antigravity cannot work read-only');
+        throw new ViberError('POLICY_DENIED', 'Antigravity cannot work read-only');
     }
+    if (team.length && team.every((m) => m.role === 'verify'))
+      throw new ViberError('VALIDATION', 'A team needs at least one member that does the work');
   }
   server(thread: Thread) {
     return this.keys.config(this, this.baseUrl, thread.id, (MAX_WAIT_SECONDS + 60) * 1000);
@@ -138,13 +161,13 @@ export class Team implements ToolServer {
   workers(leadId: string) {
     return this.ctx.storage
       .listThreads({ includeArchived: true })
-      .filter((t) => t.parentId === leadId && t.role === 'worker')
+      .filter((t) => t.parentId === leadId && t.role === 'worker' && t.origin !== 'verify')
       .sort((a, b) => a.createdAt - b.createdAt || a.id.localeCompare(b.id))
       .map((thread, i) => ({ id: `w${i + 1}`, thread }));
   }
   private find(leadId: string, id: string) {
     const found = this.workers(leadId).find((w) => w.id === id.trim().toLowerCase());
-    if (!found) throw new DumenError('NOT_FOUND', `Unknown worker: ${id}`);
+    if (!found) throw new ViberError('NOT_FOUND', `Unknown worker: ${id}`);
     return found.thread;
   }
   private describe(leadId: string) {
@@ -152,7 +175,7 @@ export class Team implements ToolServer {
       worker: id,
       title: thread.title,
       model: memberName(thread),
-      status: status[thread.status],
+      status: statusText[thread.status],
     }));
   }
   private exclusive<T>(id: string, work: () => Promise<T>): Promise<T> {
@@ -162,10 +185,10 @@ export class Team implements ToolServer {
   }
 
   async call(lead: Thread, name: string, args: unknown, signal: AbortSignal): Promise<unknown> {
-    if (!Object.hasOwn(tools, name)) throw new DumenError('NOT_FOUND', `Unknown tool: ${name}`);
+    if (!Object.hasOwn(tools, name)) throw new ViberError('NOT_FOUND', `Unknown tool: ${name}`);
     const parsed = tools[name as Tool].input.safeParse(args ?? {});
     if (!parsed.success)
-      throw new DumenError('VALIDATION', z.prettifyError(parsed.error).slice(0, 800));
+      throw new ViberError('VALIDATION', z.prettifyError(parsed.error).slice(0, 800));
     const input = parsed.data;
     switch (name as Tool) {
       case 'list_team':
@@ -179,7 +202,7 @@ export class Team implements ToolServer {
       case 'message_worker':
         return this.message(lead, input as Input<'message_worker'>);
       case 'merge_worker':
-        return this.exclusive(lead.id, () => this.merge(lead, input as Input<'merge_worker'>));
+        return this.merge(lead, input as Input<'merge_worker'>, signal);
       case 'stop_worker': {
         const thread = this.find(lead.id, (input as Input<'stop_worker'>).worker);
         await this.stop(thread);
@@ -190,13 +213,15 @@ export class Team implements ToolServer {
   private async start(lead: Thread, input: Input<'start_worker'>) {
     const { storage, adapterHost, orchestratorDeps, eventStore, worktreesDir } = this.ctx;
     const member = lead.team?.[input.member - 1];
-    if (!member) throw new DumenError('VALIDATION', `Team members: 1 to ${lead.team?.length}`);
+    if (!member) throw new ViberError('VALIDATION', `Team members: 1 to ${lead.team?.length}`);
+    if (member.role === 'verify')
+      throw new ViberError('VALIDATION', 'This member only verifies. merge_worker starts it.');
     const turn = storage.listTurns(lead.id).at(-1);
     const mine = this.workers(lead.id).map((w) => w.thread);
     if (mine.filter((t) => busy.includes(t.status)).length >= MAX_ACTIVE)
-      throw new DumenError('INVALID_STATE', `${MAX_ACTIVE} workers are running. Wait for one.`);
+      throw new ViberError('INVALID_STATE', `${MAX_ACTIVE} workers are running. Wait for one.`);
     if (mine.filter((t) => t.createdAt >= (turn?.startedAt ?? 0)).length >= MAX_PER_TURN)
-      throw new DumenError('INVALID_STATE', `At most ${MAX_PER_TURN} workers per request.`);
+      throw new ViberError('INVALID_STATE', `At most ${MAX_PER_TURN} workers per request.`);
     const base = await checkpoint(lead, turn, 'manual', orchestratorDeps.now());
     const threadId = orchestratorDeps.createId('thr');
     const { decision, thread } = decideStartThread(
@@ -212,7 +237,7 @@ export class Team implements ToolServer {
         reasoningEffort: member.reasoningEffort,
         workspaceMode: 'worktree',
         workspacePath: join(worktreesDir, lead.projectId, threadId),
-        branch: `dumen/${threadId}`,
+        branch: `viber-desktop/${threadId}`,
         baseRef: base.commitSha,
         policy: lead.policy,
         network: lead.network,
@@ -245,28 +270,10 @@ export class Team implements ToolServer {
     return { workers: this.describe(lead.id) };
   }
   private async result(lead: Thread, input: Input<'worker_result'>) {
-    const { storage } = this.ctx;
     const thread = this.find(lead.id, input.worker);
-    const turn = storage.listTurns(thread.id).at(-1);
-    const items = storage.listItems(thread.id).filter((i) => i.turnId === turn?.id);
-    const answer = items.findLast((i) => i.type === 'agent_message');
-    const { baseRef } = thread.workspace;
-    const after = turn?.checkpointAfter;
-    const files = baseRef && after ? await changedFiles(thread.workspace.path, baseRef, after) : [];
     return {
       worker: input.worker,
-      status: status[thread.status],
-      ...(turn?.error ? { error: cut(turn.error, 1000) } : {}),
-      answer: answer?.type === 'agent_message' ? cut(answer.text, 6000) : '',
-      files: files.slice(0, 80),
-      commands: items
-        .flatMap((i) =>
-          i.type === 'command' ? [{ command: cut(i.command, 200), exitCode: i.exitCode }] : [],
-        )
-        .slice(-12),
-      ...(input.patch && baseRef && after
-        ? { patch: cut((await preview(thread, baseRef, after)).patch, 24000) }
-        : {}),
+      ...(await taskReport(this.ctx.storage, thread, input.patch)),
     };
   }
   private async message(lead: Thread, input: Input<'message_worker'>) {
@@ -285,17 +292,158 @@ export class Team implements ToolServer {
     await eventStore.commit(decision);
     return { worker: input.worker, status: 'running' };
   }
-  private async merge(lead: Thread, input: Input<'merge_worker'>) {
-    const { storage, adapterHost, orchestratorDeps } = this.ctx;
+  private verifications(leadId: string, baseRef: string) {
+    return this.ctx.storage
+      .listThreads({ includeArchived: true })
+      .filter(
+        (t) => t.parentId === leadId && t.origin === 'verify' && t.workspace.baseRef === baseRef,
+      )
+      .sort((a, b) => a.createdAt - b.createdAt);
+  }
+  // Has another model check the finished work. The same state of the files is never checked twice
+  // by the same member, and a verifier that could not run is replaced by the next one.
+  private async verify(lead: Thread, worker: Thread, after: string, signal: AbortSignal) {
+    const { storage } = this.ctx;
+    const verifiers = (lead.team ?? []).filter((m) => m.role === 'verify');
+    const same = (m: TeamMember, t: Thread) => m.provider === t.provider && m.model === t.model;
+    const open = await this.exclusive(lead.id, async () => {
+      const known = this.verifications(lead.id, after);
+      const useful = known.find((t) => busy.includes(t.status) || t.status === 'idle');
+      if (useful) return useful.id;
+      const next = verifiers
+        .filter((m) => !known.some((t) => same(m, t)))
+        // A model of another company is less likely to share the mistakes of the worker.
+        .sort(
+          (a, b) => Number(a.provider === worker.provider) - Number(b.provider === worker.provider),
+        )[0];
+      return next && (await this.startVerifier(lead, worker, after, next)).id;
+    });
+    if (!open) return { state: 'unavailable' as const };
+    const end = Date.now() + MAX_WAIT_SECONDS * 1000;
+    let thread = storage.getThread(open);
+    while (thread && busy.includes(thread.status) && !signal.aborted && Date.now() < end) {
+      await new Promise((resolve) => setTimeout(resolve, 300));
+      thread = storage.getThread(open);
+    }
+    if (!thread || busy.includes(thread.status)) return { state: 'running' as const };
+    const by = memberName(thread);
+    const { answer, error } = await taskReport(storage, thread, false);
+    if (thread.status !== 'idle') return { state: 'broken' as const, id: open, by, error };
+    return { state: readVerdict(answer), id: open, by, answer };
+  }
+  private async startVerifier(lead: Thread, worker: Thread, after: string, member: TeamMember) {
+    const { storage, adapterHost, orchestratorDeps, eventStore, worktreesDir } = this.ctx;
+    const { answer, files, patch } = await taskReport(storage, worker, true);
+    const asked = storage.listTurns(worker.id).map((t) => t.input.text);
+    const threadId = orchestratorDeps.createId('thr');
+    const title = `Kontrol: ${worker.title}`.slice(0, 80);
+    const { decision, thread } = decideStartThread(
+      adapterHost.buildStateView(),
+      {
+        threadId,
+        projectId: lead.projectId,
+        parentId: lead.id,
+        role: 'worker',
+        origin: 'verify',
+        provider: member.provider,
+        model: member.model,
+        reasoningEffort: member.reasoningEffort,
+        workspaceMode: 'worktree',
+        workspacePath: join(worktreesDir, lead.projectId, threadId),
+        branch: `viber-desktop/${threadId}`,
+        baseRef: after,
+        policy: lead.policy,
+        network: lead.network,
+        title,
+        input: {
+          text: [
+            `The task was:\n${asked.join('\n\nThen:\n')}`,
+            `Changed files: ${files.map((f) => f.path).join(', ')}`,
+            `The report of the other agent (a claim, not a fact):\n${answer}`,
+            `The changes, already present in your files:\n${patch ?? ''}`,
+            ...(member.note ? [`The user wants you to: ${member.note}`] : []),
+            'Verify this work. End with VERDICT: PASS or VERDICT: FAIL.',
+          ].join('\n\n'),
+        },
+      },
+      orchestratorDeps,
+    );
+    await eventStore.commit(decision);
+    await adapterHost.addItem(lead.id, {
+      type: 'subagent',
+      description: title,
+      childThreadId: thread.id,
+    });
+    return thread;
+  }
+  private async merge(lead: Thread, input: Input<'merge_worker'>, signal: AbortSignal) {
+    const { storage, adapterHost } = this.ctx;
     if (lead.policy === 'read_only')
-      throw new DumenError('POLICY_DENIED', 'This task may not change files');
+      throw new ViberError('POLICY_DENIED', 'This task may not change files');
     const thread = this.find(lead.id, input.worker);
     const turn = storage.listTurns(thread.id).at(-1);
     const { baseRef } = thread.workspace;
     if (thread.status !== 'idle' || turn?.status !== 'completed' || !turn.checkpointAfter)
-      throw new DumenError('INVALID_STATE', `The worker is not done: ${status[thread.status]}`);
-    if (!baseRef) throw new DumenError('INVALID_STATE', 'The worker has no base snapshot');
-    const merged = await mergeSnapshot(lead, baseRef, turn.checkpointAfter, orchestratorDeps.now());
+      throw new ViberError('INVALID_STATE', `The worker is not done: ${statusText[thread.status]}`);
+    if (!baseRef) throw new ViberError('INVALID_STATE', 'The worker has no base snapshot');
+    const after = turn.checkpointAfter;
+    const changed = await changedFiles(thread.workspace.path, baseRef, after);
+    if (changed.length && lead.team?.some((m) => m.role === 'verify')) {
+      const seen = this.verifications(lead.id, after).some((t) => !busy.includes(t.status));
+      const check = await this.verify(lead, thread, after, signal);
+      if (check.state === 'running')
+        return {
+          merged: false,
+          verifying: true,
+          hint: 'Call merge_worker again to go on waiting.',
+        };
+      if (check.state !== 'unavailable' && !this.told.has(check.id)) {
+        this.told.add(check.id);
+        await this.tell(lead.id, thread.title, check.state, check.by);
+      }
+      // The reason only counts once a verifier has had its turn.
+      const forced = input.unverified_reason && (seen || check.state === 'unavailable');
+      if (check.state !== 'passed' && !forced)
+        return {
+          merged: false,
+          verification: {
+            result: check.state,
+            ...('by' in check ? { by: check.by } : {}),
+            ...('answer' in check ? { findings: check.answer } : {}),
+            ...('error' in check ? { error: check.error } : {}),
+          },
+          hint:
+            check.state === 'failed'
+              ? 'Nothing was applied. Check the findings and send the real ones to the worker with message_worker.'
+              : check.state === 'broken'
+                ? 'The verifier could not finish. Call merge_worker again to try the next one.'
+                : 'No verifier could run. Check the work yourself, then merge with unverified_reason.',
+        };
+      if (check.state !== 'passed') {
+        const result = await this.exclusive(lead.id, () => this.apply(lead, baseRef, after));
+        if (result.merged)
+          await adapterHost.addItem(lead.id, {
+            type: 'notice',
+            level: 'warn',
+            text: `Doğrulanmadan birleştirildi: ${thread.title}. Orkestratörün gerekçesi: ${input.unverified_reason}`,
+          });
+        return result;
+      }
+    }
+    return this.exclusive(lead.id, () => this.apply(lead, baseRef, after));
+  }
+  private tell(leadId: string, title: string, state: string, by: string) {
+    const passed = state === 'passed';
+    const result = passed ? 'geçti' : state === 'failed' ? 'kaldı' : 'tamamlanamadı';
+    return this.ctx.adapterHost.addItem(leadId, {
+      type: 'notice',
+      level: passed ? 'info' : 'warn',
+      text: `Doğrulama ${result}: ${title} (${by})`,
+    });
+  }
+  private async apply(lead: Thread, baseRef: string, after: string) {
+    const { adapterHost, orchestratorDeps } = this.ctx;
+    const merged = await mergeSnapshot(lead, baseRef, after, orchestratorDeps.now());
     if (merged.conflicts.length)
       return {
         merged: false,
@@ -322,6 +470,7 @@ export class Team implements ToolServer {
   }
   // The stop button of the lead stops the whole team.
   async stopAll(leadId: string) {
-    for (const { thread } of this.workers(leadId)) await this.stop(thread);
+    for (const thread of this.ctx.storage.listThreads())
+      if (thread.parentId === leadId && thread.role === 'worker') await this.stop(thread);
   }
 }

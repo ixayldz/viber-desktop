@@ -1,30 +1,35 @@
 import { randomBytes } from 'node:crypto';
 import { existsSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AntigravityAdapter } from '@dumen/adapter-acp';
-import { ClaudeAdapter } from '@dumen/adapter-claude';
-import { CodexAdapter } from '@dumen/adapter-codex';
-import { MockAdapter } from '@dumen/adapter-mock';
-import type { ProviderAdapter } from '@dumen/adapter-sdk';
-import { createIdFactory, type IdPrefix } from '@dumen/contracts';
+import { AntigravityAdapter } from '@viber-desktop/adapter-acp';
+import { ClaudeAdapter } from '@viber-desktop/adapter-claude';
+import { CodexAdapter } from '@viber-desktop/adapter-codex';
+import { MockAdapter } from '@viber-desktop/adapter-mock';
+import type { ProviderAdapter } from '@viber-desktop/adapter-sdk';
+import { createIdFactory, type IdPrefix } from '@viber-desktop/contracts';
 import {
   decideRecoverOnStartup,
   EffectWorker,
   EventStore,
   LiveBus,
   type OrchestratorDeps,
-} from '@dumen/core';
-import { acquireLease, openDatabase, SqliteCoreStorage, TokenStore } from '@dumen/db';
+} from '@viber-desktop/core';
+import { acquireLease, openDatabase, SqliteCoreStorage, TokenStore } from '@viber-desktop/db';
 import pino from 'pino';
 import { AdapterHost } from './adapter-host.js';
 import { AppRunner } from './app-runner.js';
 import { ensureLocalToken } from './auth.js';
 import { Automations } from './automations.js';
 import { registerEffectHandlers } from './effects.js';
-import { type DumenPaths, ensureDumenDirectories, resolveDumenPaths } from './paths.js';
+import { Fallback } from './fallback.js';
+import { ensureViberDirectories, resolveViberPaths, type ViberPaths } from './paths.js';
 import { Pipelines } from './pipelines.js';
+import { PullWatcher } from './pull-watch.js';
 import { RpcRouter } from './rpc-router.js';
+import { Sandboxes } from './sandbox.js';
 import { createDaemonServer } from './server.js';
+import { Tasks } from './tasks.js';
 import { Team } from './team.js';
 import { Terminals } from './terminals.js';
 
@@ -41,7 +46,7 @@ export interface StartDaemonOptions {
 }
 
 export interface RunningDaemon {
-  paths: DumenPaths;
+  paths: ViberPaths;
   host: string;
   port: number;
   wsUrl: string;
@@ -53,12 +58,13 @@ export interface RunningDaemon {
   eventStore: EventStore;
   liveBus: LiveBus;
   adapterHost: AdapterHost;
+  pulls: PullWatcher;
   stop: () => Promise<void>;
 }
 
 export async function startDaemon(options: StartDaemonOptions = {}): Promise<RunningDaemon> {
-  const paths = resolveDumenPaths(options.homeDir);
-  ensureDumenDirectories(paths);
+  const paths = resolveViberPaths(options.homeDir);
+  ensureViberDirectories(paths);
 
   const logger = pino({ level: process.env.LOG_LEVEL ?? 'silent' });
   const host = options.host ?? '127.0.0.1';
@@ -125,14 +131,29 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Run
     };
     const team = new Team(context);
     adapterHost.team = team;
+    const tasks = new Tasks(context);
+    adapterHost.tasks = tasks;
     const apps = new AppRunner(storage);
     adapterHost.apps = apps;
+    const sandboxes = new Sandboxes(
+      storage,
+      () => adapterHost.listAdapters().find((a) => a.sandbox)?.sandbox,
+      paths.localTokenPath,
+      join(paths.runDir, 'sandbox-client.cjs'),
+    );
+    adapterHost.sandboxes = sandboxes;
     const pipelines = new Pipelines({ ...context, team });
     await pipelines.recover();
     const automations = new Automations(context);
+    const fallback = new Fallback(context);
+    const pulls = new PullWatcher(context);
     registerEffectHandlers(effectWorker, adapterHost, async (id) => {
       const thread = storage.getThread(id);
-      if (thread) await automations.finished(thread);
+      if (thread && (await fallback.next(thread))) return;
+      if (thread) {
+        void pulls.finished(thread);
+        await automations.finished(thread);
+      }
       // Still preparing means the daemon is stopping. Startup recovery handles that thread.
       if (thread?.runId && thread.status !== 'preparing') await pipelines.advance(thread);
     });
@@ -144,6 +165,8 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Run
       automations,
       pipelines,
       team,
+      sandboxes,
+      pulls,
     });
 
     let launch: { ticket: string; expires: number } | undefined;
@@ -158,7 +181,8 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Run
       paths,
       tokenStore,
       rpcRouter,
-      toolServers: [team, apps],
+      toolServers: [team, tasks, apps, sandboxes],
+      sandboxes,
       version: '0.1.0',
       webDistDir: options.webDistDir,
     });
@@ -168,8 +192,11 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Run
     const actualPort = typeof addr === 'object' && addr !== null ? addr.port : port;
     team.baseUrl = `http://${host}:${actualPort}`;
     apps.baseUrl = team.baseUrl;
+    tasks.baseUrl = team.baseUrl;
+    sandboxes.baseUrl = team.baseUrl;
     effectWorker.start();
     automations.start();
+    pulls.start();
 
     writeFileSync(
       paths.lockPath,
@@ -181,13 +208,15 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Run
     const stop = async () => {
       if (stopped) return;
       stopped = true;
-      logger.info('Stopping dumen daemon');
+      logger.info('Stopping viber-desktop daemon');
       pipelines.stop();
       await automations.stop();
+      await pulls.stop();
       terminals.closeAll();
       await apps.stopAll();
       await effectWorker.stop();
       await adapterHost.disposeAll();
+      await sandboxes.closeAll();
       await effectWorker.join();
       await server.close();
       openedDb.close();
@@ -213,6 +242,7 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Run
       eventStore,
       liveBus,
       adapterHost,
+      pulls,
       stop,
     };
   } catch (err) {

@@ -1,7 +1,8 @@
 import { isAbsolute, relative, resolve } from 'node:path';
-import type { ApprovalRequest, NetworkMode, PolicyMode } from '@dumen/contracts';
+import type { ApprovalRequest, NetworkMode, PolicyMode } from '@viber-desktop/contracts';
 import { hostOf } from './rules.js';
 
+export { type Plan, planCommand, withoutMark } from './automatic.js';
 export { BROWSER_SERVER, browserRequest } from './browser.js';
 export { compile, evaluateRules, type Match, suggestRules, type Verdict } from './rules.js';
 export type Rule = 'deny' | 'ask' | 'allow';
@@ -12,7 +13,7 @@ export interface Guard {
   reason: string;
 }
 const secretInCommand =
-  /(?:^|[\s"'=:\\/])(?:\.aws|\.ssh|id_rsa[^\\/\s"']*|\.dumen[\\/](?:dumen\.db[^\\/\s"']*|local-token|vapid\.json|policy\.jsonc))(?=[\\/\s"']|$)/i;
+  /(?:^|[\s"'=:\\/])(?:\.aws|\.ssh|id_rsa[^\\/\s"']*|\.viber-desktop[\\/](?:viber-desktop\.db[^\\/\s"']*|local-token|vapid\.json|policy\.jsonc))(?=[\\/\s"']|$)/i;
 const removers = /^(?:.*[\\/])?(rm|rmdir|rd|del|erase|remove-item|ri)(?:\.exe)?$/i;
 function isRoot(word: string) {
   const path = word.replace(/[\\/]+/g, '/').replace(/\/(?:\*|\.)?$/, '');
@@ -81,7 +82,7 @@ export function decidePermission(
   for (const path of req.paths ?? []) {
     const full = resolve(root, path);
     if (
-      /(?:^|[\\/])(?:\.aws|\.ssh|\.dumen[\\/](?:dumen\.db|local-token|vapid\.json|policy\.jsonc)|id_rsa[^\\/]*)(?:[\\/]|$)/i.test(
+      /(?:^|[\\/])(?:\.aws|\.ssh|\.viber-desktop[\\/](?:viber-desktop\.db|local-token|vapid\.json|policy\.jsonc)|id_rsa[^\\/]*)(?:[\\/]|$)/i.test(
         full,
       )
     )

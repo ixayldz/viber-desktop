@@ -1,15 +1,15 @@
-import { AntigravityAdapter } from '@dumen/adapter-acp';
-import { ClaudeAdapter } from '@dumen/adapter-claude';
-import { CodexAdapter, remainingQuota } from '@dumen/adapter-codex';
+import { AntigravityAdapter } from '@viber-desktop/adapter-acp';
+import { ClaudeAdapter } from '@viber-desktop/adapter-claude';
+import { CodexAdapter, remainingQuota } from '@viber-desktop/adapter-codex';
 import {
   type AdapterEvent,
   type Launcher,
   nativeEnv,
   type Obj,
   type SessionOptions,
-} from '@dumen/adapter-sdk';
-import { decidePermission } from '@dumen/policy';
-import { evaluate, retryFeedback, reviewFindings } from '@dumen/verify';
+} from '@viber-desktop/adapter-sdk';
+import { decidePermission } from '@viber-desktop/policy';
+import { evaluate, retryFeedback, reviewFindings } from '@viber-desktop/verify';
 import { describe, expect, it } from 'vitest';
 
 const opts: SessionOptions = {
@@ -227,6 +227,80 @@ describe('native transports', () => {
       if (Adapter === CodexAdapter) expect(calls).toContain('account/read');
     });
   }
+  // A Claude CLI that answers every message and adds up its cost like the real one.
+  function openClaude() {
+    const starts: { args: string[]; closed: boolean; emit: (msg: Obj) => Promise<void> }[] = [];
+    const adapter = new ClaudeAdapter((_cmd, args, _cwd, emit) => {
+      const start = { args, closed: false, emit };
+      starts.push(start);
+      let cost = 0;
+      return {
+        close() {
+          start.closed = true;
+        },
+        async call() {
+          return {};
+        },
+        write(msg) {
+          const text = JSON.stringify(msg);
+          if (msg.type !== 'user' || text.includes('wait')) return;
+          cost += 0.5;
+          const usage = { input_tokens: 1 };
+          void emit({ type: 'system', subtype: 'init', session_id: 'sess' });
+          void emit({ type: 'result', subtype: 'success', total_cost_usd: cost, usage });
+        },
+      };
+    });
+    const events: AdapterEvent[] = [];
+    const sink = {
+      emit: (e: AdapterEvent) => events.push(e),
+      raw() {},
+      requestApproval: async () => ({ decision: 'deny' as const, decidedBy: 'user' as const }),
+    };
+    const session = () => adapter.start({ ...opts, interactive: true }, sink);
+    return { adapter, starts, events, sink, session };
+  }
+  const running = (starts: { closed: boolean }[]) => starts.map((s) => !s.closed);
+  it('keeps the CLI for the next message and starts it again only when it has to', async () => {
+    const { starts, events, session: open } = openClaude();
+    const session = await open();
+    session.warm?.();
+    expect(starts).toHaveLength(1);
+    await session.sendTurn(input);
+    await session.sendTurn(input);
+    expect(running(starts)).toEqual([true]);
+    // Every answer has its own cost although the CLI reports the sum.
+    const costs = events.flatMap((e) => (e.type === 'turnCompleted' ? [e.usage?.costUsd] : []));
+    expect(costs).toEqual([0.5, 0.5]);
+    // Other permissions need other arguments. The conversation goes on.
+    await session.updatePolicy({ ...opts.policy, network: 'on' });
+    await session.sendTurn(input);
+    expect(running(starts)).toEqual([false, true]);
+    expect(starts[1]?.args.join(' ')).toContain('--resume sess');
+    // Stopping ends the CLI and whatever it runs.
+    const stopped = session.sendTurn({ ...input, text: 'wait' });
+    await session.interrupt();
+    await stopped;
+    expect(running(starts)).toEqual([false, false]);
+    expect(events.at(-1)).toMatchObject({ type: 'turnCompleted', status: 'interrupted' });
+    // A question that nobody could answer leaves the CLI unusable.
+    await session.sendTurn(input);
+    await starts[2]?.emit({ type: 'control_request', request_id: 'x', request: {} });
+    await session.sendTurn(input);
+    expect(running(starts)).toEqual([false, false, false, true]);
+    await session.dispose();
+    expect(running(starts)).toEqual([false, false, false, false]);
+  });
+  it('keeps three CLIs at most and none for a role with a single message', async () => {
+    const { adapter, starts, sink, session } = openClaude();
+    const sessions = [await session(), await session(), await session(), await session()];
+    for (const s of sessions) await s.sendTurn(input);
+    expect(running(starts)).toEqual([false, true, true, true]);
+    await (await adapter.start(opts, sink)).sendTurn(input);
+    expect(running(starts)).toEqual([false, true, true, true, false]);
+    await Promise.all(sessions.map((s) => s.dispose()));
+    expect(running(starts)).not.toContain(true);
+  });
   it('distinguishes a structured Claude rate limit from normal response text', async () => {
     const events: AdapterEvent[] = [];
     const session = await new ClaudeAdapter((_cmd, _args, _cwd, emit) => ({
