@@ -21,7 +21,7 @@ import { AppRunner } from './app-runner.js';
 import { ensureLocalToken } from './auth.js';
 import { Automations } from './automations.js';
 import { registerEffectHandlers } from './effects.js';
-import { type DumenPaths, ensureDumenDirectories, resolveDumenPaths } from './paths.js';
+import { type DumenPaths, openDumenHome } from './paths.js';
 import { Pipelines } from './pipelines.js';
 import { RpcRouter } from './rpc-router.js';
 import { createDaemonServer } from './server.js';
@@ -57,8 +57,7 @@ export interface RunningDaemon {
 }
 
 export async function startDaemon(options: StartDaemonOptions = {}): Promise<RunningDaemon> {
-  const paths = resolveDumenPaths(options.homeDir);
-  ensureDumenDirectories(paths);
+  const paths = openDumenHome(options.homeDir);
 
   const logger = pino({ level: process.env.LOG_LEVEL ?? 'silent' });
   const host = options.host ?? '127.0.0.1';

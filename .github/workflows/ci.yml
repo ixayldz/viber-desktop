@@ -29,6 +29,10 @@ jobs:
     name: e2e (ubuntu-latest)
     runs-on: ubuntu-latest
     needs: check
+    env:
+      # The browser check keeps the sandbox on. Ubuntu allows that for the installed Chrome, but not
+      # for the Chromium that Playwright downloads.
+      DUMEN_BROWSER: chrome
     steps:
       - uses: actions/checkout@v4
       - uses: pnpm/action-setup@v4
@@ -38,7 +42,5 @@ jobs:
           cache: pnpm
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
-      - name: Install Playwright Chromium
-        run: pnpm exec playwright install chromium --with-deps
       - name: Run E2E tests
         run: pnpm e2e

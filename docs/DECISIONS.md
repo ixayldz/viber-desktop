@@ -177,3 +177,15 @@ Görseller modele doğrudan verilir. Diğer dosyalar görev dizinindeki `.dumen-
 - Codex'in yapılacaklar aracı varsayılan olarak kapalıdır, Dümen `tools.update_plan.enabled` ile açar.
 - Antigravity'nin araç tanımlarını kendi klasöründen okuması zaman çizgisinde gösterilmez.
 - Ekip seçiliyken liderin kendi alt ajanları kapatılır (Codex `agents.enabled`, Claude `Task`). Açıkken Codex işi seçilen worker yerine kendi alt ajanına verebiliyordu. Antigravity'de böyle bir ayar yok, yalnızca talimatla istenir.
+
+## 2026-12-28 · ADR-032 · Üç sistemde CI
+
+İlk CI koşusu üç sistemde de düştü. Hataların çoğu testte değil üründeydi:
+
+- **Kapanış:** Bir araç çağrısının yanıtı yazılırken Dümen kapanırsa bağlantı 72 saniye açık kalıyor ve kapanış onu bekliyordu. Sunucu artık bütün işler bittikten sonra açık bağlantıları keser.
+- **Bağlantı arkasındaki klasör:** Ev klasörü bir bağlantı ya da kısa Windows adı (`RUNNER~1`) üzerinden açılırsa görevin dosyaları görevin dışında sayılıyor, görev hiç başlamıyordu. Daemon ev klasörünü açılışta gerçek yoluna çevirir.
+- **macOS terminali:** `node-pty` paketi yardımcı programını çalıştırma izni olmadan dağıtıyor. İzin ilk terminalde verilir. Düzeltilmiş kararlı sürüm çıkınca kaldırılabilir.
+- **`better-sqlite3`:** Hazır dosyaları paketin içindedir. pnpm yine de boş bir derleme adımı çalıştırıyor ve Visual Studio arıyordu. Derlenmeyecek paketler listesine alındı.
+- **Satır sonları:** `.gitattributes` her sistemde LF verir. Windows'ta CRLF gelen dosyalar biçim denetiminden geçmiyordu.
+
+E2E, Ubuntu makinesinde kurulu Chrome'u kullanır (`DUMEN_BROWSER=chrome`). Tarayıcı kontrolü yalıtımı açık tutar; Ubuntu bunu Playwright'ın indirdiği Chromium için engeller.

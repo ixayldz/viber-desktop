@@ -150,6 +150,27 @@ it('limits running workers, stops the team with its lead and rejects a stale key
   expect((await fetch(server.url)).status).toBe(405);
 }, 60000);
 
+it('stops at once while a tool call is still waiting for its answer', async () => {
+  let answered = false;
+  const hang = () => new Promise<void>(() => {});
+  const adapter = new ScriptedAdapter(async (tools) => {
+    await tools('start_worker', { member: 1, title: 'w', task: 't' });
+    // Like a CLI that keeps its connection open after its task was stopped.
+    await tools('wait_workers', {}).finally(() => {
+      answered = true;
+    });
+  }, hang);
+  const { daemon, call, project } = await open([adapter]);
+  const projectId = await project(await repo());
+  await call('thread.start', { projectId, ...codex, team: [codex], input: { text: 'go' } });
+  await vi.waitFor(() => expect(adapter.sessions).toHaveLength(2), { timeout: 30000 });
+  await new Promise((done) => setTimeout(done, 400));
+  expect(answered).toBe(false);
+  const began = Date.now();
+  await daemon.stop();
+  expect(Date.now() - began).toBeLessThan(8000);
+}, 60000);
+
 it('continues the same conversation with another provider', async () => {
   const texts: string[] = [];
   const script: Script = async (_tools, _opts, text) => {

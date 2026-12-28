@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, realpathSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { AdapterSink } from '@dumen/adapter-sdk';
 import type { ApprovalDecision, PolicyStatus, Thread } from '@dumen/contracts';
@@ -14,7 +14,8 @@ async function start(home = temp()) {
         kind: 'command',
         summary: command,
         command,
-        cwd: opts.cwd,
+        // A real CLI asks the system for its folder and gets the path without links.
+        cwd: realpathSync.native(opts.cwd),
         options: ['allow_once', 'allow_session', 'deny'],
         providerRef: command,
       });
@@ -107,4 +108,23 @@ it('follows deny rules, trusted repository rules and stops trusting a broken fil
   expect(status.errors).toHaveLength(1);
   await call('approval.respond', { approvalId: card.id, decision: 'deny' });
   await settled(two.id);
+}, 60000);
+
+it('follows the same rules when the home folder is behind a link', async () => {
+  const link = join(temp(), 'home');
+  symlinkSync(temp(), link, 'junction');
+  const { call, project, task, settled, answers } = await start(link);
+  const root = await repo();
+  mkdirSync(join(root, '.dumen'));
+  const rules = [{ id: 'team', kind: 'command', match: 'glob:make check', decision: 'allow' }];
+  writeFileSync(join(root, '.dumen/policy.jsonc'), JSON.stringify({ rules }));
+  const projectId = await project(root);
+  const { id, workspace } = await task(projectId, 'make check / git status');
+  expect((await settled(id)).turns[0].error).toBeUndefined();
+  expect(answers.map(([, d]) => d.decidedBy)).toEqual([
+    'rule:team',
+    'rule:builtin-readonly-commands',
+  ]);
+  expect(workspace.path).toBe(realpathSync.native(workspace.path));
+  await call('thread.archive', { threadId: id });
 }, 60000);

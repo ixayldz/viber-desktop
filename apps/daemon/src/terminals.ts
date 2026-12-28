@@ -1,5 +1,6 @@
-import { existsSync } from 'node:fs';
+import { accessSync, chmodSync, constants, existsSync } from 'node:fs';
 import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
 import { createPrefixedId, DumenError, type TerminalId, type TerminalView } from '@dumen/contracts';
 import type { IPty } from 'node-pty';
 import type { RpcClientContext } from './rpc-router.js';
@@ -15,6 +16,19 @@ function shell(): [string, string[]] {
   if (process.platform !== 'win32') return [process.env.SHELL ?? 'bash', ['-l']];
   const modern = `${process.env.ProgramFiles}\\PowerShell\\7\\pwsh.exe`;
   return [existsSync(modern) ? modern : 'powershell.exe', ['-NoLogo']];
+}
+
+// The npm package of node-pty lacks the execute permission on its macOS helper, and every shell then
+// fails with "posix_spawnp failed". See https://github.com/microsoft/node-pty/issues/850.
+function repairHelper(entry: string) {
+  const folder = join(dirname(entry), '..', 'prebuilds', `darwin-${process.arch}`);
+  const helper = join(folder, 'spawn-helper');
+  if (process.platform !== 'darwin' || !existsSync(helper)) return;
+  try {
+    accessSync(helper, constants.X_OK);
+  } catch {
+    chmodSync(helper, 0o755);
+  }
 }
 
 // One shell per task, in the folder of that task. It keeps running while the page is closed or
@@ -42,7 +56,9 @@ export class Terminals {
 
   private start(key: string, size: { cwd: string; cols: number; rows: number }): Terminal {
     // Loaded on first use, so that a missing native module only affects the terminal.
-    const { spawn } = createRequire(import.meta.url)('node-pty') as typeof import('node-pty');
+    const require = createRequire(import.meta.url);
+    repairHelper(require.resolve('node-pty'));
+    const { spawn } = require('node-pty') as typeof import('node-pty');
     const env = Object.fromEntries(
       Object.entries(process.env).filter(([name]) => !/^(DUMEN_|npm_|NODE_ENV$)/i.test(name)),
     );

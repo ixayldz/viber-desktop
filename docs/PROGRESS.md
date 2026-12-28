@@ -74,4 +74,4 @@ Biçim denetimi 148 uyarı veriyor, hata yok.
 - Pipeline'da her ölçüt için bağımsız kanıt denetimi ve sunucu gerektiren uygulamaların kontrolü.
 - Arena'da `node --test` dışındaki test komutları ve çakışma çözüm ekranı.
 - Hafıza derleyicisinde skill ve MCP hedefleri, dışarıdaki düzenlemeleri içe aktarma.
-- `ubuntu-latest` ve `macos-latest` CI koşuları. Depo henüz bir uzak depoya gönderilmedi.
+- Üç sistemde yeşil CI koşusu. İlk koşudaki hatalar düzeltildi (ADR-032), yeni koşu bekleniyor.

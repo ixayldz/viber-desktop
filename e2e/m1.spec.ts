@@ -492,7 +492,8 @@ test('runs a team, applies the result to the project and opens a terminal', asyn
   const terminal = page.getByTestId('terminal');
   await expect(terminal).toContainText(/>|\$/, { timeout: 20000 });
   await terminal.click();
-  await page.keyboard.type('echo dumen-$(1+1)');
+  // Both PowerShell and a POSIX shell can work this out.
+  await page.keyboard.type('echo dumen-$((1+1))');
   await page.keyboard.press('Enter');
   await expect(terminal).toContainText('dumen-2', { timeout: 15000 });
 });

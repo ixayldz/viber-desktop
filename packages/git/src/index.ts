@@ -143,20 +143,21 @@ export async function copyIgnoredFiles(root: string, worktree: string, names: st
   const results: CopyResult[] = [];
   for (const path of names) {
     const source = await plainFile(root, path);
+    // Asked before Git, which refuses to look behind a link and then seems to say "not ignored".
+    const linked = (await plainFile(worktree, path)) === 'unsafe';
     const inGit = path.split('/').some((p) => /^\.git$/i.test(p.replace(/[. ]+$/, '')));
     const ignored =
       source === 'file' &&
+      !linked &&
       !inGit &&
       (await git(worktree, ['check-ignore', '-q', '--', path]).then(
         () => true,
         () => false,
       ));
-    if (source !== 'file' || inGit) {
+    if (source !== 'file' || linked || inGit) {
       results.push({ path, result: source === 'missing' ? 'missing' : 'unsafe' });
     } else if (!ignored) {
       results.push({ path, result: 'not_ignored' });
-    } else if ((await plainFile(worktree, path)) === 'unsafe') {
-      results.push({ path, result: 'unsafe' });
     } else {
       await mkdir(dirname(join(worktree, path)), { recursive: true });
       await copyFile(join(root, path), join(worktree, path));
