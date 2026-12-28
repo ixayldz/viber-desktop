@@ -179,6 +179,12 @@ thead{display:none}table,tbody,tr,td,tbody th{display:block;width:auto}tbody tr{
 
 <section class="band" id="ozellikler"><div class="wide">
   <div class="feat">
+    <div class="row flip" id="kanit"><div>
+      <h2>Biten işi başka bir model sınar</h2>
+      <p><b>Kanıtla</b>’ya bas. Kodu yazmayan bir model kontroller hazırlar ve işi bozmaya çalışır. Viber Desktop her kontrolü eski ve yeni kodda kendisi çalıştırır. Kartta modelin iddiasını değil, ölçülen sonucu görürsün.</p>
+      <p>Bakman gereken satırlar ayrıca gösterilir. Kalan kontrolleri tek tıkla kodu yazan modele düzelttirirsin.</p>
+    </div><figure><img src="img/kanit.webp" width="1296" height="1262" loading="lazy" alt="Kanıt kartı: iki indirim kodu kanıtlanmış, ama kuruşlu fiyat eski kodda 99,9 kalırken yeni kodda 100 olmuş. Altta düzeltilmesini iste düğmesi var."></figure></div>
+
     <div class="row"><div>
       <h2>Sayfan sohbetin yanında açılır</h2>
       <p>Modelden uygulamayı çalıştırmasını iste, sonucu sağdaki panelde dene. Modeller sayfayı kendileri de açar, tıklar, yazar ve ekran görüntüsünü sohbete koyar.</p>
@@ -223,7 +229,7 @@ thead{display:none}table,tbody,tr,td,tbody th{display:block;width:auto}tbody tr{
     <li><h3>İndir ve aç</h3><p>ZIP’in tamamını bir klasöre çıkar ve <code>ViberDesktop.exe</code> dosyasını aç. Uygulama henüz imzalı değil. Windows uyarı gösterirse <b>Ek bilgi</b>, sonra <b>Yine de çalıştır</b> de.</p></li>
     <li><h3>Hesabına gir</h3><p><b>Ayarlar</b>’da <b>Giriş yap</b>’a bas. Giriş, sağlayıcının kendi penceresinde tamamlanır. Şifreni Viber Desktop görmez.</p></li>
     <li><h3>Projeni ekle, isteğini yaz</h3><p>Klasörünü seç ve ne istediğini düz cümleyle yaz. Birden çok model istiyorsan mesaj kutusundaki <b>Ekip</b> düğmesiyle worker’ları seç.</p></li>
-    <li><h3>Bak, sonra projeye aktar</h3><p>Git projelerinde görev ayrı bir kopyada çalışır. Değişiklikleri sağda incele. <b>Projeye aktar</b> demeden kendi klasörün değişmez.</p></li>
+    <li><h3>Bak, sonra projeye aktar</h3><p>Git projelerinde görev ayrı bir kopyada çalışır. Değişiklikleri sağda incele, emin olmak istersen <b>Kanıtla</b>’ya bas. <b>Projeye aktar</b> demeden kendi klasörün değişmez.</p></li>
   </ol>
 </div></section>
 
@@ -233,7 +239,7 @@ thead{display:none}table,tbody,tr,td,tbody th{display:block;width:auto}tbody tr{
   <div class="scroll"><table><thead><tr><th></th><th class="us">Viber Desktop</th><th>Codex</th><th>Claude Desktop</th><th>Antigravity</th></tr></thead><tbody id="cmp"></tbody></table></div>
   <p class="src">28 Aralık 2026’da resmî belgelerden derlendi: <a href="https://learn.chatgpt.com/docs/sandboxing">Codex</a>, <a href="https://code.claude.com/docs/en/desktop">Claude Desktop</a>, <a href="https://antigravity.google/docs/models/">Antigravity</a>. Bu ürünler hızlı değişiyor. Yanlış gördüğün bir satırı <a href="https://github.com/ixayldz/viber-desktop/issues">bize yaz</a>.</p>
   <div class="choose">
-    <div><h3>Viber Desktop sana uygunsa</h3><p>Birden çok aboneliğin var ve hangisi hangi işte iyiyse onu kullanmak istiyorsun. Bir modelin yazdığını başka bir şirketin modeline denetletmek istiyorsun. Kotan bitince işin yarım kalmasın istiyorsun.</p></div>
+    <div><h3>Viber Desktop sana uygunsa</h3><p>Birden çok aboneliğin var ve hangisi hangi işte iyiyse onu kullanmak istiyorsun. Bir modelin yazdığını başka bir şirketin modeline sınatmak ve sonucu ölçülmüş görmek istiyorsun. Kotan bitince işin yarım kalmasın istiyorsun.</p></div>
     <div><h3>Onlardan biri daha uygunsa</h3><p>Tek model sana yetiyor. Görevi telefondan izlemek, bulutta çalıştırmak ya da modele bilgisayarını kullandırmak istiyorsun. macOS veya Linux kullanıyorsun. Çok kişinin denediği, arkasında büyük bir ekip olan bir ürün arıyorsun; Viber Desktop henüz çok yeni.</p></div>
   </div>
 </div></section>
@@ -243,7 +249,8 @@ thead{display:none}table,tbody,tr,td,tbody th{display:block;width:auto}tbody tr{
   <div>
     <details><summary>Ücretli mi?</summary><p>Hayır. Uygulama ücretsiz ve MIT lisanslı. Modelleri kendi Claude, ChatGPT veya Google hesabınla kullanırsın, kullanımın o hesabın kotasından düşer.</p></details>
     <details><summary>Kodum nereye gidiyor?</summary><p>Uygulama bilgisayarında çalışır ve telemetri göndermez. Modele giden istekler, seçtiğin sağlayıcının kendi aracıyla doğrudan o sağlayıcıya gider.</p></details>
-    <details><summary>Ekip kullanmak daha mı çok kota harcar?</summary><p>Evet. Her worker kendi kotasını kullanır. Küçük işlerde tek model hem daha hızlı hem daha ucuzdur, ekibi bölünebilen işlerde aç.</p></details>
+    <details><summary>Kanıt kartına ne kadar güvenebilirim?</summary><p>Sonuçlar gerçekten çalıştırılan komutlardan gelir. Her satırı açıp komutu ve iki çıktıyı görebilirsin. Ama kontrolü yine bir model yazar ve belirsiz bir isteği yanlış yorumlayabilir. Bu yüzden düzeltme istemeden önce kalan satırı oku.</p></details>
+    <details><summary>Ekip ve kanıt daha mı çok kota harcar?</summary><p>Evet. Her worker kendi kotasını kullanır, sınayan model de öyle. Kanıt yalnızca sen isteyince çalışır. Küçük işlerde tek model hem daha hızlı hem daha ucuzdur, ekibi bölünebilen işlerde aç.</p></details>
     <details><summary>Windows 11’de denendi mi?</summary><p>Testler Windows 10’da yapıldı. Windows 11 de hedefleniyor ama henüz ayrıca denenmedi. Bir sorunla karşılaşırsan GitHub’da bildir.</p></details>
     <details><summary>Korumalı alan için ne gerekiyor?</summary><p>Codex CLI ve Git for Windows. <b>Araçlar → İzinler</b> ekranından bir kez kurulur ve yönetici izni ister. Kurmazsan uygulama çalışır, yalnızca daha çok soru sorar.</p></details>
     <details><summary>Rakuten Viber ile bağlantısı var mı?</summary><p>Yok. Viber Desktop bağımsız bir kodlama aracıdır, mesajlaşma uygulaması değildir. Anthropic, OpenAI ve Google ile de bağlantılı değildir.</p></details>
