@@ -54,6 +54,25 @@ export async function startArena(ctx: RpcRouterDeps, p: ArenaStart) {
     throw new ViberError('VALIDATION', 'Keep demo and live tasks separate');
   for (const c of p.contenders) ctx.adapterHost.getAdapter(c.provider);
   const project = projectFor(ctx, p.projectId, live);
+  if (live && p.reservePercent) {
+    for (const id of new Set(p.contenders.map((c) => c.provider))) {
+      const capacity = await ctx.adapterHost
+        .getAdapter(id)
+        .capacity?.()
+        .catch(() => undefined);
+      const left = capacity?.remainingPercent;
+      if (
+        capacity?.authenticated !== true ||
+        left == null ||
+        !Number.isFinite(left) ||
+        left <= p.reservePercent
+      )
+        throw new ViberError(
+          'INVALID_STATE',
+          `${id}: kota doğrulanamadı veya teslim payına ulaşıldı. Arena başlatılmadı.`,
+        );
+    }
+  }
   // Everyone starts from the same files.
   const { baseRef } = await projectState(project.rootPath);
   projectFor(ctx, p.projectId, live);

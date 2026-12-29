@@ -7,7 +7,9 @@ import { patternText } from './permission';
 export async function confirmTrust(projectId: string, prompt: string, demo = false) {
   const info = await rpcClient.call<TrustStatus>('project.trustStatus', { projectId });
   const { commands, verify, copy, passthrough } = info.setup;
-  if (info.trusted || (demo && !commands.length && !verify.length && !copy.length)) return true;
+  const { proofs } = info;
+  const quiet = [commands, verify, copy, proofs].every((list) => !list.length);
+  if (info.trusted || (demo && quiet)) return true;
   const list = (key: string, entries: string[]) =>
     entries.length ? ['', i18next.t(key), ...entries.map((entry) => `  ${entry}`)] : [];
   const message = [
@@ -15,6 +17,7 @@ export async function confirmTrust(projectId: string, prompt: string, demo = fal
     ...info.files,
     ...list('setup.runs', commands),
     ...list('setup.checks', verify),
+    ...list('setup.proves', proofs),
     ...list('setup.copies', copy),
     ...list('setup.passes', passthrough),
     ...list('setup.allows', info.allows.map(patternText)),

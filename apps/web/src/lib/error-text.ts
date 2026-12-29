@@ -1,11 +1,17 @@
-import { QUOTA_EXHAUSTED } from '@viber-desktop/contracts';
+import { QUOTA_EXHAUSTED, SUBSCRIPTION_UNAVAILABLE } from '@viber-desktop/contracts';
 import i18next from 'i18next';
 
 // The daemon reports in English. These are the messages a person can meet in daily use.
 // A part in braces stands for a name and is copied into the translation.
 export const turkish: Record<string, string> = {
+  [SUBSCRIPTION_UNAVAILABLE]:
+    'Oturum açık ancak sağlayıcı abonelik erişimini reddetti. Hesabındaki plan ve ödeme durumunu kontrol et veya başka bir sağlayıcı seç.',
   PROVIDER_QUOTA_EXHAUSTED:
     'Bu modelin kotası doldu. Yenilenmesini bekleyebilir veya başka bir modelle devam edebilirsin.',
+  'Critical handoff context exceeds the limit. Review the conversation before continuing.':
+    'Mesajların ve kararların başka bir modele eksiksiz aktarılamayacak kadar uzun. Önceki modelle devam et veya özetle yeni bir görev başlat.',
+  'The files of this task are still in use':
+    'Görevin dosyalarını başka bir program kullanıyor. O programı kapatıp mesajı yeniden gönder.',
   'Sandbox setup did not finish':
     'Kurulum tamamlanmadı. Açılan Windows penceresinde izin verip yeniden dene.',
   'The sandbox needs Codex and Git for Windows':
@@ -136,6 +142,8 @@ const entries = Object.entries(turkish).map(([english, text]) => {
 });
 
 export function errorText(message: string) {
+  if (message === SUBSCRIPTION_UNAVAILABLE && !i18next.language?.startsWith('tr'))
+    return 'Signed in, but subscription access was denied. Check your plan and billing status or choose another provider.';
   if (!i18next.language?.startsWith('tr'))
     return message === QUOTA_EXHAUSTED
       ? 'This model has no quota left. Wait until it renews or continue with another model.'

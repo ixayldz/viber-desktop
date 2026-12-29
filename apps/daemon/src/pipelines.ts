@@ -24,7 +24,15 @@ import { requireTrust } from './trust.js';
 
 export type PipelineContext = Omit<
   RpcRouterDeps,
-  'apps' | 'automations' | 'pipelines' | 'terminals' | 'sandboxes' | 'proofs' | 'pulls'
+  | 'apps'
+  | 'automations'
+  | 'pipelines'
+  | 'terminals'
+  | 'sandboxes'
+  | 'proofs'
+  | 'memories'
+  | 'drafts'
+  | 'pulls'
 >;
 const active = ['planning', 'generating', 'checking', 'evaluating'];
 export class Pipelines {

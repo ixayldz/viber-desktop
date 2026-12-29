@@ -108,7 +108,7 @@ Amaç: iş "bitti" denince güvenmek yerine görmek. Kodu yazmayan model sınar,
 - [x] Bozma denemeleri, açık kalan sözler, bakılması gereken satırlar
 - [x] Kalan kontrolleri işi yazan modele geri gönderme
 - [ ] Arayüz işlerinde önce ve sonra ekran görüntüsü
-- [ ] Kanıtlanan sözlerin projede kalması ve sonraki görevlerde yeniden çalışması
+- [x] Kanıtlanan sözlerin projede kalması ve sonraki görevlerde yeniden çalışması
 - [ ] Proje klasöründe (ayrı kopya olmadan) çalışan görevlerde kanıt
 - [ ] Model karnesi: hangi model hangi işte kanıttan geçiyor
 

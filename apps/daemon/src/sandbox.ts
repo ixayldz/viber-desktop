@@ -32,6 +32,12 @@ const tools = {
 const limits =
   'The sandbox has no internet, can write only in the folder of the task and cannot change the Git history. Each command starts in the folder of the task.';
 export const sandboxPrompt = `Everyday commands run without a question in a sandbox. ${limits} If the sandbox itself makes a command fail, run it once more with \`VIBER_DESKTOP_NO_SANDBOX=1 \` in front of it. The user may then be asked. Do not use that for a command that failed for another reason.`;
+export const askedSandboxPrompt = `Commands that the user approves run in a sandbox where possible. ${limits} If the sandbox itself makes a command fail, run it once more with \`VIBER_DESKTOP_NO_SANDBOX=1 \` in front of it. The user is then asked again. Do not use that for a command that failed for another reason.`;
+export const askedShellPrompt = `Run commands with \`run_command\` of the \`${SHELL_SERVER}\` tools (MCP). The user approves each one. ${limits} Use your own terminal tool only for what the sandbox does not allow.`;
+// Everyone but Codex works within our limits here, in the copies that belong to tasks.
+export const usesSandbox = (thread: Thread) =>
+  thread.workspace.mode === 'worktree' &&
+  ['auto', 'auto_edits', 'supervised'].includes(thread.policy);
 export const shellPrompt = `Run commands with \`run_command\` of the \`${SHELL_SERVER}\` tools (MCP). It never waits for the user. ${limits} Use your own terminal tool only for what the sandbox does not allow. The user may then be asked.`;
 
 export function shellRequest(req: Request, root: string): { request: Request; own: boolean } {
@@ -92,7 +98,7 @@ interface Ticket {
   threadId: string;
   command: string;
 }
-// One open sandbox per task that works in automatic mode. It lasts as long as the turn.
+// One open sandbox per task that needs it. It lasts as long as the turn.
 export class Sandboxes implements ToolServer {
   readonly name = SHELL_SERVER;
   readonly path = '/mcp/shell';
@@ -111,9 +117,21 @@ export class Sandboxes implements ToolServer {
     private readonly clientPath: string,
   ) {}
 
+  // Outside automatic mode the tool runs only what the person has just allowed.
+  private readonly permits = new Map<string, string[]>();
+  permit(threadId: string, command: string) {
+    this.permits.set(threadId, [...(this.permits.get(threadId) ?? []), command]);
+  }
+  private spend(threadId: string, command: string) {
+    const left = this.permits.get(threadId) ?? [];
+    const at = left.indexOf(command);
+    if (at >= 0) left.splice(at, 1);
+    return at >= 0;
+  }
+
   private checked?: { ready: boolean; at: number };
   async isReady() {
-    if (!this.checked || Date.now() - this.checked.at > 60_000)
+    if (!this.checked || Date.now() - this.checked.at > (this.checked.ready ? 600_000 : 60_000))
       this.checked = { ready: (await this.status()).state === 'ready', at: Date.now() };
     return this.checked.ready;
   }
@@ -130,10 +148,13 @@ export class Sandboxes implements ToolServer {
   server(thread: Thread) {
     return this.keys.config(this, this.baseUrl, thread.id, (MAX_WAIT_SECONDS + 60) * 1000);
   }
+  knows(key: string | undefined) {
+    return !!this.keys.find(key);
+  }
   caller(key: string | undefined) {
     const id = this.keys.find(key);
     const thread = id ? this.storage.getThread(id) : null;
-    return thread?.policy === 'auto' && ['running', 'awaiting_approval'].includes(thread.status)
+    return thread && usesSandbox(thread) && ['running', 'awaiting_approval'].includes(thread.status)
       ? thread
       : undefined;
   }
@@ -175,6 +196,8 @@ export class Sandboxes implements ToolServer {
     if (name !== 'run_command') throw new ViberError('NOT_FOUND', `Unknown tool: ${name}`);
     const parsed = tools.run_command.input.safeParse(args);
     if (!parsed.success) throw new ViberError('VALIDATION', 'command is required');
+    if (thread.policy !== 'auto' && !this.spend(thread.id, parsed.data.command))
+      throw new ViberError('POLICY_DENIED', 'The user has not approved this command');
     const sandbox = await this.start(thread);
     if (!sandbox)
       throw new ViberError('INVALID_STATE', 'No sandbox here. Use your own terminal tool.');
@@ -196,6 +219,7 @@ export class Sandboxes implements ToolServer {
   async close(threadId: string) {
     const sandbox = this.open.get(threadId);
     this.open.delete(threadId);
+    this.permits.delete(threadId);
     for (const [ticket, job] of this.tickets)
       if (job.threadId === threadId) this.tickets.delete(ticket);
     if (!sandbox) return;

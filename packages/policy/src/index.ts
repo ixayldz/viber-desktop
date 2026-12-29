@@ -12,8 +12,15 @@ export interface Guard {
   id: string;
   reason: string;
 }
-const secretInCommand =
-  /(?:^|[\s"'=:\\/])(?:\.aws|\.ssh|id_rsa[^\\/\s"']*|\.viber-desktop[\\/](?:viber-desktop\.db[^\\/\s"']*|local-token|vapid\.json|policy\.jsonc))(?=[\\/\s"']|$)/i;
+// Keys and sign-ins, those of the model providers and GitHub included.
+const secrets = [
+  String.raw`\.aws|\.ssh|id_(?:rsa|ed25519|ecdsa)[^\\/\s"']*`,
+  String.raw`\.git-credentials|[._]netrc|\.codex[\\/]+auth\.json|\.claude[\\/]+\.credentials\.json`,
+  String.raw`\.gemini[\\/]+oauth_creds\.json|(?:gh|GitHub CLI)[\\/]+hosts\.yml`,
+  String.raw`\.viber-desktop[\\/]+(?:viber-desktop\.db[^\\/\s"']*|local-token|vapid\.json|policy\.jsonc)`,
+].join('|');
+const secretInCommand = new RegExp(`(?:^|[\\s"'=:\\\\/])(?:${secrets})(?=[\\\\/\\s"');|&]|$)`, 'i');
+const secretPath = new RegExp(`(?:^|[\\\\/])(?:${secrets})(?:[\\\\/]|$)`, 'i');
 const removers = /^(?:.*[\\/])?(rm|rmdir|rd|del|erase|remove-item|ri)(?:\.exe)?$/i;
 function isRoot(word: string) {
   const path = word.replace(/[\\/]+/g, '/').replace(/\/(?:\*|\.)?$/, '');
@@ -81,12 +88,7 @@ export function decidePermission(
   if (req.kind === 'network' && req.tool === 'WebSearch') return 'allow';
   for (const path of req.paths ?? []) {
     const full = resolve(root, path);
-    if (
-      /(?:^|[\\/])(?:\.aws|\.ssh|\.viber-desktop[\\/](?:viber-desktop\.db|local-token|vapid\.json|policy\.jsonc)|id_rsa[^\\/]*)(?:[\\/]|$)/i.test(
-        full,
-      )
-    )
-      return 'deny';
+    if (secretPath.test(full)) return 'deny';
     const rel = relative(root, full);
     if (
       isAbsolute(rel) ||

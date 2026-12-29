@@ -1,4 +1,4 @@
-import type { SetupStatus, Thread } from '@viber-desktop/contracts';
+import type { KeptStatus, SetupStatus, Thread } from '@viber-desktop/contracts';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { messageOf } from '../lib/error-text';
@@ -114,6 +114,7 @@ export function ProjectSetup({ projectId }: { projectId: string | null }) {
                 </section>
               );
             })}
+            {projectId && <KeptProofList projectId={projectId} />}
             {status.editable ? (
               <button
                 type="button"
@@ -141,6 +142,75 @@ export function ProjectSetup({ projectId }: { projectId: string | null }) {
         )}
       </div>
     </main>
+  );
+}
+
+// The behaviours that every task of this project is measured against.
+function KeptProofList({ projectId }: { projectId: string }) {
+  const { t } = useTranslation();
+  const [status, setStatus] = useState<KeptStatus>();
+  const [error, setError] = useState('');
+  useEffect(() => {
+    rpcClient
+      .call<KeptStatus>('proof.kept', { projectId })
+      .then(setStatus)
+      .catch((e) => setError(messageOf(e)));
+  }, [projectId]);
+  async function drop(text: string) {
+    setError('');
+    try {
+      const { revision } = status ?? {};
+      setStatus(await rpcClient.call<KeptStatus>('proof.drop', { projectId, revision, text }));
+    } catch (e) {
+      setError(messageOf(e));
+    }
+  }
+  if (!status?.checks.length && !error) return null;
+  return (
+    <section className="space-y-2" data-testid="kept-proofs">
+      <h2 className="font-medium">
+        {t('setup.proofs')} ({status?.checks.length ?? 0})
+      </h2>
+      <p className="text-xs text-zinc-400">{t('setup.proofsHint')}</p>
+      <ul className="divide-y divide-zinc-800 rounded-lg border border-zinc-800">
+        {status?.checks.map((c) => (
+          <li key={c.text} className="flex items-start gap-3 p-3">
+            <span className="min-w-0 grow break-words">
+              {c.text}
+              {c.decision && (
+                <details className="text-xs text-zinc-400">
+                  <summary>
+                    v{c.decision.version} · {c.decision.source.slice(0, 10)} · {c.decision.reason}
+                  </summary>
+                  {[c.decision, ...(c.previous ?? []).slice().reverse()].map((d) => (
+                    <p key={d.version}>
+                      v{d.version} · {new Date(d.savedAt).toLocaleDateString()} ·{' '}
+                      {d.source.slice(0, 10)} · {d.reason}
+                    </p>
+                  ))}
+                </details>
+              )}
+              <small className="block truncate font-mono text-xs text-zinc-400" title={c.command}>
+                {c.command}
+              </small>
+            </span>
+            <button
+              type="button"
+              data-testid="kept-proof-drop"
+              className="shrink-0 text-xs text-zinc-400"
+              onClick={() => void drop(c.text)}
+            >
+              {t('setup.drop')}
+            </button>
+          </li>
+        ))}
+      </ul>
+      {error && (
+        <p role="alert" className="text-red-300">
+          {error}
+        </p>
+      )}
+    </section>
   );
 }
 

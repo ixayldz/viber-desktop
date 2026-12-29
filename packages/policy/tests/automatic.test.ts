@@ -1,6 +1,6 @@
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { planCommand, type Request, withoutMark } from '../src/index.js';
+import { commandGuard, planCommand, type Request, withoutMark } from '../src/index.js';
 
 const root = resolve('task');
 const ask = (command: string): Request => ({
@@ -96,4 +96,22 @@ describe('automatic mode', () => {
     expect(request).toMatchObject({ command: 'pnpm test', summary: 'pnpm test' });
     expect(withoutMark(ask('pnpm test')).marked).toBe(false);
   });
+});
+
+it('never opens the sign-ins of the model providers and GitHub', () => {
+  const home = 'C:/Users/me';
+  for (const file of [
+    '.codex/auth.json',
+    '.claude/.credentials.json',
+    '.gemini/oauth_creds.json',
+    'AppData/Roaming/GitHub CLI/hosts.yml',
+    '.config/gh/hosts.yml',
+    '.git-credentials',
+    '.netrc',
+    '.ssh/id_ed25519',
+  ])
+    expect(commandGuard(`cat "${home}/${file}"`)?.id, file).toBe('builtin-secrets-read');
+  expect(commandGuard('type C:\\Users\\me\\.codex\\auth.json')?.id).toBe('builtin-secrets-read');
+  for (const command of ['cat src/auth.json', 'cat docs/gh/readme.md', 'cat .claude/settings.json'])
+    expect(commandGuard(command), command).toBeUndefined();
 });

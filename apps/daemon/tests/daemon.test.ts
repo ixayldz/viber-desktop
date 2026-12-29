@@ -929,8 +929,8 @@ describe('daemon integration (M1)', () => {
         'project.trustStatus',
         { projectId },
       );
-      expect(status.trusted).toBe(false);
-      await c.call('project.trust', { projectId, fingerprint: status.fingerprint });
+      // The person wrote these words, so the approved project stays approved.
+      expect(status.trusted).toBe(true);
       let calls = 0;
       d.adapterHost.registerAdapter(
         new CodexAdapter((_bin, _args, cwd, emit) => ({

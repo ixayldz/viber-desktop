@@ -191,7 +191,7 @@ it('sends a command as written and lists commands only for a reviewed project', 
   await call('turn.start', { threadId: thread.id, input: { text: 'src/a.ts nedir?' } });
   await settled(thread.id);
   expect(seen[0]).toBe('/greet Ada');
-  expect(seen[1]).toMatch(/^Optional: .*src\/a\.ts nedir\?$/s);
+  expect(seen[1]).toBe('src/a.ts nedir?');
 
   writeFileSync(join(root, '.mcp.json'), '{"mcpServers":{}}');
   expect(await commands()).toEqual([]);

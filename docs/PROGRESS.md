@@ -1,5 +1,15 @@
 # İlerleme Durumu
 
+## 29 Aralık 2026
+
+Windows uygulamasının ana penceresi artık hesap ve model seçimiyle açılıyor. Hesap bağlantısı, model erişimi ve abonelik reddi ayrı durumlar. Başlangıç ekranından deneme moduna geçiş, proje açma ve art arda iki mesaj Windows paket testi kapsamında.
+
+- Canlı konuşma denetimi için `VIBER_DESKTOP_LIVE=1 node scripts/live-conversation.mjs claude:haiku acp:gemini-helium codex:gpt-6-luna` kullanılabilir. Her sağlayıcıda iki mesaj abonelik kullanımına sayılır. Bu çalışmada Gemini ve Codex iki mesajdaki bağlam denetimini geçti. Claude oturumu açık olsa da sağlayıcı abonelik erişimini reddetti.
+- Plan ve salt okunur görevler öneri yazabilen hafıza sunucusunu kullanmaz. Hazırlanan görevler araçları listeleyebilir. Araç çalıştırma talebi etkin görev gerektirir. Ekibi durdurmak ekip anahtarını geçersiz kılar.
+- Kanıtlanan davranışlar projede saklanabilir ve sonraki görevlerin sonunda yeniden çalışır. Uygulama bu sırada kapanırsa görevin dosyaları açılışta geri gelir (ADR-045).
+- Uzun bir istek artık başka modele geçişi engellemez. İlk ve son istek, kararlar ve retler eksiksiz aktarılır.
+- Kota bitince geçiş proje bazında izin ister ve komut ya da dosya değişikliği içeren bir mesajı kendiliğinden yinelemez.
+
 ## 28 Aralık 2026
 
 Tek pencere (WebView2 içinde React), üç sağlayıcının araçları, ekip, zamanlanmış görevler, terminal, push ve PR, kota görünümü, konuşma dallandırma, kalıcı izin kuralları ve sağlayıcı becerileri eklendi. Kullanım [README](../README.md) içinde.

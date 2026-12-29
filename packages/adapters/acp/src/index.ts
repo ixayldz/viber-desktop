@@ -21,6 +21,7 @@ import {
   type ResolvedInput,
   readForm,
   refusalNote,
+  registerTools,
   type SessionOptions,
   str,
   type ToolImage,
@@ -420,6 +421,9 @@ export class AntigravityAdapter extends NativeAdapter {
     directories: ['%LOCALAPPDATA%/agy/bin'],
   };
   readonly login = ['agy', 'acp', '--login'];
+  connectTools(name: string, command?: string[]) {
+    return registerTools('agy', [], name, command);
+  }
   private cached?: ModelInfo[];
   override capabilities() {
     return {
@@ -477,7 +481,8 @@ export class AntigravityAdapter extends NativeAdapter {
     return this.cached ?? (await this.discover()).models;
   }
   async detect() {
-    const version = await probe('agy', ['--version']);
+    // On a cold Windows launch the signed binary may still be undergoing its first scan.
+    const version = await probe('agy', ['--version'], process.env, 15000);
     this.cached = undefined;
     let authenticated: boolean | null = false;
     if (version) {

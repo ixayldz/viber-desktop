@@ -10,6 +10,8 @@ export interface ToolServer {
   readonly tools: unknown[];
   // The task that a key belongs to, while that task may use these tools.
   caller(key: string | undefined): Thread | undefined;
+  // A model that gets ready before its message may already ask which tools there are.
+  knows(key: string | undefined): boolean;
   call(thread: Thread, name: string, args: unknown, signal: AbortSignal): Promise<unknown>;
 }
 
@@ -21,6 +23,9 @@ export class TaskKeys {
     const key = known ?? randomBytes(32).toString('hex');
     this.keys.set(key, id);
     return key;
+  }
+  revoke(id: string) {
+    for (const [key, owner] of this.keys) if (owner === id) this.keys.delete(key);
   }
   find(key: string | undefined) {
     return key ? this.keys.get(key) : undefined;
@@ -49,7 +54,7 @@ const versions = ['2025-11-25', '2025-06-18', '2025-03-26', '2024-11-05'];
 // One JSON-RPC message. Notifications get no answer.
 export async function answerMcp(
   server: ToolServer,
-  thread: Thread,
+  thread: Thread | undefined,
   body: unknown,
   signal: AbortSignal,
 ) {
@@ -73,6 +78,7 @@ export async function answerMcp(
       const text = (value: unknown, isError = false) =>
         reply({ content: [{ type: 'text', text: value }], isError });
       try {
+        if (!thread) throw new Error('No task is running');
         const { name, arguments: args } = msg.params ?? {};
         return text(JSON.stringify(await server.call(thread, String(name), args, signal)));
       } catch (err) {

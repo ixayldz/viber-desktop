@@ -179,6 +179,8 @@ export interface ProviderAdapter {
     opts: SessionOptions,
     sink: AdapterSink,
   ): Promise<ProviderSession>;
+  // Adds an MCP server to the person's own settings of this program, or removes it.
+  connectTools?(name: string, command?: string[]): Promise<boolean>;
   oneShot?(
     prompt: string,
     opts: { cwd: string; model?: string; env?: Record<string, string> },

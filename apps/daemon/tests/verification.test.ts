@@ -78,6 +78,20 @@ it('stops when the model changes nothing more or the tries run out', async () =>
   expect(commands(third.items)).toEqual([]);
 }, 90000);
 
+it('breaks a cycle when a previous failed snapshot returns', async () => {
+  let runs = 0;
+  const cycle: Script = async (_, { cwd }) => {
+    writeFileSync(join(cwd, 'answer.txt'), ++runs % 2 ? 'A' : 'B');
+  };
+  const { call, project, settled } = await open([new ScriptedAdapter(cycle, cycle)]);
+  const projectId = await project(await checked());
+  const task = await call('thread.start', { projectId, provider: 'codex', input: { text: 'try' } });
+  const result = await settled(task.id);
+  expect(result.turns[0].verification).toBe('failed');
+  expect(runs).toBe(3);
+  expect(result.items.at(-1).text).toContain('döngüsü');
+}, 60000);
+
 it('stops a running check together with the turn', async () => {
   const script: Script = async (_, { cwd }) => writeFileSync(join(cwd, 'answer.txt'), 'x');
   const { call, project, settled } = await open([new ScriptedAdapter(script, script)]);
@@ -116,6 +130,53 @@ it('suggests the checks a project already has', () => {
   expect(suggestChecks(root)).toEqual(['pnpm run check', 'cargo test']);
 });
 
+it('holds an arena batch when one provider cannot preserve the reserve', async () => {
+  const noop: Script = async () => {};
+  let remainingPercent: number | null = 10;
+  const adapter = Object.assign(new ScriptedAdapter(noop, noop), {
+    capacity: async () => ({ authenticated: true, remainingPercent }),
+  });
+  const { call, project } = await open([adapter]);
+  const projectId = await project(await repo());
+  const start = () =>
+    call('arena.start', {
+      projectId,
+      goal: 'compare',
+      reservePercent: 10,
+      contenders: [{ provider: 'codex' }, { provider: 'codex' }],
+    });
+  await expect(start()).rejects.toThrow('kota');
+  remainingPercent = null;
+  await expect(start()).rejects.toThrow('kota');
+  expect(adapter.sessions).toHaveLength(0);
+});
+
+it('does not replay a command after a quota error', async () => {
+  const work: Script = async (_, opts, _text, sink) => {
+    sink.emit({
+      type: 'itemCompleted',
+      itemId: 'itm_once' as never,
+      body: { type: 'command', command: 'publish', cwd: opts.cwd, output: 'done', exitCode: 0 },
+    });
+    throw QUOTA_EXHAUSTED;
+  };
+  const backup = new ScriptedAdapter(work, work, 'claude');
+  const { call, project, settled } = await open([new ScriptedAdapter(work, work), backup]);
+  const projectId = await project(await repo());
+  await call('settings.set', { projectId, fallback: ['claude'] });
+  const { id } = await call('thread.start', {
+    projectId,
+    provider: 'codex',
+    input: { text: 'run' },
+  });
+  const result = await settled(id);
+  expect(result.thread.status).toBe('error');
+  expect(result.items.some((i: Item) => i.type === 'command')).toBe(true);
+  expect(backup.sessions).toHaveLength(0);
+  await call('settings.set', { projectId, fallback: [] });
+  expect(await call('settings.get', { projectId })).toEqual({ fallback: [] });
+}, 60000);
+
 it('goes on with the next model of the list when a quota is used up', async () => {
   const seen: string[] = [];
   const empty =
@@ -144,6 +205,13 @@ it('goes on with the next model of the list when a quota is used up', async () =
 
   await call('settings.set', { fallback: ['codex', 'claude'] });
   expect(await call('settings.get')).toEqual({ fallback: ['codex', 'claude'] });
+  expect(await call('settings.get', { projectId })).toEqual({ fallback: [] });
+  expect((await settled((await start()).id)).thread.status).toBe('error');
+  expect(seen.splice(0)).toEqual(['codex']);
+  await call('settings.set', { projectId, fallback: ['codex', 'claude'] });
+  const other = await project(await repo());
+  expect(await call('settings.get', { projectId: other })).toEqual({ fallback: [] });
+  expect(await call('settings.get', { projectId })).toEqual({ fallback: ['codex', 'claude'] });
   const { id: threadId } = await start();
   const ended = (count: number) =>
     vi.waitFor(

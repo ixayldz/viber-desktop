@@ -1,6 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { lstatSync, mkdirSync, readFileSync, renameSync, unlinkSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { type MemoryDocument, type NoteKind, NoteKindSchema } from '@viber-desktop/contracts';
 import {
   type Anchor,
   anchoredNotes,
@@ -11,8 +12,24 @@ import {
   parseNote,
   type ReadCode,
 } from './anchors.js';
+import { knowledgeLine, parseKnowledge } from './knowledge.js';
 
-export { type AnchoredNote, currentNotes, withoutHashes } from './anchors.js';
+export {
+  type AnchoredNote,
+  anchorName,
+  currentNotes,
+  parseAnchor,
+  withoutHashes,
+} from './anchors.js';
+export {
+  describeNote,
+  type FoundNote,
+  type KnowledgeNote,
+  knowledgeLine,
+  type NoteQuery,
+  parseKnowledge,
+  searchKnowledge,
+} from './knowledge.js';
 
 const begin =
   '<!-- viber-desktop:begin — otomatik üretilir; düzenlemeyi .viber-desktop/ altında yap -->';
@@ -20,7 +37,9 @@ const end = '<!-- viber-desktop:end -->';
 const sources = {
   project: '.viber-desktop/memory/project.md',
   conventions: '.viber-desktop/memory/conventions.md',
+  knowledge: '.viber-desktop/memory/knowledge.md',
 };
+const MAX_KNOWLEDGE = 256 * 1024;
 const targets = ['AGENTS.md', 'CLAUDE.md'];
 const manifest = '.viber-desktop/.compiled.json';
 const hash = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -68,8 +87,9 @@ export const codeOf =
     }
   };
 
-function validate(project: string, conventions: string) {
-  const text = project + '\n' + conventions;
+function validate(project: string, conventions: string, knowledge = '') {
+  const text = [project, conventions, knowledge].join('\n');
+  if (Buffer.byteLength(knowledge) > MAX_KNOWLEDGE) throw Error('Knowledge exceeds 256 KiB');
   if (project.trimEnd().split(/\r?\n/).length > 150)
     throw Error('Project memory exceeds 150 lines');
   if (
@@ -91,11 +111,12 @@ function validate(project: string, conventions: string) {
 }
 export function memorySource(root: string) {
   const project = read(root, sources.project) ?? '',
-    conventions = read(root, sources.conventions) ?? '';
-  return { project, conventions, ...validate(project, conventions) };
+    conventions = read(root, sources.conventions) ?? '',
+    knowledge = read(root, sources.knowledge) ?? '';
+  return { project, conventions, knowledge, ...validate(project, conventions, knowledge) };
 }
 function inspect(root: string) {
-  const { project, conventions, block, bytes } = memorySource(root);
+  const { project, conventions, knowledge, block, bytes } = memorySource(root);
   const raw = read(root, manifest);
   const data = raw === undefined ? { version: 1, blocks: {} } : JSON.parse(raw);
   if (data?.version !== 1 || !data.blocks || typeof data.blocks !== 'object')
@@ -126,9 +147,9 @@ function inspect(root: string) {
     }
     return old;
   });
-  const revision = hash(JSON.stringify([project, conventions, raw, originals]));
+  const revision = hash(JSON.stringify([project, conventions, knowledge, raw, originals]));
   return {
-    status: { revision, project, conventions, bytes, drift, pending },
+    status: { revision, project, conventions, knowledge, bytes, drift, pending },
     raw,
     data,
     block,
@@ -138,7 +159,7 @@ function inspect(root: string) {
 export function memoryStatus(root: string) {
   const { status } = inspect(root);
   const code = codeOf(root);
-  const notes = (['project', 'conventions'] as const).flatMap((document) =>
+  const notes = (['project', 'conventions', 'knowledge'] as const).flatMap((document) =>
     anchoredNotes(status[document], code).map((note) => ({ document, ...note })),
   );
   return { ...status, notes };
@@ -146,14 +167,36 @@ export function memoryStatus(root: string) {
 // Adds an accepted note. One about the same code that is out of date makes room for it.
 export function addNote(
   root: string,
-  params: { document: keyof typeof sources; revision: string; text: string; anchor?: string },
+  params: {
+    document: MemoryDocument;
+    revision: string;
+    text: string;
+    anchor?: string;
+    kind?: NoteKind;
+    replaces?: string;
+  },
   // The files the note was written from. They may still be ahead of the project.
   from = root,
 ) {
   const old = memoryStatus(root);
   const target = params.anchor ? parseAnchor(params.anchor) : undefined;
   const hash = target && (anchorHash(codeOf(from), target) ?? anchorHash(codeOf(root), target));
-  const line = target ? formatNote(params.text, { ...target, hash }) : `- ${params.text}`;
+  const { document, text, replaces } = params;
+  const place = target && { ...target, hash };
+  if (document === 'knowledge') {
+    // The same words again say that the note still holds for the code of today.
+    const gone = new Set(
+      parseKnowledge(old.knowledge)
+        .filter((n) => n.text === text || n.text === replaces)
+        .map((n) => n.line),
+    );
+    const kept = old.knowledge.split(/\r?\n/).filter((l) => !gone.has(l));
+    while (kept.at(-1) === '') kept.pop();
+    kept.push(knowledgeLine(params.kind ?? 'fact', text, place));
+    const next = { document, revision: params.revision, text: `${kept.join('\n')}\n` };
+    return saveMemory(root, next);
+  }
+  const line = place ? formatNote(text, place) : `- ${text}`;
   const replaced = new Set(
     old.notes
       .filter(
@@ -178,7 +221,7 @@ export function addNote(
 export function reviewNote(
   root: string,
   params: {
-    document: keyof typeof sources;
+    document: MemoryDocument;
     revision: string;
     line: string;
     action: 'confirm' | 'remove';
@@ -210,11 +253,11 @@ function checked(root: string, revision: string) {
 }
 export function saveMemory(
   root: string,
-  params: { document: keyof typeof sources; text: string; revision: string },
+  params: { document: MemoryDocument; text: string; revision: string },
 ) {
   const { status } = checked(root, params.revision);
   const next = { ...status, [params.document]: params.text };
-  validate(next.project, next.conventions);
+  validate(next.project, next.conventions, next.knowledge);
   const name = sources[params.document];
   const old = read(root, name);
   if ((old ?? '') !== status[params.document]) throw Error('Memory changed. Reload before saving.');
@@ -234,6 +277,46 @@ export function compileMemory(root: string, revision: string) {
   return { status: memoryStatus(root), files: [...changes.keys()] };
 }
 
+export interface NoteProposal {
+  id: string;
+  text: string;
+  justification: string;
+  kind?: NoteKind;
+  anchor?: string;
+  replaces?: string;
+}
+// Nothing invisible, no secrets, and one line per note.
+const unsafe =
+  /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]|(?:password|token|api[_-]?key|secret)\s*[:=]|bearer\s+/iu;
+export function noteProposal(note: Omit<NoteProposal, 'id'>, workspace?: string): NoteProposal {
+  const fields = { text: 500, justification: 300, replaces: 500 } as const;
+  for (const [name, size] of Object.entries(fields)) {
+    const value = note[name as keyof typeof fields] ?? '';
+    if (typeof value !== 'string' || value.length > size || unsafe.test(value))
+      throw Error(`Not allowed in a note: ${name}`);
+    validate('', value);
+  }
+  const text = note.text.trim();
+  const place = note.anchor ? parseAnchor(note.anchor.replaceAll('\\', '/')) : undefined;
+  if (!text) throw Error('A note needs a text');
+  if (note.anchor && !place) throw Error('Name a file of the project, like src/a.ts or src/a.ts#b');
+  const { justification, replaces } = note;
+  const kind = NoteKindSchema.optional().parse(note.kind);
+  // With the code in it, the same words can be suggested again once that code has changed.
+  const code = place && workspace ? anchorHash(codeOf(workspace), place) : undefined;
+  if (place && workspace && !code) throw Error(`There is no ${anchorName(place)} in this project`);
+  const parts = [text.normalize('NFC'), note.anchor ?? '', replaces ?? '', code ?? ''];
+  const id = hash(JSON.stringify(parts));
+  return {
+    id,
+    text,
+    justification: justification.trim(),
+    ...(kind ? { kind } : {}),
+    ...(place ? { anchor: anchorName(place) } : {}),
+    ...(replaces ? { replaces } : {}),
+  };
+}
+
 export function readProposals(root: string) {
   const notes = new Map<
     string,
@@ -246,13 +329,7 @@ export function readProposals(root: string) {
     return undefined;
   }
   for (const line of raw.split(/\r?\n/)) {
-    if (
-      line.length > 800 ||
-      /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]|(?:password|token|api[_-]?key|secret)\s*[:=]|bearer\s+/iu.test(
-        line,
-      )
-    )
-      continue;
+    if (line.length > 800 || unsafe.test(line)) continue;
     const match = /^[-*] +(.+?) +\| +(.+)$/.exec(line);
     const text = match?.[1]?.trim();
     const parts = match?.[2]?.split(' | ') ?? [];

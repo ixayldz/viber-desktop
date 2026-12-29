@@ -1,4 +1,5 @@
 import {
+  type ArenaDiagnosis,
   type IntegrationPreview,
   type Item,
   type ProviderId,
@@ -37,6 +38,7 @@ export function Arena({ projectId }: { projectId: string | null }) {
     (p) => p.installed && p.authenticated !== false,
   );
   const [merged, setMerged] = useState<IntegrationPreview & { runId: string }>();
+  const [diagnosis, setDiagnosis] = useState<ArenaDiagnosis>();
   const [goal, setGoal] = useState('');
   const [rows, setRows] = useState(() => {
     // Two different signed-in providers make the most useful comparison.
@@ -44,6 +46,7 @@ export function Arena({ projectId }: { projectId: string | null }) {
     return [row('', real[0]), row('', real[1] ?? real[0])];
   });
   const [split, setSplit] = useState(false);
+  const [reserve, setReserve] = useState(0);
   const [previews, setPreviews] = useState<
     Record<string, { patch: string; truncated: boolean; version: number }>
   >({});
@@ -95,6 +98,7 @@ export function Arena({ projectId }: { projectId: string | null }) {
       return;
     }
     await rpcClient.call('arena.start', {
+      reservePercent: reserve,
       projectId,
       goal,
       contenders: rows.map((r) => ({ provider: r.provider, model: r.model })),
@@ -145,6 +149,23 @@ export function Arena({ projectId }: { projectId: string | null }) {
             ))}
           </div>
           <p className="text-xs text-zinc-400">{t(split ? 'arena.parts' : 'arena.same')}</p>
+          {live && (
+            <label className="block text-xs">
+              {t('arena.reserve')}{' '}
+              <select
+                className={field}
+                value={reserve}
+                onChange={(e) => setReserve(Number(e.target.value))}
+              >
+                {[0, 5, 10, 15, 20, 30, 50].map((n) => (
+                  <option key={n} value={n}>
+                    {n}%
+                  </option>
+                ))}
+              </select>
+              {reserve > 0 && <span className="block muted">{t('arena.reserveHelp')}</span>}
+            </label>
+          )}
           <textarea
             data-testid="arena-goal"
             className={field + ' w-full'}
@@ -288,6 +309,7 @@ export function Arena({ projectId }: { projectId: string | null }) {
                       onClick={() =>
                         void perform(async () => {
                           setMerged(undefined);
+                          setDiagnosis(undefined);
                           setMerged({
                             ...(await rpcClient.call<IntegrationPreview>('arena.preview', {
                               runId: run.id,
@@ -305,6 +327,42 @@ export function Arena({ projectId }: { projectId: string | null }) {
                         <pre className="max-h-80 overflow-auto bg-zinc-950 p-3 text-xs">
                           {merged.patch}
                         </pre>
+                        {!merged.truncated && group.length === 2 && (
+                          <div>
+                            <button
+                              type="button"
+                              className={action}
+                              disabled={busy}
+                              onClick={() =>
+                                void perform(async () => {
+                                  if (!window.confirm(t('arena.diagnoseConfirm'))) return;
+                                  setDiagnosis(undefined);
+                                  setDiagnosis(
+                                    await rpcClient.call<ArenaDiagnosis>('arena.diagnose', {
+                                      runId: run.id,
+                                      tree: merged.tree,
+                                    }),
+                                  );
+                                })
+                              }
+                            >
+                              {t('arena.diagnose')}
+                            </button>
+                            {diagnosis && (
+                              <div role="status" className="mt-2">
+                                {diagnosis.results.map((result, i) => (
+                                  <p key={['base', 'A', 'B', 'AB'][i]}>
+                                    {[t('arena.base'), 'A', 'B', 'A+B'][i]} ·{' '}
+                                    {t('arena.' + result.state)} {result.count}
+                                  </p>
+                                ))}
+                                {diagnosis.combinedOnly && (
+                                  <strong>{t('arena.combinedOnly')}</strong>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        )}
                         {merged.truncated ? (
                           <p>{t('arena.tooLarge')}</p>
                         ) : (

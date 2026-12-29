@@ -1,6 +1,6 @@
 {
   "name": "@viber-desktop/memory",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "license": "MIT",
   "private": true,
   "type": "module",
@@ -16,5 +16,8 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run --passWithNoTests"
+  },
+  "dependencies": {
+    "@viber-desktop/contracts": "workspace:*"
   }
 }

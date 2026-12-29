@@ -75,6 +75,19 @@ export function locate(command: string, env: NodeJS.ProcessEnv = process.env): s
   }
   return command;
 }
+// Registers an MCP server with a program that has the usual `mcp add` and `mcp remove`.
+export async function registerTools(
+  program: string,
+  scope: string[],
+  name: string,
+  command?: string[],
+) {
+  const mcp = (args: string[]) => probe(program, ['mcp', ...args], process.env, 25_000);
+  // An earlier entry would refuse the new one. Without one this fails, and that is fine.
+  const removed = await mcp(['remove', ...scope, name]);
+  if (!command) return removed !== null;
+  return (await mcp(['add', ...scope, name, '--', ...command])) !== null;
+}
 // A window that has passed its reset is empty again.
 export const openWindows = (windows: UsageWindow[], now = Date.now()) =>
   windows.filter((w) => !w.resetsAt || w.resetsAt > now);

@@ -5,6 +5,7 @@ import {
   type Proof,
   type ProofCheck,
   type ProofFix,
+  type ProofKeep,
   type ProofRun,
   type ProofStart,
   proofResult,
@@ -22,6 +23,7 @@ import {
 } from '@viber-desktop/git';
 import { type Request, withoutMark } from '@viber-desktop/policy';
 import { z } from 'zod';
+import { PROOF_FOLDER as FOLDER, keepProofs } from './kept-proofs.js';
 import { runSetupCommand, setupEnv } from './project-setup.js';
 import type { RpcRouterDeps } from './rpc-router.js';
 import type { Sandboxes } from './sandbox.js';
@@ -31,8 +33,6 @@ import { requireTrust } from './trust.js';
 
 // The name is reserved, like the one of the team tools.
 export const PROOF_SERVER = 'viber_desktop_proof';
-// The files of the checks go here, so that nobody takes them for a part of the work.
-const FOLDER = 'viber-proof';
 const MAX_SECONDS = 240;
 const MAX_CHECKS = 40;
 const MAX_PLACES = 5;
@@ -107,6 +107,8 @@ const unmarked = (command: string) =>
   withoutMark({ command } as Request).request.command ?? command;
 
 const advice = (kind: ProofCheck['kind'], result: ReturnType<typeof proofResult>) => {
+  if (result === 'unknown')
+    return 'The comparison did not finish. Check the environment and retry before claiming success.';
   if (result === 'broken')
     return 'It fails with the work. Make sure that the work is wrong and not the check. If the check is wrong, correct it and call it again with the same text, or withdraw it.';
   if (kind === 'attack') return undefined;
@@ -134,6 +136,9 @@ export class Proofs implements ToolServer {
   ) {}
   server(thread: Thread) {
     return this.keys.config(this, this.baseUrl, thread.id, (2 * MAX_SECONDS + 60) * 1000);
+  }
+  knows(key: string | undefined) {
+    return !!this.keys.find(key);
   }
   caller(key: string | undefined) {
     const id = this.keys.find(key);
@@ -234,6 +239,7 @@ export class Proofs implements ToolServer {
         proven: 'fails without the work and passes with it',
         kept: 'passes',
         broken: 'fails',
+        unknown: 'comparison incomplete',
       }[result],
       oldCode: shown(before),
       newCode: shown(after),
@@ -400,6 +406,30 @@ export class Proofs implements ToolServer {
     });
     await eventStore.commit(decision);
     return thread;
+  }
+
+  // Keeps behaviours of a card in the project. Every later task is measured against them.
+  keep({ threadId, itemId, texts, reason, revision }: ProofKeep) {
+    const { storage } = this.ctx;
+    const item = storage.getItem(itemId);
+    const source = storage.getThread(threadId);
+    const project = source && storage.getProject(source.projectId);
+    if (!project || item?.threadId !== source.id || item.type !== 'proof')
+      throw new ViberError('NOT_FOUND', 'Thread not found');
+    const checks = item.checks.filter(
+      (c) => texts.includes(c.text) && ['kept', 'proven'].includes(proofResult(c)),
+    );
+    if (checks.length !== new Set(texts).size)
+      throw new ViberError('INVALID_STATE', 'Only checks that passed can be kept');
+    const tested = storage.getThread(item.childThreadId)?.workspace.path;
+    if (!tested || !existsSync(tested))
+      throw new ViberError('INVALID_STATE', 'The files of these checks no longer exist');
+    const set = { id: item.childThreadId, title: cut(source.title, 200) };
+    return keepProofs(project.rootPath, tested, set, checks, {
+      source: item.head,
+      revision,
+      reason,
+    });
   }
 
   // Hands the failed checks back to the model that did the work.

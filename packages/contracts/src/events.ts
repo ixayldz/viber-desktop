@@ -3,6 +3,7 @@ import {
   ApprovalDecisionSchema,
   ApprovalRequestSchema,
   ItemSchema,
+  NoteKindSchema,
   ProjectSchema,
   ThreadSchema,
   ThreadStatusSchema,
@@ -205,19 +206,23 @@ export const DomainEventBodySchema = z.discriminatedUnion('type', [
       projectId: ProjectIdSchema,
       id: z.string().length(64),
       decision: z.enum(['accepted', 'rejected']),
-      document: z.enum(['project', 'conventions']).optional(),
+      document: z.enum(['project', 'conventions', 'knowledge']).optional(),
     }),
   }),
   z.object({
     type: z.literal('memory.proposal'),
     payload: z.object({
       projectId: ProjectIdSchema,
-      threadId: ThreadIdSchema,
+      threadId: ThreadIdSchema.optional(),
+      // The program outside Viber Desktop that sent it.
+      source: z.string().optional(),
       proposals: z.array(
         z.object({
           id: z.string().min(1),
           text: z.string().min(1),
           justification: z.string().optional(),
+          kind: NoteKindSchema.optional(),
+          replaces: z.string().optional(),
           // The code the note is about: "path" or "path#symbol".
           anchor: z.string().max(300).optional(),
         }),

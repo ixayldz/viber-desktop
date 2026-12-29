@@ -50,6 +50,15 @@ importers:
 
   apps/daemon:
     dependencies:
+      '@fastify/multipart':
+        specifier: ^10.1.10
+        version: 10.1.10
+      '@fastify/static':
+        specifier: ^11.0.0
+        version: 11.0.0
+      '@fastify/websocket':
+        specifier: ^11.3.8
+        version: 11.3.8
       '@viber-desktop/adapter-acp':
         specifier: workspace:*
         version: link:../../packages/adapters/acp
@@ -86,15 +95,6 @@ importers:
       '@viber-desktop/verify':
         specifier: workspace:*
         version: link:../../packages/verify
-      '@fastify/multipart':
-        specifier: ^10.1.10
-        version: 10.1.10
-      '@fastify/static':
-        specifier: ^11.0.0
-        version: 11.0.0
-      '@fastify/websocket':
-        specifier: ^11.3.8
-        version: 11.3.8
       better-sqlite3:
         specifier: ^13.2.0
         version: 13.2.0
@@ -131,12 +131,12 @@ importers:
 
   apps/web:
     dependencies:
-      '@viber-desktop/contracts':
-        specifier: workspace:*
-        version: link:../../packages/contracts
       '@tanstack/react-virtual':
         specifier: ^3.14.34
         version: 3.14.34(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@viber-desktop/contracts':
+        specifier: workspace:*
+        version: link:../../packages/contracts
       '@xterm/addon-fit':
         specifier: ^0.11.0
         version: 0.11.0
@@ -290,7 +290,11 @@ importers:
 
   packages/mcp-server: {}
 
-  packages/memory: {}
+  packages/memory:
+    dependencies:
+      '@viber-desktop/contracts':
+        specifier: workspace:*
+        version: link:../contracts
 
   packages/notifier: {}
 

@@ -288,7 +288,10 @@ test('edits shared memory, compiles it and hands off a completed task', async ({
   await page.getByRole('button', { name: 'Hafıza', exact: true }).click();
   await expect(page.getByTestId('memory-input')).toHaveValue('Use local test data.');
   await page.getByTestId('proposal-accept').first().click();
-  await expect(page.getByTestId('memory-input')).toHaveValue(/Local fixtures/);
+  await page.getByRole('button', { name: 'Bilgi notları', exact: true }).click();
+  await expect(page.getByTestId('memory-input')).toHaveValue(/- fact: Local fixtures/);
+  if (process.env.VIBER_DESKTOP_SHOTS)
+    await page.screenshot({ path: join(process.env.VIBER_DESKTOP_SHOTS, 'memory.png') });
 });
 
 test('compares parallel worktrees, reviews the winner and edits a task plan', async ({ page }) => {
@@ -881,8 +884,20 @@ test('checks the work before it ends and keeps notes, comments, teams and settin
   await order.getByLabel(/Claude/).check();
   await order.getByRole('button', { name: /Claude/ }).click();
   await expect
-    .poll(() => JSON.parse(readFileSync(join(homeDir, 'settings.json'), 'utf8')).fallback)
-    .toEqual(['claude', 'codex']);
+    .poll(() =>
+      Object.values(
+        JSON.parse(readFileSync(join(homeDir, 'settings.json'), 'utf8')).projectFallback,
+      ),
+    )
+    .toEqual([['claude', 'codex']]);
+  const measure = page.getByTestId('pilot').getByRole('checkbox');
+  await expect(measure).not.toBeChecked();
+  await measure.check();
+  expect(await page.evaluate(() => localStorage.getItem('viber-desktop.pilot.v1'))).toContain(
+    '"samples":[]',
+  );
+  await measure.uncheck();
+  expect(await page.evaluate(() => localStorage.getItem('viber-desktop.pilot.v1'))).toBeNull();
   if (process.env.VIBER_DESKTOP_SHOTS)
     await page.screenshot({ path: join(process.env.VIBER_DESKTOP_SHOTS, 'settings.png') });
 });
@@ -946,8 +961,23 @@ test('has another model prove finished work and sends back what fails', async ({
   await expect(page.getByText(/Kanıt · kontrol/).first()).toBeVisible();
   if (shots) await page.screenshot({ path: join(shots, 'proof-tester.png') });
   await page.getByRole('button', { name: /Göreve dön/ }).click();
+  // What passed can stay in the project. It runs by itself, so the person is asked about it.
+  const asked: string[] = [];
+  page.once('dialog', (dialog) => void asked.push(dialog.message()));
+  await page.getByTestId('proof-keep').click();
+  await expect(page.getByTestId('proof-kept')).toBeVisible();
+  await expect.poll(() => asked.join()).toContain('node viber-proof/hello.cjs Merhaba');
+  if (shots) await page.screenshot({ path: join(shots, 'proof-kept.png') });
   await page.getByTestId('proof-fix').click();
   await expect(page.getByTestId('item-user-message').last()).toContainText('Kanıtta kalan');
   await expect(card).toContainText('yeni mesaj gönderildi', { timeout: 20000 });
   await expect(page.getByTestId('proof-fix')).toHaveCount(0);
+  await tools(page);
+  await page.getByRole('button', { name: 'Kurulum', exact: true }).click();
+  const kept = page.getByTestId('kept-proofs');
+  await expect(kept).toContainText('hello.txt selam veriyor');
+  if (shots) await page.screenshot({ path: join(shots, 'proof-setup.png') });
+  const count = await kept.getByRole('listitem').count();
+  await page.getByTestId('kept-proof-drop').first().click();
+  await expect(kept.getByRole('listitem')).toHaveCount(count - 1);
 });

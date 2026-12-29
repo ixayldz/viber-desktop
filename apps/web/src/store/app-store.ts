@@ -17,6 +17,7 @@ import type {
 import { LOCAL_LAUNCH_PATH } from '@viber-desktop/contracts';
 import { create } from 'zustand';
 import { notify } from '../lib/notify';
+import { type AccountHistory, trackTurn } from '../lib/pilot';
 import {
   DaemonRpcClient,
   type EventNotificationPayload,
@@ -61,6 +62,7 @@ interface AppState {
 
   providers: ProviderStatusEntry[];
   modelsByProvider: Record<string, ModelInfo[]>;
+  recent: Record<string, AccountHistory>;
 
   connectWithToken: (token: string) => Promise<void>;
   logout: () => void;
@@ -171,6 +173,7 @@ export const useAppStore = create<AppState>((set, get) => {
 
     runs: [],
     projects: [],
+    recent: {},
     threads: [],
     selectedProjectId: null,
     selectedThreadId: null,
@@ -225,6 +228,7 @@ export const useAppStore = create<AppState>((set, get) => {
           threads,
           headSeq,
           pendingApprovalsByThread,
+          recent: {},
           itemsByThread: {},
           turnsByThread: {},
           queuedByThread: {},
@@ -379,6 +383,15 @@ export const useAppStore = create<AppState>((set, get) => {
     },
 
     applyEvent: (event) => {
+      if (event.type === 'turn.completed') {
+        const thread = get().threads.find((t) => t.id === event.payload.threadId);
+        if (thread && event.seq > get().headSeq) {
+          const provider = thread.provider;
+          const recent = get().recent;
+          const entry = trackTurn(event.payload, provider, event.seq, recent[provider]);
+          set({ recent: { ...recent, [provider]: entry } });
+        }
+      }
       set((state) => {
         const nextHeadSeq = Math.max(state.headSeq, event.seq);
         switch (event.type) {

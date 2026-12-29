@@ -16,6 +16,7 @@ import {
   type ResolvedInput,
   readForm,
   refusalNote,
+  registerTools,
   type SessionOptions,
   str,
   toolImages,
@@ -353,7 +354,7 @@ class CodexSession extends NativeSession {
   }
   protected async open() {
     const wire = this.connect('codex', ['app-server']);
-    await wire.call('initialize', { clientInfo: { name: 'viber-desktop', version: '0.1.2' } });
+    await wire.call('initialize', { clientInfo: { name: 'viber-desktop', version: '0.1.3' } });
     wire.write({ method: 'initialized' });
     const account = await wire.call('account/read', { refreshToken: false });
     if (obj(account.account).type !== 'chatgpt')
@@ -453,6 +454,9 @@ export class CodexAdapter extends NativeAdapter {
     directories: ['%LOCALAPPDATA%/OpenAI/Codex/bin/*'],
   };
   readonly login = ['codex', 'login'];
+  connectTools(name: string, command?: string[]) {
+    return registerTools('codex', [], name, command);
+  }
   async detect() {
     const version = await probe('codex', ['--version']);
     return {
@@ -472,7 +476,7 @@ export class CodexAdapter extends NativeAdapter {
     );
     const timeout = setTimeout(() => wire.close(), 10000);
     try {
-      await wire.call('initialize', { clientInfo: { name: 'viber-desktop', version: '0.1.2' } });
+      await wire.call('initialize', { clientInfo: { name: 'viber-desktop', version: '0.1.3' } });
       wire.write({ method: 'initialized' });
       if (
         obj((await wire.call('account/read', { refreshToken: false })).account).type !== 'chatgpt'

@@ -73,7 +73,12 @@ it('keeps the app of a model running after its turn, until someone stops it', as
       ...(app && 'headers' in app ? app.headers : {}),
       'Content-Type': 'application/json',
     },
-    body: '{}',
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 2,
+      method: 'tools/call',
+      params: { name: 'app_output', arguments: {} },
+    }),
   });
   expect(late.status).toBe(401);
 

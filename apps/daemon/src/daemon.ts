@@ -21,8 +21,11 @@ import { AdapterHost } from './adapter-host.js';
 import { AppRunner } from './app-runner.js';
 import { ensureLocalToken } from './auth.js';
 import { Automations } from './automations.js';
+import { Drafts } from './drafts.js';
 import { registerEffectHandlers } from './effects.js';
 import { Fallback } from './fallback.js';
+import { refreshLauncher } from './memory-connect.js';
+import { inboxPath, Memories } from './memory-tools.js';
 import { openViberHome, type ViberPaths } from './paths.js';
 import { Pipelines } from './pipelines.js';
 import { Proofs } from './proof.js';
@@ -114,6 +117,7 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Run
     }
 
     // Startup crash recovery (§23): mark any previously active threads/turns as interrupted
+    await adapterHost.recoverFolders();
     const recoveryState = adapterHost.buildStateView('*');
     const recoveryDecision = decideRecoverOnStartup(recoveryState, orchestratorDeps);
     await eventStore.commit(recoveryDecision);
@@ -144,6 +148,12 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Run
     adapterHost.sandboxes = sandboxes;
     const proofs = new Proofs({ ...context, sandboxes });
     adapterHost.proofs = proofs;
+    const memories = new Memories(context, inboxPath(paths.homeDir));
+    adapterHost.memories = memories;
+    const drafts = new Drafts(storage, adapterHost, join(paths.runDir, 'draft.json'));
+    adapterHost.drafts = drafts;
+    void drafts.recover();
+    refreshLauncher(paths.homeDir);
     const pipelines = new Pipelines({ ...context, team });
     await pipelines.recover();
     const automations = new Automations(context);
@@ -169,6 +179,8 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Run
       team,
       sandboxes,
       proofs,
+      memories,
+      drafts,
       pulls,
     });
 
@@ -184,9 +196,9 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Run
       paths,
       tokenStore,
       rpcRouter,
-      toolServers: [team, tasks, apps, sandboxes, proofs],
+      toolServers: [team, tasks, apps, sandboxes, proofs, memories],
       sandboxes,
-      version: '0.1.2',
+      version: '0.1.3',
       webDistDir: options.webDistDir,
     });
 
@@ -198,6 +210,7 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Run
     tasks.baseUrl = team.baseUrl;
     sandboxes.baseUrl = team.baseUrl;
     proofs.baseUrl = team.baseUrl;
+    memories.baseUrl = team.baseUrl;
     effectWorker.start();
     automations.start();
     pulls.start();
@@ -219,6 +232,7 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Run
       terminals.closeAll();
       await apps.stopAll();
       await effectWorker.stop();
+      await drafts.close();
       await adapterHost.disposeAll();
       await sandboxes.closeAll();
       await effectWorker.join();

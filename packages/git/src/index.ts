@@ -1,4 +1,4 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { appendFile, copyFile, lstat, mkdir, readFile, rename, rm } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
@@ -135,6 +135,22 @@ export async function createWorktree(root: string, thread: Thread) {
   await mkdir(dirname(path), { recursive: true });
   await changeWorktrees(root, ['add', '-b', branch, '--', path, base.baseRef]);
   return base;
+}
+// Brings a copy that nobody has worked in yet to the state the project has now.
+export async function refreshWorktree(root: string, thread: Thread, base: { baseRef: string }) {
+  await verifyWorktree(thread);
+  const now = await projectState(root);
+  if (now.baseRef === base.baseRef) return base;
+  await git(thread.workspace.path, ['reset', '--hard', now.baseRef]);
+  return now;
+}
+// Takes away a copy that was made ahead of a task that never came. Nobody has worked in it.
+export async function removeDraft(root: string, thread: Thread) {
+  const { path, branch } = thread.workspace;
+  if (branch !== `viber-desktop/${thread.id}` || basename(path) !== thread.id)
+    throw new ViberError('GIT_ERROR', 'Not a draft');
+  if (existsSync(path)) await changeWorktrees(root, ['remove', '--force', '--', path]);
+  await quiet(root, ['branch', '-D', '--', branch]);
 }
 // Refuses to follow links so that neither side can leave its own directory.
 async function plainFile(root: string, name: string) {
@@ -467,6 +483,70 @@ export async function switchFiles(cwd: string, from: string, to: string) {
   } finally {
     await rm(index, { force: true });
   }
+}
+// While older files are in a task folder, a ref keeps the work itself. It outlives a crash, and Git
+// does not throw away what it names. A parent is the older snapshot that is in the folder.
+const HELD = 'refs/viber-desktop/held/';
+const identity = ['-c', 'user.name=Viber Desktop', '-c', 'user.email=viber-desktop@localhost'];
+export function heldRef(cwd: string) {
+  const path = process.platform === 'win32' ? resolve(cwd).toLowerCase() : resolve(cwd);
+  return HELD + createHash('sha256').update(path).digest('hex').slice(0, 40);
+}
+export const heldRefs = async (root: string) =>
+  (await quiet(root, ['for-each-ref', '--format=%(refname)', HELD])).split('\n').filter(Boolean);
+// Windows may still hold a file of a program that has just ended.
+async function switchBack(cwd: string, from: string, to: string) {
+  for (let left = 4; ; left--) {
+    try {
+      return await switchFiles(cwd, from, to);
+    } catch (error) {
+      if (!left) throw error;
+      await new Promise((done) => setTimeout(done, 500));
+    }
+  }
+}
+export async function holdFiles(cwd: string, now: string, extra: string[], start?: string) {
+  const note = JSON.stringify(extra);
+  const mark = async (parent: string[]) => {
+    const args = [...identity, 'commit-tree', now, ...parent, '-m', note];
+    await git(cwd, ['update-ref', heldRef(cwd), await git(cwd, args)]);
+  };
+  await mark([]);
+  // Runs something on the older files and brings the work back.
+  return async <T>(run: () => Promise<T>): Promise<T | undefined> => {
+    if (!start) return undefined;
+    await mark(['-p', start]);
+    try {
+      await switchFiles(cwd, now, start);
+      return await run();
+    } finally {
+      await switchBack(cwd, start, now);
+      await mark([]);
+    }
+  };
+}
+export const dropHeld = (cwd: string) => git(cwd, ['update-ref', '-d', heldRef(cwd)]);
+// Finishes what a crash cut off. Files that match neither snapshot may be someone's later edits, so
+// the folder is saved under a ref before they are replaced.
+export async function recoverHeld(cwd: string, discard: (extra: string[]) => void) {
+  const found = await quiet(cwd, ['log', '-1', '--format=%H %P', heldRef(cwd), '--']);
+  const [now, start] = found.split(' ');
+  if (!now) return undefined;
+  discard(JSON.parse(await git(cwd, ['log', '-1', '--format=%B', now])));
+  let saved: string | undefined;
+  if (start) {
+    const tree = await workspaceTree(cwd);
+    const known = await git(cwd, ['rev-parse', now + '^{tree}', start + '^{tree}']);
+    if (!known.split('\n').includes(tree)) {
+      const message = 'Viber Desktop before recovery';
+      const commit = await git(cwd, [...identity, 'commit-tree', tree, '-p', start, '-m', message]);
+      saved = 'refs/viber-desktop/recovered/' + commit;
+      await git(cwd, ['update-ref', saved, commit]);
+    }
+    await switchFiles(cwd, start, now);
+  }
+  await dropHeld(cwd);
+  return { restored: Boolean(start), saved };
 }
 // The first and last new line of every change in one file.
 export async function changedRanges(cwd: string, from: string, to: string, path: string) {

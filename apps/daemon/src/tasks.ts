@@ -124,6 +124,9 @@ export class Tasks implements ToolServer {
   server(thread: Thread) {
     return this.keys.config(this, this.baseUrl, thread.id, (MAX_WAIT_SECONDS + 60) * 1000);
   }
+  knows(key: string | undefined) {
+    return !!this.keys.find(key);
+  }
   caller(key: string | undefined) {
     const id = this.keys.find(key);
     const thread = id ? this.ctx.storage.getThread(id) : null;

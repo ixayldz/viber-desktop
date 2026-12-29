@@ -68,9 +68,9 @@ public partial class MainWindow
     {
         var status = await engine.Call("project.trustStatus", new { projectId });
         var setup = status.Get("setup");
-        if (status.Yes("trusted") || provider == "mock" && !setup.Rows("commands").Any() && !setup.Rows("copy").Any()) return true;
-        string Section(string title, string field) => setup.Rows(field).Any() ? "\n\n" + title + "\n" + string.Join("\n", setup.Rows(field)) : "";
-        var extra = Section("Yeni görev dizinlerinde çalışacak komutlar:", "commands") + Section("Görev dizinine kopyalanacak dosyalar:", "copy") + Section("Kurulum komutlarına verilecek gizli ortam değişkenleri:", "passthrough");
+        if (status.Yes("trusted") || provider == "mock" && !setup.Rows("commands").Any() && !setup.Rows("verify").Any() && !setup.Rows("copy").Any() && !status.Rows("proofs").Any()) return true;
+        string Section(string title, string field, bool own = false) { var rows = (own ? status : setup).Rows(field); return rows.Any() ? "\n\n" + title + "\n" + string.Join("\n", rows) : ""; }
+        var extra = Section("Yeni görev dizinlerinde çalışacak komutlar:", "commands") + Section("Her görevin sonunda çalışacak kontroller:", "verify") + Section("Her görevin sonunda çalışacak kanıtlar:", "proofs", true) + Section("Görev dizinine kopyalanacak dosyalar:", "copy") + Section("Kurulum komutlarına verilecek gizli ortam değişkenleri:", "passthrough");
         if (!Confirm("Proje yapılandırmasını ve ajan talimatlarını incelediniz mi? Yalnızca güvendiğiniz klasörleri onaylayın.\n\n" + Project.S("rootPath") + "\n" + string.Join("\n", status.Rows("files")) + extra)) return false;
         await engine.Call("project.trust", new { projectId, fingerprint = status.S("fingerprint") }); return true;
     }

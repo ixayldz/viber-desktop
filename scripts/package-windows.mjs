@@ -19,6 +19,7 @@ function pack(source, dest) {
     for (const path of [
       'package.json',
       'dist/windows.mjs',
+      'dist/memory-mcp.mjs',
       'dist/THIRD-PARTY.txt',
       'dist/paths.js',
     ])

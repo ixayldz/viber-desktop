@@ -188,6 +188,21 @@ export const DesktopProviderSchema = z.object({
   install: z.string().url().startsWith('https://'),
   directories: z.array(z.string()),
 });
+export const PilotLogSchema = z.object({
+  since: z.number().int().nonnegative(),
+  cursor: z.number().int().nonnegative(),
+  samples: z
+    .array(
+      z.object({
+        provider: z.enum(['acp', 'claude', 'codex', 'mock']),
+        durationMs: z.number().nonnegative(),
+        result: z.enum(['completed', 'failed', 'interrupted']),
+        verified: z.boolean(),
+      }),
+    )
+    .max(500),
+});
+export type PilotLog = z.infer<typeof PilotLogSchema>;
 export const ProviderStatusEntrySchema = z.object({
   provider: ProviderIdSchema,
   installed: z.boolean(),

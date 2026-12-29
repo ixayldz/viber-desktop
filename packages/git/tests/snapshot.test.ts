@@ -11,7 +11,16 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createPrefixedId, type Thread } from '@viber-desktop/contracts';
 import { afterEach, expect, it } from 'vitest';
-import { changedRanges, createWorktree, git, switchFiles, workspaceTree } from '../src/index.js';
+import {
+  changedRanges,
+  createWorktree,
+  git,
+  heldRefs,
+  holdFiles,
+  recoverHeld,
+  switchFiles,
+  workspaceTree,
+} from '../src/index.js';
 
 const roots: string[] = [];
 afterEach(() => {
@@ -128,4 +137,62 @@ it('switches the files between two snapshots and leaves everything else alone', 
   expect(readFileSync(at('a.txt'), 'utf8')).toBe('one\ntwo\n');
   expect(readFileSync(at('same.txt'), 'utf8')).toBe('same\n');
   expect(await git(main, ['status', '--porcelain'])).toBe('?? check.txt');
+}, 60000);
+
+it('brings the work back when a comparison was cut off', async () => {
+  const { main, linked } = await repository();
+  await git(main, ['config', 'core.autocrlf', 'false']);
+  const at = (name: string) => join(linked, name);
+  const start = await git(linked, ['rev-parse', 'HEAD']);
+  const never = () => new Promise<never>(() => {});
+  const work = () => {
+    writeFileSync(at('a.txt'), 'work\n');
+    writeFileSync(at('new.txt'), 'new\n');
+    rmSync(at('b.txt'), { force: true });
+  };
+  const back = () => {
+    expect(readFileSync(at('a.txt'), 'utf8')).toBe('work\n');
+    expect(readFileSync(at('new.txt'), 'utf8')).toBe('new\n');
+    expect(existsSync(at('b.txt'))).toBe(false);
+  };
+  // The process ends here: nothing after the run is executed.
+  const cutOff = async () => {
+    const onStart = await holdFiles(linked, await workspaceTree(linked), ['x'], start);
+    await new Promise<void>((done) => {
+      void onStart(() => {
+        done();
+        return never();
+      });
+    });
+    expect(existsSync(at('new.txt'))).toBe(false);
+    expect(existsSync(at('b.txt'))).toBe(true);
+  };
+  const extra: string[][] = [];
+  const recover = () => recoverHeld(linked, (names) => extra.push(names));
+
+  work();
+  await cutOff();
+  expect(await heldRefs(main)).toHaveLength(1);
+  // Not even a cleanup of the repository loses the work.
+  await git(main, ['gc', '--prune=now', '--quiet']);
+  expect(await recover()).toEqual({ restored: true, saved: undefined });
+  back();
+  expect(extra).toEqual([['x']]);
+  expect(await heldRefs(main)).toEqual([]);
+  expect(await recover()).toBeUndefined();
+
+  // Someone edited the old file before the app was opened again.
+  await cutOff();
+  writeFileSync(at('a.txt'), 'by hand\n');
+  const { saved } = (await recover()) ?? {};
+  back();
+  expect(await git(main, ['show', `${saved}:a.txt`])).toBe('by hand');
+
+  // While the folder has the work itself, later edits stay.
+  const onStart = await holdFiles(linked, await workspaceTree(linked), [], start);
+  await expect(onStart(async () => Promise.reject(new Error('failed')))).rejects.toThrow('failed');
+  back();
+  writeFileSync(at('a.txt'), 'later\n');
+  expect(await recover()).toEqual({ restored: false, saved: undefined });
+  expect(readFileSync(at('a.txt'), 'utf8')).toBe('later\n');
 }, 60000);

@@ -159,6 +159,7 @@ public sealed class ShellWindow : Window
         switch (message.S("type"))
         {
             case "folder":
+                if(test)return Directory.CreateDirectory(Path.Combine(Engine.Home,"test-project")).FullName;
                 var dialog = new Microsoft.Win32.OpenFolderDialog { Title = "Proje klasörünü seç" };
                 return dialog.ShowDialog(this) == true ? dialog.FolderName : null;
             case "theme": Dark(message.Yes("dark")); return true;
@@ -209,10 +210,38 @@ public sealed class ShellWindow : Window
             async Task<string> Eval(string script) => await view.CoreWebView2!.ExecuteScriptAsync(script);
             async Task Until(string script, string what)
             {
-                for (int i = 0; i < 120; i++) { if (view.CoreWebView2 is not null && await Eval("!!(" + script + ")") == "true") return; await Task.Delay(125); }
+                for (int i = 0; i < 260; i++) { if (view.CoreWebView2 is not null && await Eval("!!(" + script + ")") == "true") return; await Task.Delay(125); }
                 throw new Exception("Timeout: " + what + " " + await Eval("document.body.innerText.slice(0,300)"));
             }
+            async Task Capture(string name)
+            {
+                await Task.Delay(220);
+                using var file=File.Create(Path.Combine(Environment.CurrentDirectory,".turbo",name+".png"));
+                await view.CoreWebView2!.CapturePreviewAsync(CoreWebView2CapturePreviewImageFormat.Png,file).WaitAsync(TimeSpan.FromSeconds(8));
+            }
+            await Until("document.querySelector('[data-testid=start-demo]:enabled')","accounts");
+            await Capture("viber-accounts");
+            foreach(var id in new[]{"codex","claude","acp"}){
+                var button=$"document.querySelector('[data-testid=start-{id}]')";
+                if(await Eval(button+".dataset.ready==='true'")!="true")continue;
+                await Eval(button+".click()");
+                await Until("document.querySelector('[data-testid=start-model]')",id+" models");
+                await Capture("viber-models-"+id);
+                File.AppendAllText(log,id+" models "+await Eval("document.querySelectorAll('[data-testid=start-model]').length")+"\n");
+                await Eval("document.querySelector('[data-testid=start-back]').click()");
+                await Until("document.querySelector('[data-testid=start-demo]:enabled')","back");
+            }
+            await Eval("document.querySelector('[data-testid=start-demo]').click()");
             await Until("document.querySelector('[data-testid=add-project-button]')", "connected page");
+            await Eval("document.querySelector('[data-testid=add-project-button]').click()");
+            await Until("document.querySelector('[data-testid=composer-input]') && document.querySelector('[data-model]')?.value.startsWith('mock|')","demo composer");
+            foreach(var prompt in new[]{"first-turn","second-turn"}){
+                await Eval("(()=>{const box=document.querySelector('[data-testid=composer-input]');Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype,'value').set.call(box,'#scenario:echo "+prompt+"');box.dispatchEvent(new Event('input',{bubbles:true}));})()");
+                await Until("document.querySelector('[data-testid=send-turn-button]:enabled')","send button");
+                await Eval("document.querySelector('[data-testid=send-turn-button]').click()");
+                await Until("document.querySelector('[data-testid=timeline-scroll]')?.innerText.includes('Mock') && document.querySelector('[data-testid=timeline-scroll]').innerText.split('"+prompt+"').length>=3",prompt);
+            }
+            File.AppendAllText(log,"two turns passed\n");
             File.AppendAllText(log, $"ready {clock.ElapsedMilliseconds} ms\n");
             if (await Eval("location.hash") != "\"\"") throw new Exception("Token left in address");
             await Eval("window.__reply=null;chrome.webview.addEventListener('message',e=>{window.__reply=e.data});chrome.webview.postMessage({id:'1',type:'theme',dark:true});0");

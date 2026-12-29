@@ -1,14 +1,22 @@
-import type { MemoryStatus, MemorySuggestion } from '@viber-desktop/contracts';
+import type {
+  MemoryDocument,
+  MemoryStatus,
+  MemorySuggestion,
+  ProviderId,
+} from '@viber-desktop/contracts';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { messageOf } from '../lib/error-text';
-import { rpcClient } from '../store/app-store';
+import { rpcClient, useAppStore } from '../store/app-store';
+
+const documents = ['project', 'conventions', 'knowledge'] as const;
+const limits = { project: 12_000, conventions: 12_000, knowledge: 256_000 };
 
 export function ProjectMemory({ projectId }: { projectId: string | null }) {
   const { t } = useTranslation();
   const [notes, setNotes] = useState<MemorySuggestion[]>([]);
   const [status, setStatus] = useState<MemoryStatus>();
-  const [document, setDocument] = useState<'project' | 'conventions'>('project');
+  const [document, setDocument] = useState<MemoryDocument>('project');
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -45,6 +53,8 @@ export function ProjectMemory({ projectId }: { projectId: string | null }) {
       active = false;
     };
   }, [projectId, document, reload]);
+  // A new note belongs to the ones that only fitting tasks get.
+  const target = 'knowledge';
   async function resolve(id: string, action: 'accept' | 'reject') {
     if (!status || busy || dirty) return;
     setBusy(true);
@@ -55,7 +65,7 @@ export function ProjectMemory({ projectId }: { projectId: string | null }) {
         projectId,
         id,
         revision: status.revision,
-        document,
+        document: target,
       });
       setNotes((all) => all.filter((n) => n.id !== id));
       setStatus(next);
@@ -117,7 +127,7 @@ export function ProjectMemory({ projectId }: { projectId: string | null }) {
         {projectId && (
           <>
             <div className="flex flex-wrap items-center gap-3">
-              {(['project', 'conventions'] as const).map((d) => (
+              {documents.map((d) => (
                 <button
                   key={d}
                   type="button"
@@ -151,8 +161,19 @@ export function ProjectMemory({ projectId }: { projectId: string | null }) {
                         key={n.id}
                         className="space-y-2 break-words rounded border border-zinc-700 p-3"
                       >
-                        <p>{n.text}</p>
+                        <p>
+                          {n.kind && (
+                            <b className="mr-2 text-xs text-blue-300">
+                              {t('memory.kinds.' + n.kind)}
+                            </b>
+                          )}
+                          {n.text}
+                        </p>
+                        {n.replaces && (
+                          <p className="text-xs text-zinc-400 line-through">{n.replaces}</p>
+                        )}
                         <p className="text-xs text-zinc-400">
+                          {n.source && `${t('providerNames.' + n.source, n.source)} · `}
                           {n.justification}
                           {n.anchor && (
                             <>
@@ -168,7 +189,7 @@ export function ProjectMemory({ projectId }: { projectId: string | null }) {
                           disabled={busy || dirty}
                           onClick={() => void resolve(n.id, 'accept')}
                         >
-                          {t('memory.accept')} · {t('memory.' + document)}
+                          {t('memory.accept')}
                         </button>
                         <button
                           type="button"
@@ -225,6 +246,7 @@ export function ProjectMemory({ projectId }: { projectId: string | null }) {
                     {t('memory.anchored', { n: anchored.length - doubtful.length })}
                   </p>
                 )}
+                <p className="text-xs text-zinc-400">{t(`memory.${document}Hint`)}</p>
                 <label className="block space-y-2 font-mono text-xs text-zinc-400">
                   .viber-desktop/memory/{document}.md
                   <textarea
@@ -232,7 +254,7 @@ export function ProjectMemory({ projectId }: { projectId: string | null }) {
                     disabled={busy}
                     spellCheck={false}
                     rows={14}
-                    maxLength={12000}
+                    maxLength={limits[document]}
                     value={draft}
                     onChange={(e) => {
                       setDraft(e.target.value);
@@ -243,7 +265,8 @@ export function ProjectMemory({ projectId }: { projectId: string | null }) {
                 </label>
                 <div className="flex items-center justify-between">
                   <span className="text-xs text-zinc-400">
-                    {status.bytes} / 12288 B · {t(dirty ? 'memory.dirty' : 'memory.saved')}
+                    {document !== 'knowledge' && `${status.bytes} / 12288 B · `}
+                    {t(dirty ? 'memory.dirty' : 'memory.saved')}
                   </span>
                   <button
                     type="button"
@@ -279,6 +302,7 @@ export function ProjectMemory({ projectId }: { projectId: string | null }) {
             )}
           </>
         )}
+        <OutsideAccess />
         {error && (
           <p role="alert" className="text-red-300">
             {error}
@@ -291,5 +315,74 @@ export function ProjectMemory({ projectId }: { projectId: string | null }) {
         )}
       </div>
     </main>
+  );
+}
+
+// Lets the programs of the providers use the notes on their own, also without Viber Desktop.
+function OutsideAccess() {
+  const { t } = useTranslation();
+  const providers = useAppStore((s) => s.providers);
+  const [connected, setConnected] = useState<ProviderId[]>();
+  const [busy, setBusy] = useState<ProviderId>();
+  const [error, setError] = useState('');
+  useEffect(() => {
+    rpcClient
+      .call<ProviderId[]>('memory.connections')
+      .then(setConnected)
+      .catch(() => {});
+  }, []);
+  const programs = providers.filter((p) => p.installed && p.provider !== 'mock');
+  if (!connected || !programs.length) return null;
+  async function toggle(provider: ProviderId, connect: boolean) {
+    setBusy(provider);
+    setError('');
+    try {
+      setConnected(await rpcClient.call<ProviderId[]>('memory.connect', { provider, connect }));
+    } catch (e) {
+      setError(messageOf(e));
+    }
+    setBusy(undefined);
+  }
+  return (
+    <section
+      className="space-y-3 rounded-lg border border-zinc-800 p-4"
+      data-testid="memory-outside"
+    >
+      <h2 className="font-medium">{t('memory.outside')}</h2>
+      <p className="text-xs text-zinc-400">{t('memory.outsideHint')}</p>
+      <ul className="space-y-2">
+        {programs.map(({ provider }) => {
+          const on = connected.includes(provider);
+          return (
+            <li key={provider} className="flex items-center justify-between gap-3">
+              <span>
+                {t('memory.programs.' + provider)}
+                {on && <small className="ml-2 text-emerald-300">{t('memory.connected')}</small>}
+              </span>
+              <button
+                type="button"
+                data-testid={`memory-connect-${provider}`}
+                className="text-blue-300 disabled:opacity-40"
+                disabled={!!busy}
+                onClick={() => void toggle(provider, !on)}
+              >
+                {t(
+                  busy === provider
+                    ? 'memory.connecting'
+                    : on
+                      ? 'memory.disconnect'
+                      : 'memory.connect',
+                )}
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {error && (
+        <p role="alert" className="text-red-300">
+          {error}
+        </p>
+      )}
+    </section>
   );
 }

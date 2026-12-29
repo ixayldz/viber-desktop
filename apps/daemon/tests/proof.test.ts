@@ -8,9 +8,44 @@ import {
   proofResult,
   type Thread,
 } from '@viber-desktop/contracts';
+import { git, heldRefs, workspaceTree } from '@viber-desktop/git';
 import { expect, it, vi } from 'vitest';
-import { type Loose, open, repo, type Script, ScriptedAdapter } from './helpers.js';
+import { keepProofs, keptStatus, measureKept } from '../src/kept-proofs.js';
+import { type Loose, open, repo, type Script, ScriptedAdapter, temp } from './helpers.js';
 
+it('requires a reviewed revision and explanation before replacing a protected behavior', async () => {
+  const root = await repo();
+  const check = {
+    kind: 'promise' as const,
+    text: 'Keep spaces',
+    command: 'node check.cjs',
+    before: { output: '', exitCode: 1 },
+    after: { output: '', exitCode: 0 },
+  };
+  const first = keepProofs(root, root, { id: 'first', title: 'original' }, [check], {
+    source: 'a',
+    reason: 'customer request',
+  });
+  expect(first.checks[0]?.decision?.version).toBe(1);
+  const replace = (revision: string, reason: string) =>
+    keepProofs(
+      root,
+      root,
+      { id: 'next', title: 'replacement' },
+      [{ ...check, command: 'node other.cjs' }],
+      { source: 'b', revision, reason },
+    );
+  expect(() => replace(first.revision, '')).toThrow('explain');
+  const next = replace(first.revision, 'new rules');
+  expect(next.checks).toMatchObject([
+    {
+      decision: { version: 2, reason: 'new rules' },
+      previous: [{ version: 1, reason: 'customer request' }],
+    },
+  ]);
+  expect(() => replace(first.revision, 'old view')).toThrow('changed');
+  expect(keptStatus(root)).toEqual(next);
+});
 it('measures every check on the old and the new code itself', async () => {
   const seen: Record<string, Loose> = {};
   const script = async (
@@ -280,4 +315,132 @@ it('asks when the sandbox does not open or lacks the program', async () => {
     expect(seen.result.isError).toBe(false);
     expect(card.checks).toMatchObject([{ after: { exitCode: 0 } }]);
   }
+}, 120000);
+
+it('measures later tasks against the proofs that were kept', async () => {
+  const seen: string[] = [];
+  const has =
+    "process.exit(require('fs').readFileSync('shared.txt','utf8').includes(require('./word.cjs'))?0:1)";
+  const script: Script = async (tools, { cwd, mcpServers }, text) => {
+    const file = join(cwd, 'shared.txt');
+    if (mcpServers.some((s) => s.name === 'viber_desktop_proof')) {
+      await mkdir(join(cwd, 'viber-proof'));
+      writeFileSync(join(cwd, 'viber-proof/has.cjs'), has);
+      writeFileSync(join(cwd, 'viber-proof/word.cjs'), "module.exports='TWO'");
+      const check = (kind: string, text: string, command: string) =>
+        tools('viber_desktop_proof/check', { kind, text, command });
+      await check('promise', 'Says TWO', 'node viber-proof/has.cjs');
+      await check('attack', 'Fails', 'node -e "process.exit(3)"');
+      return;
+    }
+    seen.push(text);
+    if (text.includes('capitals') || text.includes('Says TWO'))
+      return writeFileSync(file, `one\nTWO\nthree ${seen.length}\n`);
+    writeFileSync(file, `one\ntwo\n${text}\n`);
+  };
+  const { call, project, settled } = await open([new ScriptedAdapter(script, script)]);
+  const root = await repo();
+  const projectId = await project(root);
+  const start = (text: string) =>
+    call('thread.start', {
+      projectId,
+      provider: 'codex',
+      workspaceMode: 'worktree',
+      policy: 'auto_edits',
+      input: { text },
+    });
+  const source = await start('capitals');
+  await settled(source.id);
+  const tester = await call<Thread>('proof.start', { threadId: source.id, provider: 'codex' });
+  await settled(tester.id);
+  const { items } = await settled(source.id);
+  const card = items.findLast((i) => i.type === 'proof') as Proof & { id: string };
+  const keep = (texts: string[]) =>
+    call('proof.keep', { threadId: source.id, itemId: card.id, texts });
+  await expect(keep(['Fails'])).rejects.toThrow('Only checks that passed');
+  await keep(['Says TWO']);
+  const kept = await keep(['Says TWO']);
+  expect(kept.checks).toMatchObject([{ text: 'Says TWO', command: 'node viber-proof/has.cjs' }]);
+
+  // They run by themselves, so the person has to agree to them like to any other command.
+  await expect(start('x')).rejects.toThrow('Review project configuration');
+  const trust = async () => {
+    const status = await call('project.trustStatus', { projectId });
+    await call('project.trust', { projectId, fingerprint: status.fingerprint });
+    return status;
+  };
+  expect((await trust()).proofs).toEqual(['Says TWO: node viber-proof/has.cjs']);
+
+  // The project does not have the behaviour yet, so a task cannot have lost it.
+  const early = await settled((await start('early')).id);
+  expect(early.turns[0].verification).toBeUndefined();
+  expect(early.items.at(-1)).toMatchObject({
+    type: 'notice',
+    level: 'warn',
+    text: expect.stringContaining('Says TWO'),
+  });
+
+  writeFileSync(join(root, 'shared.txt'), 'one\nTWO\nthree\n');
+  const id = ['-c', 'user.name=T', '-c', 'user.email=t@example.com'];
+  await git(root, [...id, 'commit', '-qam', 'two']);
+  const before = seen.length;
+  const later = await start('later');
+  const end = await settled(later.id);
+  expect(seen).toHaveLength(before + 2);
+  expect(seen.at(-1)).toContain('viber-proof/has.cjs');
+  expect(end.turns[0]).toMatchObject({ status: 'completed', verification: 'passed' });
+  expect(end.items.at(-1)).toMatchObject({ level: 'info', text: 'Doğrulandı: 1 kalıcı kanıt' });
+  for (const dir of [root, later.workspace.path])
+    expect(existsSync(join(dir, 'viber-proof'))).toBe(false);
+
+  const { revision } = await call('proof.kept', { projectId });
+  const left = await call('proof.drop', { projectId, revision, text: 'Says TWO' });
+  expect(left.checks).toEqual([]);
+}, 120000);
+
+it('gives a task its files back after the app was closed during a kept proof', async () => {
+  const script: Script = async (_tools, { cwd }) => {
+    writeFileSync(join(cwd, 'shared.txt'), 'work\n');
+    writeFileSync(join(cwd, 'added.txt'), 'added\n');
+  };
+  const home = temp();
+  const root = await repo();
+  const first = await open([new ScriptedAdapter(script, script)], home);
+  const projectId = await first.project(root);
+  const { id } = await first.call('thread.start', {
+    projectId,
+    provider: 'codex',
+    workspaceMode: 'worktree',
+    policy: 'auto_edits',
+    input: { text: 'go' },
+  });
+  const { thread } = await first.settled(id);
+  await first.daemon.stop();
+
+  const { path: cwd, baseRef: start } = thread.workspace;
+  // Fails on the work. On the old code it says that it runs and then waits, until it is told to end.
+  const command = 'node viber-proof/wait.cjs';
+  const files = {
+    'viber-proof/wait.cjs':
+      "const fs=require('fs');if(fs.existsSync('added.txt'))process.exit(1);fs.writeFileSync('viber-proof/old','');setInterval(()=>{if(!fs.existsSync('viber-proof/wait.cjs'))process.exit(0)},50)",
+  };
+  const sets = [{ id: 's', title: 't', files, checks: [{ kind: 'promise', text: 'x', command }] }];
+  const now = await workspaceTree(cwd);
+  const abort = new AbortController();
+  const cutOff = measureKept(cwd, sets as never, abort.signal, { now, start }).catch(() => {});
+  await vi.waitFor(() => expect(existsSync(join(cwd, 'viber-proof/old'))).toBe(true), 30000);
+  expect(existsSync(join(cwd, 'added.txt'))).toBe(false);
+
+  const second = await open([new ScriptedAdapter(script, script)], home);
+  expect(readFileSync(join(cwd, 'shared.txt'), 'utf8')).toBe('work\n');
+  expect(readFileSync(join(cwd, 'added.txt'), 'utf8')).toBe('added\n');
+  expect(existsSync(join(cwd, 'viber-proof'))).toBe(false);
+  expect(await heldRefs(root)).toEqual([]);
+  const { items } = await second.settled(id);
+  expect(items.at(-1)).toMatchObject({
+    type: 'notice',
+    text: expect.stringContaining('dosyaları geri getirildi'),
+  });
+  abort.abort();
+  await cutOff;
 }, 120000);

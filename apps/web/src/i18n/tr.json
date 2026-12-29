@@ -1,5 +1,16 @@
 {
   "app": {
+    "metrics": "Yerel ölçüm",
+    "measure": "Bu cihazda son 500 turu ölç",
+    "explain": "Yalnızca sağlayıcı, süre, sonuç ve test durumu kaydedilir. Kapatınca kayıtlar silinir. Süre, model ve araçların çalışma süresidir.",
+    "stats": "{{n}} tur · {{ok}} tamamlandı · {{tests}} testten geçti · Ortanca süre {{seconds}} sn",
+    "storageError": "Yerel ölçüm kaydı kullanılamıyor.",
+    "catalog": "Model listesi · {{n}} model",
+    "unknown": "Bu oturumda kullanım doğrulanmadı",
+    "success": "Son başarılı kullanım · {{time}}",
+    "quota": "Kota tükendi. Yenilenme zamanını kontrol et.",
+    "subscription": "Son istek için abonelik erişimi reddedildi. Hesabını ve planını kontrol et.",
+    "failed": "Son istek başarısız. Görev ayrıntılarını incele.",
     "title": "Viber Desktop",
     "subtitle": "Çoklu-Agent Kontrol Düzlemi"
   },
@@ -228,7 +239,11 @@
     "allows": "Sorulmadan çalışacak komutlar:",
     "verify": "Bitirmeden önce yapılacak kontroller",
     "verifyHint": "Model dosya değiştirdiğinde bunlar çalışır. Biri kalırsa çıktısı modele verilir ve düzeltmesi istenir. Tur, kontroller geçince biter.",
-    "checks": "Her değişiklikten sonra çalışacak kontroller:"
+    "checks": "Her değişiklikten sonra çalışacak kontroller:",
+    "proofs": "Kalıcı kanıtlar",
+    "proofsHint": "Her görevin sonunda yeniden çalışır. Bir davranışı bilerek değiştirdiysen kanıtını buradan kaldır.",
+    "proves": "Her görevin sonunda çalışacak kanıtlar:",
+    "drop": "Kaldır"
   },
   "memory": {
     "title": "Hafıza",
@@ -263,9 +278,41 @@
     "missing": "kod artık yok",
     "confirm": "Hâlâ doğru",
     "remove": "Notu sil",
-    "anchored": "Koda bağlı ve güncel not: {{n}}. Bir notu koda bağlamak için sonuna [src/dosya.ts#ad] yaz."
+    "anchored": "Koda bağlı ve güncel not: {{n}}. Bir notu koda bağlamak için sonuna [src/dosya.ts#ad] yaz.",
+    "programs": {
+      "claude": "Claude Code",
+      "codex": "Codex",
+      "acp": "Antigravity"
+    },
+    "knowledge": "Bilgi notları",
+    "projectHint": "Her göreve olduğu gibi verilir. Kısa tut.",
+    "conventionsHint": "Her göreve olduğu gibi verilir. Kısa tut.",
+    "knowledgeHint": "İstediğin kadar uzayabilir. Her göreve yalnızca konusuna uyan notlar verilir, gerisini model arayarak bulur.",
+    "kinds": {
+      "fact": "Bilgi",
+      "decision": "Karar",
+      "convention": "Kural",
+      "pitfall": "Tuzak",
+      "bug": "Hata nedeni",
+      "command": "Komut"
+    },
+    "outside": "Diğer uygulamalarda kullan",
+    "outsideHint": "Bu notları Claude Code, Codex ve Antigravity tek başına çalışırken de okur ve yeni not önerebilir. Öneriler yine senin onayını bekler.",
+    "connected": "Bağlı",
+    "connect": "Bağla",
+    "connecting": "Bağlanıyor…",
+    "disconnect": "Bağlantıyı kes"
   },
   "arena": {
+    "diagnose": "Başlangıç, A, B ve A+B sürümlerini sına",
+    "diagnoseConfirm": "Dört geçici kopyada node --test çalıştırılacak. Her sürüm bilgisayarının ağ ve dosya yetkilerini kullanır. Yalnızca tüm kodlara güveniyorsan onayla. Dal oluşturulmaz.",
+    "base": "Başlangıç",
+    "passed": "Geçti",
+    "failed": "Kaldı",
+    "unknown": "Sonuç belirsiz",
+    "combinedOnly": "Yalnızca birleşik sürümde hata görüldü. İki değişikliğin etkileşimini incele.",
+    "reserve": "Başlangıçta teslim için ayrılacak kota",
+    "reserveHelp": "Herhangi bir sağlayıcının kalan kotası bilinmiyorsa veya bu eşiği aşmıyorsa Arena başlamaz. Başladıktan sonra tüketim bu sınırı aşabilir.",
     "title": "Arena",
     "review": "Bağımsız inceleme",
     "reviewer": "İnceleyen",
@@ -425,6 +472,7 @@
     "send": "Yanıtla",
     "skip": "Yanıtlamadan geç",
     "optional": "isteğe bağlı",
+    "sandboxed": "Onaylarsan korumalı alanda çalışır: internete çıkamaz, yalnızca görevin klasörüne yazabilir.",
     "reason": {
       "delete": "Sorulma nedeni: Dosya veya geçmiş silebilir.",
       "publish": "Sorulma nedeni: Bu bilgisayarın dışında bir şey yayınlar veya değiştirir.",
@@ -616,7 +664,7 @@
     "title": "Korumalı alan",
     "badge": "korumalı",
     "badgeHint": "İnternetsiz çalıştı ve yalnızca görevin klasörüne yazabildi.",
-    "ready": "Hazır. Otomatik izinde komutlar internetsiz ve yalnızca görevin klasörüne yazabilecek şekilde çalışır.",
+    "ready": "Hazır. Kendi kopyasında çalışan görevlerde komutlar internete çıkamaz ve yalnızca görevin klasörüne yazabilir. Sınırlar yüzünden çalışmayan bir komut sana ayrıca sorulur.",
     "setup": "Kurulu değil. Codex’in Windows koruması bir kez yönetici izni ister. Kurmazsan Viber Desktop daha çok soru sorar.",
     "unavailable": "Bu bilgisayarda kullanılamıyor. Codex ve Git for Windows gerekir. Otomatik izin bilinen proje komutlarını çalıştırır, diğerlerini sorar.",
     "setUp": "Kur",
@@ -624,7 +672,7 @@
   },
   "fallback": {
     "title": "Kota bitince devam et",
-    "help": "İşaretlersen Viber Desktop kota dolunca görevi sormadan sıradaki modele devreder. Dosyalar ve konuşma aktarılır.",
+    "help": "Yalnız bu projedeki tekil görevlerde kota dolunca seçtiğin sağlayıcılara otomatik geçiş izni verirsin. Yeni sağlayıcı konuşmaya ve proje dosyalarına erişebilir. Komut veya değişiklik kaydedilmişse görev bekler.",
     "up": "{{name}} modelini öne al"
   },
   "pull": {
@@ -641,12 +689,15 @@
     "refresh": "GitHub’dan yenile"
   },
   "proof": {
+    "reason": "Karar gerekçesi",
+    "replace": "Bu testler değişecek. Gerekçeni yaz.",
     "title": "Kanıt",
     "by": "{{writer}} yazdı, {{tester}} sınadı",
     "running": "Sınanıyor",
     "stopped": "Yarıda kaldı",
     "nothing": "Sonuç yok",
     "sum": {
+      "unknown": "{{n}} belirsiz",
       "proven": "{{n}} kanıtlandı",
       "kept": "{{n}} korundu",
       "open": "{{n}} açık",
@@ -657,6 +708,7 @@
     "held": "{{n}} denemeye dayandı",
     "look": "Senin bakman gereken: {{n}} satır (toplam {{all}})",
     "pill": {
+      "unknown": "Karşılaştırma tamamlanamadı",
       "proven": "Önce kaldı, şimdi geçti",
       "kept": "Önce de geçiyordu",
       "broken": "Kaldı",
@@ -682,6 +734,26 @@
       "leave_open": "açık bıraktı",
       "withdraw": "geri aldı",
       "point_out": "satır gösterdi"
-    }
+    },
+    "keep": "Projede sakla ({{n}})",
+    "keepHint": "Geçen kontroller projede kalır. Sonraki her görevin sonunda yeniden çalışır, bozulan bir şey varsa düzeltilmesi istenir.",
+    "keptAll": "Bu kanıtlar projede saklı."
+  },
+  "start": {
+    "gitMissing": "Git bulunamadı. Git for Windows'u kurup PATH'e ekle ve uygulamayı yeniden başlat.",
+    "steps": "01   Hesap     /     02   Model     /     03   Görev",
+    "account": "Hangi hesapla başlayalım?",
+    "intro": "Aboneliğini bağla veya açık bir oturumu seç. Giriş, sağlayıcının kendi ekranında tamamlanır.",
+    "model": "Bir model seç",
+    "change": "{{name}} hesabındaki modeller. Görev yazarken seçimini değiştirebilirsin.",
+    "back": "Hesaplara dön",
+    "checking": "Kontrol ediliyor…",
+    "disabled": "Bu oturumda kapalı",
+    "next": "Devam et",
+    "refresh": "Durumu yenile",
+    "demo": "Deneme moduyla devam et",
+    "unverified": "Oturum doğrulanamadı. Giriş işlemini tamamlayıp durumu yenile.",
+    "noModels": "Bu hesap için kullanılabilir bir model bulunamadı. Durumu yenileyip tekrar dene.",
+    "wait": "Hesap ve model bilgileri bekleniyor…"
   }
 }

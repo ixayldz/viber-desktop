@@ -24,7 +24,16 @@ export class Automations {
   constructor(
     private readonly ctx: Omit<
       RpcRouterDeps,
-      'apps' | 'automations' | 'pipelines' | 'team' | 'terminals' | 'sandboxes' | 'proofs' | 'pulls'
+      | 'apps'
+      | 'automations'
+      | 'pipelines'
+      | 'team'
+      | 'terminals'
+      | 'sandboxes'
+      | 'proofs'
+      | 'memories'
+      | 'drafts'
+      | 'pulls'
     >,
   ) {}
   private get now() {

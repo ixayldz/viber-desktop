@@ -125,6 +125,11 @@ export function ApprovalCard({ approval }: { approval: ApprovalRequest }) {
         </span>
       </header>
       <Details approval={approval} />
+      {approval.sandboxed && (
+        <p className="ask-reason" data-testid="ask-sandboxed">
+          {t('ask.sandboxed')}
+        </p>
+      )}
       {approval.reason && <p className="ask-reason">{t('ask.reason.' + approval.reason)}</p>}
       {approval.rules?.length ? (
         <p className="ask-rules">

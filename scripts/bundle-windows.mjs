@@ -22,6 +22,15 @@ const result = await build({
     js: "import {createRequire as makeRequire} from 'node:module';import {fileURLToPath as toFile} from 'node:url';const require=makeRequire(import.meta.url), __filename=toFile(import.meta.url), __dirname=toFile(new URL('.',import.meta.url));",
   },
 });
+// Started by Claude Code, Codex and Antigravity, so it stays small.
+await build({
+  entryPoints: ['apps/daemon/dist/memory-stdio.js'],
+  outfile: 'apps/daemon/dist/memory-mcp.mjs',
+  bundle: true,
+  platform: 'node',
+  target: 'node24',
+  format: 'esm',
+});
 const { DesktopProviderSchema } = await import('../packages/contracts/dist/index.js');
 const { CodexAdapter } = await import('../packages/adapters/codex/dist/index.js');
 const { ClaudeAdapter } = await import('../packages/adapters/claude/dist/index.js');

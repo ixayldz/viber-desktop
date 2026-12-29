@@ -3,8 +3,8 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import {
   ApprovalRespondParamsSchema,
-  AppSettingsSchema,
   AppStartParamsSchema,
+  ArenaDiagnoseSchema,
   ArenaIntegrateSchema,
   ArenaPickSchema,
   ArenaPlanSchema,
@@ -21,6 +21,8 @@ import {
   DiffGetParamsSchema,
   EventsSubscribeParamsSchema,
   EventsUnsubscribeParamsSchema,
+  FallbackScopeSchema,
+  FallbackSettingsSchema,
   FileQuerySchema,
   FileReadSchema,
   FsListDirsParamsSchema,
@@ -30,6 +32,7 @@ import {
   HandoffParamsSchema,
   McpListParamsSchema,
   McpSaveParamsSchema,
+  MemoryConnectSchema,
   MemoryRevisionSchema,
   MemorySaveSchema,
   NoteReviewSchema,
@@ -41,7 +44,9 @@ import {
   ProjectAddParamsSchema,
   ProjectArchiveParamsSchema,
   ProjectUpdateParamsSchema,
+  ProofDropSchema,
   ProofFixSchema,
+  ProofKeepSchema,
   ProofStartSchema,
   ProposalDecisionSchema,
   ProviderCommandsParamsSchema,
@@ -65,7 +70,9 @@ import {
   ThreadForkParamsSchema,
   ThreadGetParamsSchema,
   ThreadListParamsSchema,
+  ThreadPrepareParamsSchema,
   ThreadRenameParamsSchema,
+  type ThreadStartParams,
   ThreadStartParamsSchema,
   ThreadWarmParamsSchema,
   TrustParamsSchema,
@@ -121,9 +128,13 @@ import type { AppRunner } from './app-runner.js';
 import { pickArena, planArena, startArena } from './arena.js';
 import { assertScope } from './auth.js';
 import type { Automations } from './automations.js';
+import type { Drafts } from './drafts.js';
 import { forkThread } from './fork.js';
 import { integrate } from './integration.js';
+import { dropProof, keptStatus } from './kept-proofs.js';
 import { describeMcp, saveMcp } from './mcp.js';
+import { connectMemory, memoryConnections } from './memory-connect.js';
+import type { Memories } from './memory-tools.js';
 import type { Pipelines } from './pipelines.js';
 import { policyStatus, savePolicy, testCommand } from './policy-rules.js';
 import { saveSetup, setupStatus } from './project-setup.js';
@@ -154,6 +165,8 @@ export interface RpcRouterDeps {
   team: Team;
   sandboxes: Sandboxes;
   proofs: Proofs;
+  memories: Memories;
+  drafts: Drafts;
   pulls: PullWatcher;
   worktreesDir: string;
   storage: SqliteCoreStorage;
@@ -163,9 +176,66 @@ export interface RpcRouterDeps {
   orchestratorDeps: OrchestratorDeps;
 }
 
+const workspaceModeOf = ({ workspaceMode, provider, team }: ThreadStartParams) =>
+  workspaceMode ?? (provider === 'mock' && !team ? 'local' : 'worktree');
 export class RpcRouter {
   private readonly snapshotLocks = new Set<string>();
   constructor(private readonly ctx: RpcRouterDeps) {}
+
+  // The checks and the decision for a new task. Nothing is stored yet.
+  private newThread(params: ThreadStartParams, ready?: ReturnType<Drafts['ready']>) {
+    const project = this.ctx.storage.getProject(params.projectId);
+    if (!project) {
+      throw new ViberError('NOT_FOUND', 'Project not found', {
+        projectId: params.projectId,
+      });
+    }
+    if (params.provider !== 'mock')
+      requireTrust(project.rootPath, this.ctx.storage.trustedFingerprint(project.id));
+    this.ctx.adapterHost.getAdapter(params.provider);
+    if (params.provider !== 'mock' && params.policy === 'full')
+      throw new ViberError('POLICY_DENIED', 'Unsupported policy');
+    if (
+      params.provider === 'acp' &&
+      ((params.acpAgent && params.acpAgent !== 'agy') || params.policy === 'read_only')
+    )
+      throw new ViberError('POLICY_DENIED', 'Antigravity cannot work read-only');
+    const workspaceMode = workspaceModeOf(params);
+    if (params.team) {
+      if (workspaceMode !== 'worktree')
+        throw new ViberError('INVALID_STATE', 'A team needs a task with its own worktree');
+      this.ctx.team.check(
+        { provider: params.provider, policy: params.policy ?? 'supervised' },
+        params.team,
+      );
+    }
+    const threadId = ready ?? this.ctx.orchestratorDeps.createId('thr');
+    const worktree = workspaceMode === 'worktree';
+    const started = decideStartThread(
+      this.ctx.adapterHost.buildStateView(),
+      {
+        projectId: params.projectId,
+        provider: params.provider,
+        acpAgent: params.acpAgent,
+        model: params.model,
+        reasoningEffort: params.reasoningEffort,
+        workspaceMode,
+        workspacePath: worktree
+          ? join(this.ctx.worktreesDir, project.id, threadId)
+          : project.rootPath,
+        threadId,
+        branch: worktree ? `viber-desktop/${threadId}` : undefined,
+        baseRef: params.baseRef,
+        policy: params.policy ?? 'supervised',
+        network: params.network,
+        title: params.title,
+        team: params.team,
+        input: params.input,
+      },
+      this.ctx.orchestratorDeps,
+    );
+    return { project, ...started };
+  }
 
   async dispatch(client: RpcClientContext, method: string, rawParams: unknown): Promise<unknown> {
     if (!(method in RPC_METHOD_SCOPES)) {
@@ -246,6 +316,17 @@ export class RpcRouter {
         return this.ctx.proofs.start(parse(ProofStartSchema));
       case 'proof.fix':
         return this.ctx.proofs.fix(parse(ProofFixSchema));
+      case 'proof.keep':
+        return this.ctx.proofs.keep(parse(ProofKeepSchema));
+      case 'proof.kept':
+      case 'proof.drop': {
+        const { projectId } = parse(ProjectArchiveParamsSchema);
+        const project = this.ctx.storage.getProject(projectId);
+        if (!project || project.archivedAt) throw new ViberError('NOT_FOUND', 'Unknown project');
+        if (method === 'proof.kept') return keptStatus(project.rootPath);
+        const { revision, text } = parse(ProofDropSchema);
+        return dropProof(project.rootPath, revision, text);
+      }
       case 'comment.create':
       case 'comment.update':
       case 'comment.delete': {
@@ -311,6 +392,8 @@ export class RpcRouter {
         return integrate(this.ctx, parse(ArenaPreviewSchema));
       case 'arena.integrate':
         return integrate(this.ctx, parse(ArenaIntegrateSchema));
+      case 'arena.diagnose':
+        return integrate(this.ctx, { ...parse(ArenaDiagnoseSchema), diagnose: true });
       case 'arena.pick': {
         const p = parse(ArenaPickSchema);
         return pickArena(this.ctx, p.runId, p.threadId);
@@ -471,9 +554,26 @@ export class RpcRouter {
       case 'pull.refresh':
         return this.ctx.pulls.refresh(parse(ThreadGetParamsSchema).threadId);
       case 'settings.get':
-        return readSettings(this.ctx.homeDir);
-      case 'settings.set':
-        return saveSettings(this.ctx.homeDir, parse(AppSettingsSchema));
+      case 'settings.set': {
+        const { projectId } = parse(FallbackScopeSchema);
+        if (projectId && !this.ctx.storage.getProject(projectId))
+          throw new ViberError('VALIDATION', 'Unknown project');
+        const settings = readSettings(this.ctx.homeDir);
+        if (method === 'settings.get')
+          return {
+            fallback: projectId ? (settings.projectFallback?.[projectId] ?? []) : settings.fallback,
+          };
+        const { fallback } = parse(FallbackSettingsSchema);
+        // Retain legacy preferences for old clients. Only project grants authorize a transfer.
+        if (projectId) {
+          const grants = settings.projectFallback ?? {};
+          if (fallback.length) grants[projectId] = fallback;
+          else delete grants[projectId];
+          settings.projectFallback = grants;
+        } else settings.fallback = fallback;
+        saveSettings(this.ctx.homeDir, settings);
+        return { fallback };
+      }
       case 'sandbox.status':
         return this.ctx.sandboxes.status();
       case 'sandbox.setup':
@@ -577,6 +677,13 @@ export class RpcRouter {
       }
       case 'pipeline.list':
         return this.ctx.storage.listPipelines();
+      case 'memory.connections':
+        return memoryConnections(this.ctx.homeDir);
+      case 'memory.connect': {
+        const { provider, connect } = parse(MemoryConnectSchema);
+        const adapter = this.ctx.adapterHost.getAdapter(provider);
+        return connectMemory(this.ctx.homeDir, adapter, connect);
+      }
       case 'memory.proposals.list':
       case 'memory.proposals.accept':
       case 'memory.proposals.reject':
@@ -588,8 +695,7 @@ export class RpcRouter {
         const project = this.ctx.storage.getProject(projectId);
         if (!project || project.archivedAt) throw new ViberError('NOT_FOUND', 'Unknown project');
         const root = project.rootPath;
-        if (method === 'memory.proposals.list')
-          return [...suggestions(this.ctx.storage, projectId).pending.values()];
+        if (method === 'memory.proposals.list') return this.ctx.memories.pending(projectId, root);
         if (method === 'memory.status') return memoryStatus(root);
         if (
           this.snapshotLocks.has(root) ||
@@ -602,6 +708,23 @@ export class RpcRouter {
             )
         )
           throw new ViberError('INVALID_STATE', 'Project workspace is busy');
+        // The person sees every word that is saved here, so an approved project stays approved.
+        const approved =
+          this.ctx.storage.trustedFingerprint(projectId) === fingerprint(root).fingerprint;
+        const stayTrusted = async () => {
+          if (!approved) return;
+          const payload = { projectId, fingerprint: fingerprint(root).fingerprint };
+          await this.ctx.eventStore.commit({
+            events: [
+              {
+                streamId: projectId,
+                ts: this.ctx.orchestratorDeps.now(),
+                body: { type: 'project.trusted', payload },
+              },
+            ],
+            outbox: [],
+          });
+        };
         const params = method === 'memory.save' ? parse(MemorySaveSchema) : undefined;
         const revision = params?.revision ?? parse(MemoryRevisionSchema).revision;
         try {
@@ -614,9 +737,11 @@ export class RpcRouter {
             const accept = method === 'memory.proposals.accept';
             if (accept) {
               if (!document) throw Error('Select a document');
-              const { text, anchor, threadId } = note;
-              const from = this.ctx.storage.getThread(threadId)?.workspace.path;
-              status = addNote(root, { revision, document, text, anchor }, from);
+              const { threadId, text, anchor, kind, replaces } = note;
+              const from = threadId && this.ctx.storage.getThread(threadId)?.workspace.path;
+              const next = { revision, document, text, anchor, kind, replaces };
+              status = addNote(root, next, from || undefined);
+              await stayTrusted();
             }
             await this.ctx.eventStore.commit({
               events: [
@@ -638,8 +763,13 @@ export class RpcRouter {
             });
             return status;
           }
-          if (method === 'memory.reviewNote') return reviewNote(root, parse(NoteReviewSchema));
-          if (params) return saveMemory(root, params);
+          if (method === 'memory.reviewNote' || params) {
+            const status = params
+              ? saveMemory(root, params)
+              : reviewNote(root, parse(NoteReviewSchema));
+            await stayTrusted();
+            return status;
+          }
           const { status, files } = compileMemory(root, revision);
           await this.ctx.eventStore.commit({
             events: [
@@ -869,6 +999,13 @@ export class RpcRouter {
           '--untracked-files=normal',
         ]);
       }
+      case 'system.health': {
+        const version = await workGit(this.ctx.homeDir, ['--version']).catch(() => '');
+        return {
+          gitVersion: /^git version ([\w.-]+)/.exec(version)?.[1] ?? null,
+          nodeVersion: process.versions.node,
+        };
+      }
       case 'provider.status': {
         const adapters = this.ctx.adapterHost.listAdapters();
         const entries = await Promise.all(
@@ -987,61 +1124,20 @@ export class RpcRouter {
         await this.ctx.eventStore.commit(decision);
         return thread;
       }
+      case 'thread.prepare': {
+        const { planOnly = false, ...params } = parse(ThreadPrepareParamsSchema);
+        if (params.provider === 'mock') return { ok: true };
+        const { project, thread } = this.newThread({ ...params, input: { text: '…' } });
+        await this.ctx.drafts.prepare(thread, project.rootPath, planOnly);
+        return { ok: true };
+      }
       case 'thread.start': {
         const params = parse(ThreadStartParamsSchema);
-        const project = this.ctx.storage.getProject(params.projectId);
-        if (!project) {
-          throw new ViberError('NOT_FOUND', 'Project not found', {
-            projectId: params.projectId,
-          });
-        }
-        if (params.provider !== 'mock')
-          requireTrust(project.rootPath, this.ctx.storage.trustedFingerprint(project.id));
-        this.ctx.adapterHost.getAdapter(params.provider);
-        if (params.provider !== 'mock' && params.policy === 'full')
-          throw new ViberError('POLICY_DENIED', 'Unsupported policy');
-        if (
-          params.provider === 'acp' &&
-          ((params.acpAgent && params.acpAgent !== 'agy') || params.policy === 'read_only')
-        )
-          throw new ViberError('POLICY_DENIED', 'Antigravity cannot work read-only');
-        const workspaceMode =
-          params.workspaceMode ??
-          (params.provider === 'mock' && !params.team ? 'local' : 'worktree');
-        if (params.team) {
-          if (workspaceMode !== 'worktree')
-            throw new ViberError('INVALID_STATE', 'A team needs a task with its own worktree');
-          this.ctx.team.check(
-            { provider: params.provider, policy: params.policy ?? 'supervised' },
-            params.team,
-          );
-        }
-        const threadId = this.ctx.orchestratorDeps.createId('thr');
-        const state = this.ctx.adapterHost.buildStateView();
-        const { decision, thread } = decideStartThread(
-          state,
-          {
-            projectId: params.projectId,
-            provider: params.provider,
-            acpAgent: params.acpAgent,
-            model: params.model,
-            reasoningEffort: params.reasoningEffort,
-            workspaceMode,
-            workspacePath:
-              workspaceMode === 'worktree'
-                ? join(this.ctx.worktreesDir, project.id, threadId)
-                : project.rootPath,
-            threadId,
-            branch: workspaceMode === 'worktree' ? 'viber-desktop/' + threadId : undefined,
-            baseRef: params.baseRef,
-            policy: params.policy ?? 'supervised',
-            network: params.network,
-            title: params.title,
-            team: params.team,
-            input: params.input,
-          },
-          this.ctx.orchestratorDeps,
-        );
+        const { drafts } = this.ctx;
+        const mode = workspaceModeOf(params);
+        const ready = params.baseRef ? undefined : drafts.ready(params.projectId, mode);
+        const { decision, thread } = this.newThread(params, ready);
+        if (ready) drafts.take();
         await this.ctx.eventStore.commit(decision);
         return thread;
       }

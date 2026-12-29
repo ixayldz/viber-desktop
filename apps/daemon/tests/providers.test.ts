@@ -301,6 +301,37 @@ describe('native transports', () => {
     await Promise.all(sessions.map((s) => s.dispose()));
     expect(running(starts)).not.toContain(true);
   });
+  it('distinguishes subscription refusal from quota exhaustion and assistant text', async () => {
+    for (const failed of [true, false]) {
+      const events: AdapterEvent[] = [];
+      const session = await new ClaudeAdapter((_cmd, _args, _cwd, emit) => ({
+        close() {},
+        async call() {
+          return {};
+        },
+        write() {
+          void emit({
+            type: 'result',
+            is_error: failed,
+            subtype: failed ? 'error_during_execution' : 'success',
+            result: "Claude Code can't use your Claude subscription",
+          });
+        },
+      })).start(opts, {
+        emit: (e) => events.push(e),
+        raw() {},
+        requestApproval: async () => {
+          throw Error();
+        },
+      });
+      await session.sendTurn(input);
+      expect(events.at(-1)).toMatchObject(
+        failed
+          ? { status: 'failed', error: 'PROVIDER_SUBSCRIPTION_UNAVAILABLE' }
+          : { status: 'completed' },
+      );
+    }
+  });
   it('distinguishes a structured Claude rate limit from normal response text', async () => {
     const events: AdapterEvent[] = [];
     const session = await new ClaudeAdapter((_cmd, _args, _cwd, emit) => ({

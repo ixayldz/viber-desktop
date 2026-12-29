@@ -87,15 +87,34 @@ export function Composer({ activeThread }: { activeThread: Thread | null }) {
   const mention = /(?:^|\s)@([^\s@]{0,256})$/.exec(text)?.[1];
   const queued = activeThread ? (queuedByThread[activeThread.id] ?? []) : [];
 
-  // The model of a resting task starts while the person still writes.
+  const settings = (projectId: string, worktree: boolean) => ({
+    projectId,
+    workspaceMode: worktree ? ('worktree' as const) : ('local' as const),
+    provider: run.provider,
+    ...(run.model ? { model: run.model } : {}),
+    reasoningEffort: run.reasoningEffort,
+    policy: run.policy,
+    network: run.network,
+    ...(run.team.length && worktree ? { team: run.team } : {}),
+  });
+  // The model of a resting task starts while the person still writes, and so does all that a new
+  // task needs.
   const warmed = useRef({ key: '', at: 0 });
   function warm() {
-    if (!activeThread || isRunning) return;
-    const key = `${activeThread.id} ${planOnly}`;
+    if (isRunning) return;
+    const next =
+      !activeThread && selectedProjectId && git && !base.trim() && run.provider !== 'mock'
+        ? settings(selectedProjectId, run.worktree && git.repository && git.hasCommits)
+        : undefined;
+    if (!activeThread && !next) return;
+    const key = `${activeThread?.id ?? JSON.stringify(next)} ${planOnly}`;
     if (warmed.current.key === key && Date.now() - warmed.current.at < 60_000) return;
     warmed.current = { key, at: Date.now() };
     // Without it the start only takes longer.
-    void rpcClient.call('thread.warm', { threadId: activeThread.id, planOnly }).catch(() => {});
+    const started = activeThread
+      ? rpcClient.call('thread.warm', { threadId: activeThread.id, planOnly })
+      : rpcClient.call('thread.prepare', { ...next, planOnly });
+    void started.catch(() => {});
   }
   function change(next: Partial<RunOptions>) {
     setError('');
@@ -203,15 +222,8 @@ export function Composer({ activeThread }: { activeThread: Thread | null }) {
         )
           return;
         await startThread({
-          projectId: selectedProjectId,
+          ...settings(selectedProjectId, worktree),
           baseRef: worktree && base.trim() ? base.trim() : undefined,
-          workspaceMode: worktree ? 'worktree' : 'local',
-          provider,
-          ...(run.model ? { model: run.model } : {}),
-          reasoningEffort: run.reasoningEffort,
-          policy: run.policy,
-          network: run.network,
-          ...(run.team.length && worktree ? { team: run.team } : {}),
           input: message,
         });
       }

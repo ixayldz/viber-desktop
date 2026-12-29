@@ -1,11 +1,17 @@
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, sep } from 'node:path';
-import { type IntegrationPreview, ViberError } from '@viber-desktop/contracts';
+import {
+  type ArenaDiagnosis,
+  type IntegrationPreview,
+  type SnapshotTest,
+  ViberError,
+} from '@viber-desktop/contracts';
 import { combineSnapshots, git, preview, verifyWorktree, workspaceTree } from '@viber-desktop/git';
 import { spawn } from 'cross-spawn';
 import type { RpcRouterDeps } from './rpc-router.js';
 
+class FailedSuite extends Error {}
 async function testSnapshot(root: string, tree: string) {
   const temp = await mkdtemp(join(tmpdir(), 'viber-desktop-check-'));
   const cwd = join(temp, 'source');
@@ -62,7 +68,9 @@ async function testSnapshot(root: string, tree: string) {
       child.once('close', (code) => {
         clearTimeout(timer);
         const count = Number(/^# pass (\d+)/m.exec(tail)?.[1]);
-        if (expired || code !== 0 || !count)
+        if (!expired && code !== null && code !== 0 && Number(/^# fail (\d+)/m.exec(tail)?.[1]) > 0)
+          reject(new FailedSuite('node --test failed'));
+        else if (expired || code !== 0 || !count)
           reject(
             new ViberError(
               'INVALID_STATE',
@@ -75,6 +83,38 @@ async function testSnapshot(root: string, tree: string) {
   } finally {
     await rm(temp, { recursive: true, force: true, maxRetries: 3 });
   }
+}
+export async function diagnoseSnapshots(
+  root: string,
+  refs: [string, string, string, string],
+): Promise<ArenaDiagnosis> {
+  const results: SnapshotTest[] = [];
+  for (const ref of refs) {
+    try {
+      results.push({ state: 'passed', count: await testSnapshot(root, ref) });
+    } catch (error) {
+      results.push({ state: error instanceof FailedSuite ? 'failed' : 'unknown' });
+    }
+  }
+  const changed = await git(root, [
+    'diff',
+    '--name-only',
+    '--no-renames',
+    '-z',
+    refs[0],
+    refs[3],
+    '--',
+  ]);
+  const suiteChanged = changed
+    .split('\0')
+    .some((path) => /(^|\/)(test|tests)(\/|\.)|[.-]test\.|\/test[-.]|^test[-.]/i.test(path));
+  return {
+    results,
+    combinedOnly:
+      !suiteChanged &&
+      results.slice(0, 3).every((r) => r.state === 'passed' && r.count === results[0]?.count) &&
+      results[3]?.state === 'failed',
+  };
 }
 function collect(ctx: RpcRouterDeps, id: string) {
   const run = ctx.storage.listPipelines('arena').find((r) => r.id === id);
@@ -110,7 +150,10 @@ function collect(ctx: RpcRouterDeps, id: string) {
 const active = new Set<string>();
 export async function integrate(
   ctx: RpcRouterDeps,
-  p: { runId: string } | { runId: string; tree: string; runTests: boolean },
+  p:
+    | { runId: string }
+    | { runId: string; tree: string; runTests: boolean }
+    | { runId: string; tree: string; diagnose: true },
 ) {
   if (active.has(p.runId)) throw new ViberError('INVALID_STATE', 'Integration in progress');
   active.add(p.runId);
@@ -143,6 +186,14 @@ export async function integrate(
         throw new ViberError('INVALID_STATE', 'Tasks changed');
     }
     await verify();
+    if ('diagnose' in p) {
+      const [a, b] = snapshots;
+      if (!a || !b || snapshots.length !== 2)
+        throw new ViberError('INVALID_STATE', 'Select exactly two tasks');
+      const diagnosis = await diagnoseSnapshots(root, [base, a, b, tree]);
+      await verify();
+      return diagnosis;
+    }
     const passed = p.runTests ? await testSnapshot(root, tree) : null;
     if (p.runTests) await verify();
     await git(root, ['update-ref', 'refs/heads/' + branch, commit, '0'.repeat(commit.length)]);

@@ -229,6 +229,123 @@ it('runs everyday commands without a question and asks about the risky ones', as
   await vi.waitFor(() => expect(ran).toEqual(['node build.mjs', 'closed']));
 }, 60000);
 
+it('asks in the other modes and keeps what is allowed within limits', async () => {
+  const { ran, sandbox } = fake();
+  const seen: Loose = {};
+  const ask = (sink: AdapterSink, cwd: string, text: string) =>
+    sink.requestApproval({
+      kind: 'command',
+      summary: text,
+      command: text,
+      cwd,
+      options: ['allow_once', 'allow_session', 'deny'],
+      providerRef: 1,
+    });
+  const adapter = new Shelled(
+    async (_, { cwd, systemPromptAppend }, _text, sink) => {
+      seen.prompt = systemPromptAppend;
+      seen.first = await ask(sink, cwd, 'node build.mjs');
+      seen.output = await shell(`${seen.first.command}; echo "=$?"`);
+      // Allowed for this session, but only within the limits.
+      seen.again = await ask(sink, cwd, 'node build.mjs');
+      seen.marked = await ask(sink, cwd, 'VIBER_DESKTOP_NO_SANDBOX=1 node build.mjs');
+      seen.denied = await ask(sink, cwd, 'node other.mjs');
+      seen.missing = await ask(sink, cwd, 'pnpm test');
+    },
+    sandbox,
+    true,
+  );
+  const { call, project, settled } = await open([adapter]);
+  const projectId = await project(await repo());
+  const { id: threadId } = await call('thread.start', {
+    projectId,
+    provider: 'claude',
+    policy: 'supervised',
+    input: { text: 'go' },
+  });
+  const cards: Loose[] = [];
+  const answer = async (decision: string) => {
+    const card = await vi.waitFor(
+      async () => {
+        const { pendingApprovals } = await call('thread.get', { threadId });
+        if (!pendingApprovals[0]) throw new Error('not asked yet');
+        return pendingApprovals[0];
+      },
+      { timeout: 20000, interval: 50 },
+    );
+    cards.push([card.command, Boolean(card.sandboxed)]);
+    await call('approval.respond', { approvalId: card.id, decision });
+  };
+  for (const decision of ['allow_session', 'deny', 'deny', 'allow_once']) await answer(decision);
+  await settled(threadId);
+  expect(cards).toEqual([
+    ['node build.mjs', true],
+    ['node build.mjs', false],
+    ['node other.mjs', true],
+    // The sandbox has no pnpm here, and the card does not promise it.
+    ['pnpm test', false],
+  ]);
+  expect(seen.prompt).toContain('Commands that the user approves run in a sandbox');
+  expect(seen.output).toBe('ran node build.mjs=7\n');
+  expect(seen.again.command).toContain('/sandbox/run');
+  expect(seen.marked.decision).toBe('deny');
+  expect(seen.denied.command).toBeUndefined();
+  expect(seen.missing).toMatchObject({ decision: 'allow_once' });
+  expect(seen.missing.command).toBeUndefined();
+  await vi.waitFor(() => expect(ran).toEqual(['node build.mjs', 'closed']));
+}, 60000);
+
+it('runs the tool for the sandbox only after a yes outside automatic mode', async () => {
+  const { ran, sandbox } = fake();
+  const seen: Loose[] = [];
+  const adapter = new Shelled(
+    async (_, opts, _text, sink) => {
+      const server = opts.mcpServers.find((s) => s.name === 'viber_desktop_shell');
+      if (!server || !('url' in server)) throw new Error('no shell tool');
+      const args = { command: 'python main.py' };
+      const run = async () => {
+        const params = { name: 'run_command', arguments: args };
+        const res = await fetch(server.url, {
+          method: 'POST',
+          headers: { ...server.headers, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params }),
+        });
+        seen.push(((await res.json()) as Loose).result);
+      };
+      await run();
+      await sink.requestApproval({
+        kind: 'mcp_tool',
+        summary: 'run_command',
+        tool: 'mcp__viber_desktop_shell__run_command',
+        input: args,
+        options: ['allow_once', 'deny'],
+        providerRef: 1,
+      });
+      await run();
+      await run();
+    },
+    sandbox,
+    false,
+  );
+  const { call, project, settled } = await open([adapter]);
+  const projectId = await project(await repo());
+  const start = { projectId, provider: 'claude', policy: 'auto_edits', input: { text: 'go' } };
+  const { id: threadId } = await call('thread.start', start);
+  const card = await vi.waitFor(
+    async () => {
+      const { pendingApprovals } = await call('thread.get', { threadId });
+      if (!pendingApprovals[0]) throw new Error('not asked yet');
+      return pendingApprovals[0];
+    },
+    { timeout: 20000, interval: 50 },
+  );
+  expect(card).toMatchObject({ kind: 'command', command: 'python main.py', sandboxed: true });
+  await call('approval.respond', { approvalId: card.id, decision: 'allow_once' });
+  await settled(threadId);
+  expect(seen.map((r) => Boolean(r.isError))).toEqual([true, false, true]);
+  await vi.waitFor(() => expect(ran).toEqual(['python main.py', 'closed']));
+}, 60000);
+
 it('asks about unknown commands without a sandbox and in the folder of the person', async () => {
   const seen: Loose[] = [];
   const script: Script = async (_, { cwd }, _text, sink) => {

@@ -9,8 +9,9 @@ Claude, Codex ve Gemini'yi tek pencerede çalıştıran masaüstü uygulaması. 
 ## Başlangıç
 
 1. **ViberDesktop.exe** dosyasını açın. ZIP kullanıyorsanız önce tüm klasörü çıkarın ve EXE'yi yanındaki dosyalardan ayırmayın.
-2. **Ayarlar** ekranında hesaplarınızı kontrol edin. **Giriş yap** düğmesi sağlayıcının kendi giriş penceresini açar.
-3. Proje klasörünüzü ekleyin, modeli seçin ve isteğinizi yazın.
+2. Açılışta hesabınızı seçin. **Giriş yap** sağlayıcının resmî giriş ekranını açar. Oturumu açık bir hesapta **Devam et** ile model listesini açın. **Ayarlar** ekranından diğer hesapları bağlayabilirsiniz.
+3. Modelinizi seçin, proje klasörünüzü açın ve ilk mesajınızı gönderin. Bir sonraki mesajı aynı konuşmada yazabilirsiniz. Oturumun açık olması aboneliğin ve kotanın kullanılabilir olduğunu garanti etmez.
+4. Gerçek bir hesaba istek göndermeden denemek için **Deneme moduyla devam et** seçeneğini kullanın.
 
 Gerekenler: Windows x64, [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/download/dotnet/10.0), Node.js 24, Git ve Microsoft Edge WebView2 (Windows 10 ve 11'de genellikle kuruludur). Kullanacağınız sağlayıcının aracı da kurulu olmalıdır: Claude Code, Codex CLI veya Antigravity CLI (`agy`).
 
@@ -35,7 +36,7 @@ Gerekenler: Windows x64, [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/
 | Eski mesajı düzenleme     | Mesajın üzerine gelip kaleme basın. O mesajdan önceki konuşma ve dosyalarla bir kopya açılır, asıl görev olduğu gibi kalır.                                                                              |
 | Kota bitince              | Hata satırındaki **Claude ile devam et** gibi bir düğme aynı konuşmayı başka modelle sürdürür. Kalan kota **Ayarlar**’da görünür.                                                                        |
 | Tarayıcı                  | Üç model de web sayfası açar, tıklar, yazar ve ekran görüntüsünü sohbete koyar. Kurulum istemez. **Araçlar → MCP araçları** altından kapatılır.                                                          |
-| Yedek model               | **Ayarlar → Kota bitince devam et** altında sırayı seçin. Kota dolunca görev, dosyaları ve konuşmasıyla sıradaki modele geçer.                                                                           |
+| Yedek model               | **Ayarlar → Kota bitince devam et** altında proje için sırayı seçin. Kota dolunca konuşma sıradaki modele geçer. O mesajda komut çalıştıysa veya dosya değiştiyse sizi bekler.                           |
 | Pull request takibi       | PR açılınca GitHub kontrolleri sohbetin üstünde görünür. **Hataları kendiliğinden düzelt** açıksa kalan kontrol ve inceleme yorumları modele gider, düzeltme aynı dala gönderilir.                       |
 | Görevler arası çalışma    | Modele başka bir görevin sonucunu sorabilir veya yeni görev başlatmasını isteyebilirsiniz. Mesaj göndermeden ve görev başlatmadan önce size sorar.                                                       |
 | Uygulamayı çalıştırma     | Modelden isteyin ya da sağdaki **Önizleme** sekmesinde **Çalıştır**'a basın. Uygulama tur bitince kapanmaz, sayfa sohbetin yanında açılır.                                                               |

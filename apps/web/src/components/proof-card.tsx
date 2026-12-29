@@ -1,5 +1,6 @@
 import {
   type Item,
+  type KeptStatus,
   type Proof,
   type ProofCheck,
   type ProofRun,
@@ -15,10 +16,11 @@ import {
   Eye,
   Loader,
   type LucideIcon,
+  Pin,
   ShieldCheck,
   X,
 } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { messageOf } from '../lib/error-text';
 import { confirmTrust } from '../lib/trust';
@@ -98,6 +100,8 @@ export function ProofCard({ item }: { item: Item & Proof }) {
   const lastTurn = useAppStore((s) => s.turnsByThread[item.threadId]?.at(-1)?.id);
   const [sending, setSending] = useState(false);
   const [error, setError] = useState('');
+  const [kept, setKept] = useState<KeptStatus>();
+  const [reason, setReason] = useState('');
   const running = !!tester && busy.includes(tester.status);
   const stopped = !!tester && ['error', 'interrupted'].includes(tester.status);
   const latest = lastTurn === item.turnId;
@@ -105,7 +109,8 @@ export function ProofCard({ item }: { item: Item & Proof }) {
   const rows = item.checks.map((check) => ({ check, result: proofResult(check) }));
   const promises = rows.filter((r) => r.check.kind === 'promise');
   const attacks = rows.filter((r) => r.check.kind === 'attack');
-  const held = attacks.filter((r) => r.result !== 'broken');
+  const held = attacks.filter((r) => r.result === 'proven' || r.result === 'kept');
+  const unknown = rows.filter((r) => r.result === 'unknown').length;
   const broken = rows.filter((r) => r.result === 'broken').length;
   const count = (result: string) => promises.filter((r) => r.result === result).length;
   const summary = (
@@ -114,6 +119,7 @@ export function ProofCard({ item }: { item: Item & Proof }) {
       ['kept', count('kept')],
       ['open', item.open.length],
       ['broken', broken],
+      ['unknown', unknown],
     ] as const
   )
     .filter(([, n]) => n)
@@ -122,12 +128,68 @@ export function ProofCard({ item }: { item: Item & Proof }) {
     ? 'bad'
     : running
       ? 'plain'
-      : stopped || item.open.length || !promises.length
+      : stopped || unknown || item.open.length || !promises.length
         ? 'open'
         : 'good';
   const state = running ? t('proof.running') : stopped ? t('proof.stopped') : '';
   const lines = item.look.reduce((sum, l) => sum + l.endLine - l.line + 1, 0);
 
+  const good = rows
+    .filter((r) => r.result === 'kept' || r.result === 'proven')
+    .map((r) => r.check.text);
+  const loose = kept
+    ? good.filter(
+        (text) =>
+          !kept.checks.some(
+            (c) =>
+              c.text === text &&
+              c.set === item.childThreadId &&
+              (!c.decision || c.decision.source === item.head),
+          ),
+      )
+    : [];
+  const replacing = kept?.checks.filter((c) => loose.includes(c.text)) ?? [];
+  const projectId = source?.projectId;
+  const canKeep = !running && !!projectId && good.length > 0;
+  useEffect(() => {
+    if (!canKeep) return;
+    let active = true;
+    setKept(undefined);
+    rpcClient
+      .call<KeptStatus>('proof.kept', { projectId })
+      .then((status) => {
+        if (active) setKept(status);
+      })
+      // Without the list the button stays away.
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [canKeep, projectId]);
+  async function keep() {
+    if (!projectId) return;
+    setSending(true);
+    setError('');
+    try {
+      const status = await rpcClient.call<KeptStatus>('proof.keep', {
+        threadId: item.threadId,
+        itemId: item.id,
+        texts: loose,
+        reason,
+        revision: kept?.revision,
+      });
+      setKept(status);
+      setReason('');
+      await confirmTrust(projectId, t('composer.trust'), source?.provider === 'mock');
+    } catch (e) {
+      setError(messageOf(e));
+      await rpcClient
+        .call<KeptStatus>('proof.kept', { projectId })
+        .then(setKept)
+        .catch(() => {});
+    }
+    setSending(false);
+  }
   async function fix() {
     setSending(true);
     setError('');
@@ -141,8 +203,16 @@ export function ProofCard({ item }: { item: Item & Proof }) {
   const row = ({ check, result }: (typeof rows)[number]) => (
     <Row
       key={check.text}
-      icon={result === 'broken' ? X : Check}
-      tone={result === 'broken' ? 'bad' : result === 'proven' ? 'good' : 'plain'}
+      icon={result === 'unknown' ? CircleHelp : result === 'broken' ? X : Check}
+      tone={
+        result === 'unknown'
+          ? 'open'
+          : result === 'broken'
+            ? 'bad'
+            : result === 'proven'
+              ? 'good'
+              : 'plain'
+      }
       text={check.text}
       pill={t(
         result === 'broken' && check.before.exitCode === 0
@@ -195,7 +265,7 @@ export function ProofCard({ item }: { item: Item & Proof }) {
         <>
           <h4>{t('proof.attacks')}</h4>
           <ul>
-            {attacks.filter((r) => r.result === 'broken').map(row)}
+            {attacks.filter((r) => r.result === 'broken' || r.result === 'unknown').map(row)}
             {held.length > 0 && (
               <Row icon={Check} tone="good" text={t('proof.held', { n: held.length })}>
                 <ul>{held.map(row)}</ul>
@@ -238,6 +308,36 @@ export function ProofCard({ item }: { item: Item & Proof }) {
           >
             {t('proof.fix', { n: broken })}
           </button>
+        )}
+        {canKeep && loose.length > 0 && (
+          <>
+            <label>
+              {replacing.length > 0 && (
+                <small>
+                  {t('proof.replace')} {replacing.map((c) => c.text).join(' · ')}
+                </small>
+              )}
+              <input
+                aria-label={t('proof.reason')}
+                placeholder={t('proof.reason')}
+                value={reason}
+                maxLength={400}
+                onChange={(e) => setReason(e.target.value)}
+              />
+            </label>
+            <button
+              type="button"
+              data-testid="proof-keep"
+              title={t('proof.keepHint')}
+              disabled={sending || (replacing.length > 0 && !reason.trim())}
+              onClick={() => void keep()}
+            >
+              <Pin /> {t('proof.keep', { n: loose.length })}
+            </button>
+          </>
+        )}
+        {canKeep && kept && !loose.length && (
+          <small data-testid="proof-kept">{t('proof.keptAll')}</small>
         )}
         {tester && (
           <button

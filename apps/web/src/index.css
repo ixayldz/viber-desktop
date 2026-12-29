@@ -2151,3 +2151,145 @@ html.light .hl {
   flex-basis: 100%;
   color: var(--color-red-300);
 }
+
+.account-start {
+  height: 100dvh;
+  overflow: auto;
+  display: flex;
+  flex-direction: column;
+  padding: 22px;
+  background: radial-gradient(ellipse at 50% -35%, var(--wash), transparent 62%), var(--bg);
+  color: var(--ink);
+}
+.account-start header,
+.account-start button,
+.account-row b,
+.account-start footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.account-start header {
+  font-weight: 600;
+  font-size: 18px;
+}
+.account-start header svg,
+.account-start small,
+.account-start [data-ready="true"] span span {
+  color: var(--accent);
+}
+.account-start section {
+  width: min(100%, 620px);
+  margin: auto;
+  padding: 36px 0;
+}
+.account-start small {
+  letter-spacing: 0.12em;
+  font-size: 11px;
+  text-transform: uppercase;
+  font-weight: 600;
+  white-space: pre-wrap;
+}
+.account-start h1 {
+  font-size: clamp(25px, 4vw, 34px);
+  font-weight: 600;
+  letter-spacing: -0.035em;
+  margin: 10px 0 4px;
+}
+.account-start p {
+  color: var(--color-zinc-400);
+  margin-bottom: 24px;
+  line-height: 1.55;
+}
+.account-start button {
+  padding: 10px 4px;
+  color: var(--color-zinc-400);
+  font-size: 13px;
+}
+.account-start .account-row,
+.account-start .model-grid button {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 15px;
+  text-align: left;
+  width: 100%;
+  margin: 12px 0;
+  padding: 18px 20px;
+  gap: 18px;
+  color: var(--ink);
+  transition: border-color 0.15s;
+}
+.account-start .account-row > svg:first-child {
+  width: 28px;
+  height: 28px;
+  color: var(--accent);
+}
+.account-start [data-testid="start-claude"] > svg:first-child {
+  color: #ed916a;
+}
+.account-start [data-testid="start-acp"] > svg:first-child {
+  color: #8a9cff;
+}
+.account-start strong {
+  display: block;
+  font-size: 16px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.account-start .account-row > span {
+  flex: 1;
+}
+.account-start .account-row span span {
+  display: block;
+  margin-top: 4px;
+  color: var(--color-zinc-400);
+}
+.account-row b {
+  font-weight: 600;
+  padding: 9px 14px;
+  border-radius: 10px;
+  background: var(--line);
+}
+.account-row[data-ready="true"] b {
+  background: #5adcc0;
+  color: #0c201c;
+}
+.account-start button:not(:disabled):hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  cursor: pointer;
+}
+.account-start button:disabled {
+  opacity: 0.65;
+}
+.account-start footer {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.account-start .model-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(250px, 100%), 1fr));
+  gap: 12px;
+  margin-bottom: 15px;
+}
+.account-start .model-grid button {
+  margin: 0;
+  justify-content: space-between;
+  min-height: 72px;
+}
+.account-start [role="alert"] {
+  color: var(--color-amber-300);
+}
+@media (max-width: 530px) {
+  .account-start .account-row {
+    padding: 14px;
+    gap: 10px;
+  }
+  .account-row b {
+    max-width: 126px;
+    padding: 8px;
+  }
+  .account-start small {
+    letter-spacing: 0;
+  }
+}

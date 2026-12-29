@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { AccountStart } from './components/account-start';
 import { AuthScreen } from './components/auth-screen';
 import { Composer } from './components/composer';
 import { Dialog, Welcome } from './components/desk';
@@ -42,6 +43,7 @@ export function App() {
   const itemsByThread = useAppStore((s) => s.itemsByThread);
   const pendingApprovalsByThread = useAppStore((s) => s.pendingApprovalsByThread);
   const [addProjectOpen, setAddProjectOpen] = useState(false);
+  const [choosing, setChoosing] = useState(Boolean(desktop));
 
   const [modal, setModal] = useState<'search' | 'settings' | null>(null);
   const [left, setLeft] = useState(() => innerWidth >= 800);
@@ -59,7 +61,7 @@ export function App() {
         if (innerWidth < 800) setLeft(false);
         setRight(false);
       }
-      if (!connected || (!e.ctrlKey && !e.metaKey) || addProjectOpen) return;
+      if (choosing || !connected || (!e.ctrlKey && !e.metaKey) || addProjectOpen) return;
       if (e.key.toLowerCase() === 'k') {
         e.preventDefault();
         setModal('search');
@@ -92,10 +94,11 @@ export function App() {
       window.removeEventListener('inspect-task', inspect);
       window.removeEventListener('keydown', key);
     };
-  }, [connected, projectId, addProjectOpen]);
+  }, [connected, projectId, addProjectOpen, choosing]);
   if (!connected) {
     return <AuthScreen />;
   }
+  if (choosing) return <AccountStart done={() => setChoosing(false)} />;
   async function openProject() {
     const folder = desktop ? await desktop.pickFolder().catch(() => undefined) : undefined;
     if (folder === null) return;

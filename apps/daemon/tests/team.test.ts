@@ -4,7 +4,7 @@ import type { Item, Thread } from '@viber-desktop/contracts';
 import { git } from '@viber-desktop/git';
 import { expect, it, vi } from 'vitest';
 import { mcpServers, saveMcp } from '../src/mcp.js';
-import { readVerdict } from '../src/team.js';
+import { readVerdict, requiresVerification } from '../src/team.js';
 import { type Loose, open, repo, type Script, ScriptedAdapter, temp } from './helpers.js';
 
 const codex = { provider: 'codex' as const };
@@ -107,6 +107,7 @@ it('gives workers the current files, merges around edits and reports conflicts u
   expect(workerOpts?.mcpServers.map((s) => s.name)).toEqual([
     'viber_desktop_browser',
     'viber_desktop_app',
+    'viber_desktop_memory',
   ]);
   expect(workerOpts?.policy.mode).toBe('auto_edits');
 }, 120000);
@@ -116,7 +117,7 @@ it('limits running workers, stops the team with its lead and rejects a stale key
   let server: Loose;
   const hang = () => new Promise<void>(() => {});
   const adapter = new ScriptedAdapter(async (tools, opts) => {
-    server = opts.mcpServers.at(-1);
+    server = opts.mcpServers.find((s) => s.name === 'viber_desktop');
     for (let i = 0; i < 4; i++) await tools('start_worker', { member: 1, title: 'w', task: 't' });
     refused = await tools('start_worker', { member: 1, title: 'w', task: 't' });
     await tools('wait_workers', {});
@@ -240,6 +241,7 @@ it('keeps team tools out of plans and checks the team and other settings up fron
     'viber_desktop_app',
     'viber_desktop_tasks',
     'viber_desktop',
+    'viber_desktop_memory',
   ]);
   const plain = await call('thread.configure', { threadId: lead.id, model: null, team: null });
   expect(plain.model).toBeUndefined();
@@ -314,12 +316,24 @@ it('merges only what another model has verified, unless the lead gives a reason'
   // The same files are not checked twice, and verifiers do not count as workers.
   expect(verified).toHaveLength(3);
   expect(verified[0]).toContain('make it');
+  expect(verified[0]).not.toContain('The report of the other agent');
   expect(got.workers).toBe(1);
   const notices = items.flatMap((i) => (i.type === 'notice' ? [i.text] : []));
   expect(notices.some((n) => n.includes('the finding is wrong'))).toBe(true);
 }, 150000);
 
 it('takes only a clear verdict as a pass', () => {
+  expect(readVerdict('VERDICT: PASS if tests pass')).toBe('failed');
+  expect(readVerdict('> VERDICT: PASS')).toBe('failed');
+  expect(readVerdict('VERDICT: PASS\nBut the checks failed')).toBe('failed');
+  for (const path of [
+    '.viber-desktop/config.jsonc',
+    'src/Auth.ts',
+    'src\\policy-rules.ts',
+    '.github/workflows/a.yml',
+  ])
+    expect(requiresVerification(path)).toBe(true);
+  expect(requiresVerification('made.txt')).toBe(false);
   expect(readVerdict('all good\nVERDICT: PASS')).toBe('passed');
   expect(readVerdict('VERDICT: PASS\n…\nVERDICT: FAIL\n- a.ts:3')).toBe('failed');
   expect(readVerdict('It would be VERDICT: PASS if …')).toBe('failed');

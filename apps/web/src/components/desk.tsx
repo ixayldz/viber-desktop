@@ -18,6 +18,7 @@ import { messageOf } from '../lib/error-text';
 import { useAppStore } from '../store/app-store';
 import { FallbackOrder } from './fallback-order';
 import { Limits } from './limits';
+import { AccountHistoryLine, PilotPanel } from './pilot-panel';
 import { views } from './sidebar';
 
 export function Welcome({ add, children }: { add: () => void; children: React.ReactNode }) {
@@ -231,6 +232,7 @@ export function Dialog({
                 </button>
               )}
               <Limits provider={p.provider} />
+              <AccountHistoryLine provider={p.provider} />
               {p.provider !== 'mock' && (p.authenticated || !desktop) && (
                 <code>
                   {!p.authenticated
@@ -242,6 +244,7 @@ export function Dialog({
           ))}
           {error && <p role="alert">{error}</p>}
           <FallbackOrder />
+          <PilotPanel />
           <label className="connection flex items-center justify-between">
             {t('desk.language')}
             <select

@@ -18,6 +18,7 @@ import {
   type ProviderCommand,
   probe,
   type ResolvedInput,
+  registerTools,
   type SessionOptions,
   str,
 } from '@viber-desktop/adapter-sdk';
@@ -25,6 +26,7 @@ import {
   createPrefixedId,
   QUOTA_EXHAUSTED,
   ReasoningEffortSchema,
+  SUBSCRIPTION_UNAVAILABLE,
   type UsageWindow,
 } from '@viber-desktop/contracts';
 
@@ -429,6 +431,8 @@ class ClaudeSession extends NativeSession {
         if (tool) this.toolFinished(b, obj(msg.tool_use_result), tool);
       }
     if (msg.type === 'result') {
+      if (msg.is_error && /can['’]t use your Claude subscription/i.test(str(msg.result)))
+        return this.complete(SUBSCRIPTION_UNAVAILABLE);
       if (this.limited && msg.is_error) return this.complete(QUOTA_EXHAUSTED);
       const u = obj(msg.usage);
       const size = Math.max(
@@ -471,6 +475,9 @@ export class ClaudeAdapter extends NativeAdapter {
     directories: ['%USERPROFILE%/.local/bin'],
   };
   readonly login = ['claude', 'auth', 'login'];
+  connectTools(name: string, command?: string[]) {
+    return registerTools('claude', ['--scope', 'user'], name, command);
+  }
   private windows: UsageWindow[] = [];
   private models?: ModelInfo[];
   async detect() {

@@ -1,5 +1,16 @@
 {
   "app": {
+    "metrics": "Local measurements",
+    "measure": "Measure the latest 500 turns on this device",
+    "explain": "Only provider, duration, result and test status are saved. Turning this off deletes the log. Time covers model and tool execution.",
+    "stats": "{{n}} turns · {{ok}} completed · {{tests}} passed checks · Median {{seconds}} s",
+    "storageError": "Local measurement storage is unavailable.",
+    "catalog": "Model catalog · {{n}} models",
+    "unknown": "Usage unconfirmed in this session",
+    "success": "Last successful use · {{time}}",
+    "quota": "Quota exhausted. Check the reset time.",
+    "subscription": "Subscription access denied for the last request. Check your account and plan.",
+    "failed": "Last request failed. Check task details.",
     "title": "Viber Desktop",
     "subtitle": "Multi-Agent Control Plane"
   },
@@ -228,7 +239,11 @@
     "allows": "Commands that run without asking:",
     "verify": "Checks before a task may finish",
     "verifyHint": "They run when the model has changed files. If one fails, the model gets the output and is asked to fix it. The turn ends when they pass.",
-    "checks": "Checks that run after every change:"
+    "checks": "Checks that run after every change:",
+    "proofs": "Kept proofs",
+    "proofsHint": "They run again at the end of every task. If you changed a behaviour on purpose, remove its proof here.",
+    "proves": "Proofs that will run at the end of every task:",
+    "drop": "Remove"
   },
   "memory": {
     "title": "Memory",
@@ -263,9 +278,41 @@
     "missing": "code is gone",
     "confirm": "Still true",
     "remove": "Delete note",
-    "anchored": "Notes tied to code and up to date: {{n}}. To tie a note to code, end it with [src/file.ts#name]."
+    "anchored": "Notes tied to code and up to date: {{n}}. To tie a note to code, end it with [src/file.ts#name].",
+    "programs": {
+      "claude": "Claude Code",
+      "codex": "Codex",
+      "acp": "Antigravity"
+    },
+    "knowledge": "Knowledge",
+    "projectHint": "Every task gets this as it is. Keep it short.",
+    "conventionsHint": "Every task gets this as it is. Keep it short.",
+    "knowledgeHint": "It can grow as long as you like. A task gets only the notes that fit it, and the model searches for the rest.",
+    "kinds": {
+      "fact": "Fact",
+      "decision": "Decision",
+      "convention": "Convention",
+      "pitfall": "Pitfall",
+      "bug": "Cause of a bug",
+      "command": "Command"
+    },
+    "outside": "Use in other apps",
+    "outsideHint": "Claude Code, Codex and Antigravity can read these notes when they run on their own, and suggest new ones. Suggestions still wait for you.",
+    "connected": "Connected",
+    "connect": "Connect",
+    "connecting": "Connecting…",
+    "disconnect": "Disconnect"
   },
   "arena": {
+    "diagnose": "Test base, A, B and A+B",
+    "diagnoseConfirm": "Run node --test on four temporary copies with unrestricted network and file access? Only proceed if you trust all revisions. No branch will be created.",
+    "base": "Base",
+    "passed": "Passed",
+    "failed": "Failed",
+    "unknown": "Inconclusive",
+    "combinedOnly": "Only the combined revision failed. Inspect the interaction between changes.",
+    "reserve": "Minimum quota before starting",
+    "reserveHelp": "Pause if any provider is at or below this threshold or its quota is unknown. Usage after launch can exceed the threshold.",
     "title": "Arena",
     "review": "Independent review",
     "reviewer": "Reviewer",
@@ -425,6 +472,7 @@
     "send": "Answer",
     "skip": "Skip",
     "optional": "optional",
+    "sandboxed": "Once allowed, it runs in the sandbox: no internet, and it can write only in the folder of the task.",
     "reason": {
       "delete": "Asked because it can delete files or history.",
       "publish": "Asked because it publishes or changes something outside this computer.",
@@ -616,7 +664,7 @@
     "title": "Sandbox",
     "badge": "sandbox",
     "badgeHint": "Ran without internet and could write only in the folder of the task.",
-    "ready": "Ready. In automatic mode, commands run without internet and can write only in the folder of the task.",
+    "ready": "Ready. In tasks with their own copy, commands cannot reach the internet and can write only in the folder of the task. A command that fails because of these limits is asked about separately.",
     "setup": "Not set up. The Windows protection of Codex asks for administrator rights once. Without it Viber Desktop asks more questions.",
     "unavailable": "Not available on this computer. It needs Codex and Git for Windows. Automatic mode runs known project commands and asks about the others.",
     "setUp": "Set up",
@@ -624,7 +672,7 @@
   },
   "fallback": {
     "title": "Go on when a quota is used up",
-    "help": "Viber Desktop hands the task to the next chosen model without asking. Files and conversation go along.",
+    "help": "Allow automatic quota handoff to selected providers for individual tasks in this project. They may access the conversation and project files. Recorded commands or changes pause handoff.",
     "up": "Move {{name}} up"
   },
   "pull": {
@@ -641,12 +689,15 @@
     "refresh": "Refresh from GitHub"
   },
   "proof": {
+    "reason": "Decision rationale",
+    "replace": "These checks will be replaced. Explain why.",
     "title": "Proof",
     "by": "Written by {{writer}}, tested by {{tester}}",
     "running": "Testing",
     "stopped": "Stopped early",
     "nothing": "No result",
     "sum": {
+      "unknown": "{{n}} unknown",
       "proven": "{{n}} proven",
       "kept": "{{n}} kept",
       "open": "{{n}} open",
@@ -657,6 +708,7 @@
     "held": "Held up against {{n}} attempts",
     "look": "For you to read: {{n}} lines (of {{all}})",
     "pill": {
+      "unknown": "Comparison incomplete",
       "proven": "Failed before, passes now",
       "kept": "Passed before too",
       "broken": "Fails",
@@ -682,6 +734,26 @@
       "leave_open": "left open",
       "withdraw": "withdrew",
       "point_out": "pointed out lines"
-    }
+    },
+    "keep": "Keep in the project ({{n}})",
+    "keepHint": "Checks that passed stay in the project. They run again at the end of every later task, and whatever broke is sent back for a fix.",
+    "keptAll": "These proofs are kept in the project."
+  },
+  "start": {
+    "gitMissing": "Git unavailable. Install Git for Windows, add it to PATH and restart the app.",
+    "steps": "01   Account     /     02   Model     /     03   Task",
+    "account": "Choose your account",
+    "intro": "Connect your subscription or use an existing session. Sign in directly with your provider.",
+    "model": "Choose a model",
+    "change": "Models available on your {{name}} account. You can change this while composing a task.",
+    "back": "Back to accounts",
+    "checking": "Checking…",
+    "disabled": "Unavailable in this session",
+    "next": "Continue",
+    "refresh": "Refresh status",
+    "demo": "Continue in demo mode",
+    "unverified": "Could not confirm your session. Complete sign-in and refresh.",
+    "noModels": "No models available for this account. Refresh and try again.",
+    "wait": "Waiting for account and model details…"
   }
 }

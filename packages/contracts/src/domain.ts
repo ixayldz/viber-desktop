@@ -10,6 +10,7 @@ import {
   UploadIdSchema,
 } from './ids.js';
 
+export const SUBSCRIPTION_UNAVAILABLE = 'PROVIDER_SUBSCRIPTION_UNAVAILABLE' as const;
 export const QUOTA_EXHAUSTED = 'PROVIDER_QUOTA_EXHAUSTED' as const;
 export const ProviderIdSchema = z.enum(['codex', 'claude', 'acp', 'mock']);
 export type ProviderId = z.infer<typeof ProviderIdSchema>;
@@ -207,6 +208,10 @@ export const ApprovalOptionSchema = z.enum([
   'deny',
 ]);
 export type ApprovalOption = z.infer<typeof ApprovalOptionSchema>;
+// What a note of the project's knowledge is about.
+export const noteKinds = ['fact', 'decision', 'convention', 'pitfall', 'bug', 'command'] as const;
+export const NoteKindSchema = z.enum(noteKinds);
+export type NoteKind = z.infer<typeof NoteKindSchema>;
 export const AnswersSchema = z.record(z.string(), z.string().max(8000));
 
 // One run of a check on one state of the files. Viber Desktop measures it, not the model.
@@ -228,7 +233,15 @@ export const ProofCheckSchema = z.object({
 export type ProofCheck = z.infer<typeof ProofCheckSchema>;
 // 'proven' fails without the work and passes with it. 'kept' passed before as well.
 export const proofResult = ({ before, after }: Pick<ProofCheck, 'before' | 'after'>) =>
-  after.exitCode !== 0 ? 'broken' : before.exitCode === 0 ? 'kept' : 'proven';
+  after.timedOut || after.exitCode == null
+    ? 'unknown'
+    : after.exitCode !== 0
+      ? 'broken'
+      : before.timedOut || before.exitCode == null
+        ? 'unknown'
+        : before.exitCode === 0
+          ? 'kept'
+          : 'proven';
 
 export const ProofSchema = z.object({
   type: z.literal('proof'),
@@ -400,6 +413,8 @@ export const ApprovalRequestSchema = z.object({
   // What 'allow_project' would allow from now on.
   rules: z.array(z.string()).optional(),
   reason: AskReasonSchema.optional(),
+  // Once allowed, the command runs in the sandbox.
+  sandboxed: z.boolean().optional(),
   providerRef: z.unknown(),
 });
 export type ApprovalRequest = z.infer<typeof ApprovalRequestSchema>;

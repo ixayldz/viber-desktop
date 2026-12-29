@@ -21,7 +21,16 @@ const busy = ['preparing', 'running', 'awaiting_approval'];
 
 type Deps = Omit<
   RpcRouterDeps,
-  'apps' | 'automations' | 'pipelines' | 'team' | 'terminals' | 'sandboxes' | 'proofs' | 'pulls'
+  | 'apps'
+  | 'automations'
+  | 'pipelines'
+  | 'team'
+  | 'terminals'
+  | 'sandboxes'
+  | 'proofs'
+  | 'memories'
+  | 'drafts'
+  | 'pulls'
 >;
 const memberName = (m: Pick<TeamMember, 'provider' | 'model' | 'reasoningEffort'>) =>
   [m.provider, m.model, m.reasoningEffort && `effort ${m.reasoningEffort}`]
@@ -117,11 +126,17 @@ export const verifierPrompt = `You verify the work of another coding agent. You 
 Read the changed code, run the project's checks and try the cases that are most likely to break. You work in a throwaway copy: you may add tests there, but do not repair the work.
 Report only problems that you have confirmed and that matter for the task. Finish with a line that says exactly VERDICT: PASS or VERDICT: FAIL. After FAIL list every problem with its file, line and how to reproduce it.`;
 // The last line that names a verdict counts. An answer without one is not a pass.
-export const readVerdict = (answer: string) =>
-  [...answer.matchAll(/^[\s*_`#>]*VERDICT:[\s*_`]*(PASS|FAIL)\b/gim)].at(-1)?.[1]?.toUpperCase() ===
-  'PASS'
+export function readVerdict(answer: string) {
+  const last = answer.trim().split(/\r?\n/).at(-1) ?? '';
+  return /^[ \t*_`#]*VERDICT:[ \t*_`]*PASS[ \t*_`]*$/i.test(last)
     ? ('passed' as const)
     : ('failed' as const);
+}
+export function requiresVerification(path: string) {
+  return /(^|[\\/])(?:\.viber-desktop|\.github|\.gitlab|\.env|auth|security|permissions?|policy|sandbox|trust|credentials?|secrets?|migrations?)(?:[.\\/_-]|$)/i.test(
+    path,
+  );
+}
 
 export class Team implements ToolServer {
   readonly name = TEAM_SERVER;
@@ -151,6 +166,9 @@ export class Team implements ToolServer {
     return this.keys.config(this, this.baseUrl, thread.id, (MAX_WAIT_SECONDS + 60) * 1000);
   }
   // A key works only while its task runs, so a leftover process cannot start anything later.
+  knows(key: string | undefined) {
+    return !!this.keys.find(key);
+  }
   caller(key: string | undefined): Thread | undefined {
     const id = this.keys.find(key);
     const thread = id ? this.ctx.storage.getThread(id) : null;
@@ -333,7 +351,7 @@ export class Team implements ToolServer {
   }
   private async startVerifier(lead: Thread, worker: Thread, after: string, member: TeamMember) {
     const { storage, adapterHost, orchestratorDeps, eventStore, worktreesDir } = this.ctx;
-    const { answer, files, patch } = await taskReport(storage, worker, true);
+    const { files, patch } = await taskReport(storage, worker, true);
     const asked = storage.listTurns(worker.id).map((t) => t.input.text);
     const threadId = orchestratorDeps.createId('thr');
     const title = `Kontrol: ${worker.title}`.slice(0, 80);
@@ -359,7 +377,6 @@ export class Team implements ToolServer {
           text: [
             `The task was:\n${asked.join('\n\nThen:\n')}`,
             `Changed files: ${files.map((f) => f.path).join(', ')}`,
-            `The report of the other agent (a claim, not a fact):\n${answer}`,
             `The changes, already present in your files:\n${patch ?? ''}`,
             ...(member.note ? [`The user wants you to: ${member.note}`] : []),
             'Verify this work. End with VERDICT: PASS or VERDICT: FAIL.',
@@ -402,7 +419,11 @@ export class Team implements ToolServer {
         await this.tell(lead.id, thread.title, check.state, check.by);
       }
       // The reason only counts once a verifier has had its turn.
-      const forced = input.unverified_reason && (seen || check.state === 'unavailable');
+      const protectedChange = changed.some((file) => requiresVerification(file.path));
+      const forced =
+        !protectedChange &&
+        input.unverified_reason?.trim() &&
+        (seen || check.state === 'unavailable');
       if (check.state !== 'passed' && !forced)
         return {
           merged: false,
@@ -412,8 +433,9 @@ export class Team implements ToolServer {
             ...('answer' in check ? { findings: check.answer } : {}),
             ...('error' in check ? { error: check.error } : {}),
           },
-          hint:
-            check.state === 'failed'
+          hint: protectedChange
+            ? 'Protected changes require a passing independent review. No override is available to the agent.'
+            : check.state === 'failed'
               ? 'Nothing was applied. Check the findings and send the real ones to the worker with message_worker.'
               : check.state === 'broken'
                 ? 'The verifier could not finish. Call merge_worker again to try the next one.'
@@ -470,6 +492,7 @@ export class Team implements ToolServer {
   }
   // The stop button of the lead stops the whole team.
   async stopAll(leadId: string) {
+    this.keys.revoke(leadId);
     for (const thread of this.ctx.storage.listThreads())
       if (thread.parentId === leadId && thread.role === 'worker') await this.stop(thread);
   }

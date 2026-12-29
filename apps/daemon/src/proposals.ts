@@ -8,12 +8,13 @@ export function suggestions(storage: RpcRouterDeps['storage'], projectId: string
       known.add(e.payload.id);
       pending.delete(e.payload.id);
     }
-    if (e.type === 'memory.proposal')
+    if (e.type === 'memory.proposal') {
+      const { threadId, source } = e.payload;
       for (const proposal of e.payload.proposals) {
-        if (!known.has(proposal.id))
-          pending.set(proposal.id, { ...proposal, threadId: e.payload.threadId });
+        if (!known.has(proposal.id)) pending.set(proposal.id, { ...proposal, threadId, source });
         known.add(proposal.id);
       }
+    }
   }
   return { known, pending };
 }

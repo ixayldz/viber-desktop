@@ -168,12 +168,18 @@ export async function createDaemonServer(options: HttpServerOptions): Promise<Fa
   // Tools for models. Only the CLI process of a running task holds a valid key.
   for (const tools of options.toolServers) {
     app.post(tools.path, async (request, reply) => {
-      const caller = tools.caller(extractBearerToken(request.headers.authorization));
-      if (!caller) return reply.code(401).send({ error: 'Unauthorized' });
+      const key = extractBearerToken(request.headers.authorization);
+      const caller = tools.caller(key);
+      const method = (request.body as { method?: unknown } | null)?.method;
+      // A warming model can negotiate the protocol but cannot execute a tool.
+      const discovery =
+        typeof method === 'string' &&
+        ['initialize', 'notifications/initialized', 'tools/list', 'ping'].includes(method);
+      if (!caller && (!discovery || !tools.knows(key)))
+        return reply.code(401).send({ error: 'Unauthorized' });
       const abort = new AbortController();
       reply.raw.once('close', () => abort.abort());
       const answer = answerMcp(tools, caller, request.body, abort.signal);
-      const method = (request.body as { method?: unknown } | null)?.method;
       if (method !== 'tools/call' || !request.headers.accept?.includes('text/event-stream')) {
         const result = await answer;
         return result ? reply.send(result) : reply.code(202).send();

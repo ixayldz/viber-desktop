@@ -6,7 +6,9 @@ import {
   ApprovalOptionSchema,
   type FileChangeEntry,
   NetworkModeSchema,
+  type NoteKind,
   PolicyModeSchema,
+  ProofCheckSchema,
   ProviderIdSchema,
   ReasoningEffortSchema,
   TeamSchema,
@@ -82,6 +84,9 @@ export const RPC_METHOD_SCOPES = {
   'review.cross': 'control',
   'proof.start': 'control',
   'proof.fix': 'control',
+  'proof.keep': 'admin',
+  'proof.kept': 'read',
+  'proof.drop': 'admin',
   'mcp.list': 'read',
   'mcp.save': 'admin',
   'git.info': 'read',
@@ -108,8 +113,11 @@ export const RPC_METHOD_SCOPES = {
   'artifact.get': 'read',
   'memory.status': 'read',
   'memory.save': 'admin',
+  'memory.connections': 'read',
+  'memory.connect': 'admin',
   'memory.reviewNote': 'admin',
   'thread.warm': 'control',
+  'thread.prepare': 'control',
   'memory.compile': 'control',
   'memory.import.preview': 'control',
   'memory.import.apply': 'control',
@@ -128,6 +136,8 @@ export const RPC_METHOD_SCOPES = {
   'arena.start': 'control',
   'arena.plan': 'control',
   'arena.preview': 'admin',
+  'system.health': 'read',
+  'arena.diagnose': 'admin',
   'arena.integrate': 'admin',
   'arena.pick': 'control',
   'automation.list': 'admin',
@@ -237,23 +247,36 @@ export const MemoryRevisionSchema = z.object({
   projectId: ProjectIdSchema,
   revision: z.string().length(64),
 });
+// 'project' and 'conventions' go to every task. 'knowledge' grows, and a task gets what fits it.
+export const MemoryDocumentSchema = z.enum(['project', 'conventions', 'knowledge']);
+export type MemoryDocument = z.infer<typeof MemoryDocumentSchema>;
 export interface MemorySuggestion {
   id: string;
-  threadId: string;
+  // The task it comes from. Suggestions of other programs have a source instead.
+  threadId?: string;
+  source?: string;
   text: string;
   justification?: string;
   anchor?: string;
+  kind?: NoteKind;
+  // The text of the note that this one corrects.
+  replaces?: string;
 }
 export const ProposalDecisionSchema = MemoryRevisionSchema.extend({
   id: z.string().length(64),
-  document: z.enum(['project', 'conventions']).optional(),
+  document: MemoryDocumentSchema.optional(),
+});
+// Lets a program use the notes on its own, outside Viber Desktop.
+export const MemoryConnectSchema = z.object({
+  provider: ProviderIdSchema,
+  connect: z.boolean(),
 });
 export const MemorySaveSchema = MemoryRevisionSchema.extend({
-  document: z.enum(['project', 'conventions']),
-  text: z.string().max(12000),
+  document: MemoryDocumentSchema,
+  text: z.string().max(256_000),
 });
 export const NoteReviewSchema = MemoryRevisionSchema.extend({
-  document: z.enum(['project', 'conventions']),
+  document: MemoryDocumentSchema,
   line: z.string().min(1).max(2000),
   action: z.enum(['confirm', 'remove']),
 });
@@ -261,13 +284,14 @@ export const MemoryStatusSchema = z.object({
   revision: z.string().length(64),
   project: z.string(),
   conventions: z.string(),
+  knowledge: z.string(),
   bytes: z.number(),
   drift: z.array(z.string()),
   pending: z.array(z.string()),
   // Notes that name the code they are about, and whether that code is still the same.
   notes: z.array(
     z.object({
-      document: z.enum(['project', 'conventions']),
+      document: MemoryDocumentSchema,
       line: z.string(),
       text: z.string(),
       path: z.string(),
@@ -293,6 +317,13 @@ export const ThreadStartParamsSchema = z.object({
 });
 export type ThreadStartParams = z.infer<typeof ThreadStartParamsSchema>;
 
+// The person begins to write a new task, so what it needs can get ready.
+export const ThreadPrepareParamsSchema = ThreadStartParamsSchema.omit({
+  input: true,
+  title: true,
+  baseRef: true,
+}).extend({ planOnly: z.boolean().optional() });
+
 // Applies from the next message on. Null returns to the default.
 export const ThreadConfigureParamsSchema = z.object({
   threadId: ThreadIdSchema,
@@ -307,7 +338,15 @@ export const ThreadConfigureParamsSchema = z.object({
 export type ThreadConfigureParams = z.infer<typeof ThreadConfigureParamsSchema>;
 
 // Kept in ~/.viber-desktop/settings.json.
+export const FallbackScopeSchema = z.object({ projectId: ProjectIdSchema.optional() });
+export const FallbackSettingsSchema = FallbackScopeSchema.extend({
+  fallback: z
+    .array(z.enum(['codex', 'claude', 'acp']))
+    .max(3)
+    .refine((ids) => new Set(ids).size === ids.length),
+});
 export const AppSettingsSchema = z.object({
+  projectFallback: z.record(ProjectIdSchema, FallbackSettingsSchema.shape.fallback).optional(),
   // The providers that go on when the quota of one is used up, in this order. Empty means ask.
   fallback: z.array(ProviderIdSchema).max(3).default([]),
 });
@@ -551,6 +590,8 @@ export interface TrustStatus {
   fingerprint: string;
   files: string[];
   setup: ProjectSetup & { passthrough: string[] };
+  // Kept proofs run on their own after every task.
+  proofs: string[];
   // Commands the repository's own rules allow without asking.
   allows: string[];
 }
@@ -706,6 +747,56 @@ export const ProofStartSchema = z.object({
 export type ProofStart = z.infer<typeof ProofStartSchema>;
 export const ProofFixSchema = z.object({ threadId: ThreadIdSchema, itemId: ItemIdSchema });
 export type ProofFix = z.infer<typeof ProofFixSchema>;
+// <repo>/.viber-desktop/proofs.json: behaviours that every later task is measured against.
+const ProofDecisionSchema = z.object({
+  version: z.number().int().positive(),
+  source: z.string().min(1).max(128),
+  reason: z.string().trim().max(400),
+  savedAt: z.number().int().nonnegative(),
+  owner: z.literal('user'),
+  digest: z.string().length(64),
+});
+const KeptCheckSchema = ProofCheckSchema.pick({ kind: true, text: true, command: true }).extend({
+  decision: ProofDecisionSchema.optional(),
+  previous: z.array(ProofDecisionSchema).max(10).optional(),
+});
+export const KeptProofsSchema = z.object({
+  version: z.literal(1),
+  // One set per card, with the files its commands need.
+  sets: z
+    .array(
+      z.object({
+        id: z.string().min(1).max(100),
+        title: z.string().max(200),
+        files: z.record(
+          z
+            .string()
+            .max(300)
+            .regex(/^viber-proof\/(?!.*(?:^|\/)\.\.?(?:\/|$))[^\\:\0]+$/),
+          z.string().max(65536),
+        ),
+        checks: z.array(KeptCheckSchema).min(1).max(40),
+      }),
+    )
+    .max(200),
+});
+export type KeptProofs = z.infer<typeof KeptProofsSchema>;
+export interface KeptStatus {
+  revision: string;
+  checks: Array<z.infer<typeof KeptCheckSchema> & { set: string; title: string }>;
+}
+export const ProofKeepSchema = ProofFixSchema.extend({
+  revision: z.string().length(64).optional(),
+  reason: z.string().trim().max(400).optional(),
+  // The texts of the checks to keep.
+  texts: z.array(z.string().min(1)).min(1).max(40),
+});
+export type ProofKeep = z.infer<typeof ProofKeepSchema>;
+export const ProofDropSchema = z.object({
+  projectId: ProjectIdSchema,
+  revision: z.string().length(64),
+  text: z.string().min(1),
+});
 export const ReviewSendSchema = z.object({
   threadId: ThreadIdSchema,
   commentIds: z
@@ -755,6 +846,7 @@ export const ArenaPlanSchema = z.object({
 export type ArenaPlan = z.infer<typeof ArenaPlanSchema>;
 export const ArenaStartSchema = z
   .object({
+    reservePercent: z.number().int().min(0).max(99).optional(),
     projectId: ProjectIdSchema,
     goal: z.string().trim().min(1).max(12000),
     contenders: z
@@ -772,11 +864,18 @@ export type IntegrationPreview = {
   branch: string;
 };
 export const ArenaPreviewSchema = z.object({ runId: RunIdSchema });
+export interface SystemHealth {
+  gitVersion: string | null;
+  nodeVersion: string;
+}
 export const ArenaIntegrateSchema = ArenaPreviewSchema.extend({
   tree: z.string().regex(/^(?:[a-f0-9]{40}|[a-f0-9]{64})$/),
   runTests: z.boolean(),
 });
 export const ArenaPickSchema = z.object({ runId: RunIdSchema, threadId: ThreadIdSchema });
+export const ArenaDiagnoseSchema = ArenaIntegrateSchema.pick({ runId: true, tree: true });
+export type SnapshotTest = { state: 'passed' | 'failed' | 'unknown'; count?: number };
+export type ArenaDiagnosis = { results: SnapshotTest[]; combinedOnly: boolean };
 export const PipelineHandoffSchema = z.object({
   runId: RunIdSchema,
   threadId: ThreadIdSchema,

@@ -116,7 +116,7 @@ Orkestratör sıradan bir görevdir. Daemon ona `/mcp/team` adresinde yedi araç
 
 ## 2026-12-28 · ADR-021 · Konuşma ortasında sağlayıcı değiştirme ve dallandırma
 
-Sağlayıcı oturumları taşınamaz. Yeni sağlayıcının ilk mesajına konuşmanın kaydı eklenir: mesajlar, değişen dosyalar, komutlar, yanıtlar ve retler. Kayıt 48.000 karakterle sınırlıdır, eski bölüm atılır. Dallandırma aynı kaydı kullanır ve dosyaları görevin başlangıç commit'i üzerine kopyalar. Ham araç çıktıları taşınmaz. Eski mesajı düzenleme de bir dallandırmadır: kopya o turun başındaki dosyalarla ve ondan önceki konuşmayla açılır. Yerinde geri sarma yapılmaz, çünkü sağlayıcı oturumu geri alınamaz ve sonraki iş kaybolurdu.
+Sağlayıcı oturumları taşınamaz. Yeni sağlayıcının ilk mesajına konuşmanın kaydı eklenir: mesajlar, değişen dosyalar, komutlar, yanıtlar ve retler. Kayıt 48.000 karakterle sınırlıdır, eski bölüm atılır. İlk ve son istek, kararlar, retler ve son kanıt atılmaz: bunlar daha uzunsa kayıt 200.000 karaktere kadar büyür, daha da uzunsa devir durur. Dallandırma aynı kaydı kullanır ve dosyaları görevin başlangıç commit'i üzerine kopyalar. Ham araç çıktıları taşınmaz. Eski mesajı düzenleme de bir dallandırmadır: kopya o turun başındaki dosyalarla ve ondan önceki konuşmayla açılır. Yerinde geri sarma yapılmaz, çünkü sağlayıcı oturumu geri alınamaz ve sonraki iş kaybolurdu.
 
 ## 2026-12-28 · ADR-022 · Terminal ve teslim
 
@@ -263,3 +263,13 @@ Biten bir işi, onu yazmayan bir model sınar ve sonuç konuşmaya kart olarak g
 - **İsteğe bağlı:** Ek kota ve süre harcadığı için kendiliğinden başlamaz. Önce işi yazandan başka bir sağlayıcı önerilir.
 
 Bir kontrolün geçmesi, kontrolün doğru şeyi ölçtüğü anlamına gelmez. Bu yüzden her satır açılınca komut ve iki çıktı görünür. İlk sürüm yalnızca kendi kopyasında çalışan görevlerde kullanılır; proje klasöründe çalışan görevde eski kodu geri getirmek kullanıcının dosyalarına dokunurdu.
+
+## 2026-12-29 · ADR-045 · Karşılaştırma yarıda kalırsa
+
+Kalıcı bir kanıt geçmezse aynı kontrol, görevin klasörüne eski dosyalar konarak bir kez daha çalıştırılır. Uygulama tam o sırada kapanırsa klasör eski kodda kalıyor, yapılan iş de Git'te adı olmayan bir kayda dönüşüyordu.
+
+- **Kayıt önce yazılır:** Dosyalar değişmeden önce iş `refs/viber-desktop/held/` altında adlandırılır. Git adı olan kaydı silmez. Klasörde eski dosyalar varken kayıt bunu da söyler.
+- **Açılışta geri gelir:** Uygulama bu kayıtları görevler başlamadan önce arar, dosyaları geri koyar, eklediği `viber-proof` dosyalarını siler ve görevde bildirir. Klasör iki hâle de benzemiyorsa kullanıcı bu arada düzenlemiş olabilir; o hâl `refs/viber-desktop/recovered/` altında saklanır.
+- **Dosya kilitliyse:** Windows'ta geri koyma birkaç kez denenir. Olmazsa görev doğrulanmış sayılmaz ve dosyalar geri gelmeden yeni mesaj modele gitmez.
+
+Ayrı bir kopyada karşılaştırmak daha basit olurdu, ama orada `node_modules` bulunmaz ve kontrollerin çoğu çalışmazdı.
