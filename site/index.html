@@ -183,6 +183,7 @@ thead{display:none}table,tbody,tr,td,tbody th{display:block;width:auto}tbody tr{
       <h2>Biten işi başka bir model sınar</h2>
       <p><b>Kanıtla</b>’ya bas. Kodu yazmayan bir model kontroller hazırlar ve işi bozmaya çalışır. Viber Desktop her kontrolü eski ve yeni kodda kendisi çalıştırır. Kartta modelin iddiasını değil, ölçülen sonucu görürsün.</p>
       <p>Bakman gereken satırlar ayrıca gösterilir. Kalan kontrolleri tek tıkla kodu yazan modele düzelttirirsin.</p>
+      <p>Önemli bir kanıtı projede saklayabilirsin. Sonraki görevlerin sonunda yeniden çalışır. Hangi model yazarsa yazsın, bozulan davranış düzeltilmesi için modele geri gider.</p>
     </div><figure><img src="img/kanit.webp" width="1296" height="1262" loading="lazy" alt="Kanıt kartı: iki indirim kodu kanıtlanmış, ama kuruşlu fiyat eski kodda 99,9 kalırken yeni kodda 100 olmuş. Altta düzeltilmesini iste düğmesi var."></figure></div>
 
     <div class="row"><div>
@@ -210,10 +211,10 @@ thead{display:none}table,tbody,tr,td,tbody th{display:block;width:auto}tbody tr{
   </div>
 
   <ul class="more">
-    <li><h3>Kota bitince durmaz</h3><p>Sırayı ayarlardan seç. Biri dolunca görev, konuşması ve dosyalarıyla sıradaki modele geçer.</p></li>
+    <li><h3>Kota bitince durmaz</h3><p>Sırayı ayarlardan seç. Biri dolunca görev, konuşması ve dosyalarıyla sıradaki modele geçer. Yarım kalmış bir değişiklik varsa önce sana bırakır.</p></li>
     <li><h3>Pull request’i takip eder</h3><p>GitHub kontrolleri sohbette görünür. İstersen kalan kontrolleri ve inceleme yorumlarını modele düzelttirir.</p></li>
     <li><h3>Satıra not yazarsın</h3><p>Değişikliği satır satır incele, notlarını topluca gönder. Dosyayı ya da tek bir bölümü geri al.</p></li>
-    <li><h3>Ortak hafıza tutar</h3><p>Proje notlarını üç model de okur. Bir not koda bağlıysa, o kod değişince güncelliği sana sorulur.</p></li>
+    <li><h3>Ortak hafıza tutar</h3><p>Proje notlarını üç model de okur, göreve yalnızca konusuna uyan bilgi notları verilir. Bir not koda bağlıysa, o kod değişince güncelliği sana sorulur.</p></li>
     <li><h3>Aynı işi yarıştırır</h3><p>Arena’da iki ile dört model aynı noktadan başlar. Sonuçları yan yana görüp birini seçersin.</p></li>
     <li><h3>Araçların tek yerde durur</h3><p>MCP aracını bir kez ekle, üçü de kullansın. Terminal ve zamanlanmış görevler de içinde.</p></li>
   </ul>
@@ -227,7 +228,7 @@ thead{display:none}table,tbody,tr,td,tbody th{display:block;width:auto}tbody tr{
       <li><a href="https://nodejs.org/en/download">Node.js 24</a>, <a href="https://git-scm.com/download/win">Git</a> ve <a href="https://dotnet.microsoft.com/download/dotnet/10.0">.NET 10 Desktop Runtime</a>. WebView2 çoğu Windows’ta hazır gelir.</li>
       <li>Kullanacağın modelin resmî aracı: <a href="https://code.claude.com/docs/en/setup">Claude Code</a>, <a href="https://learn.chatgpt.com/docs/codex/cli">Codex CLI</a> veya <a href="https://antigravity.google/download/">Antigravity CLI</a>. Biri yeter, üçü şart değil.</li></ul></div></li>
     <li><h3>İndir ve aç</h3><p>ZIP’in tamamını bir klasöre çıkar ve <code>ViberDesktop.exe</code> dosyasını aç. Uygulama henüz imzalı değil. Windows uyarı gösterirse <b>Ek bilgi</b>, sonra <b>Yine de çalıştır</b> de.</p></li>
-    <li><h3>Hesabına gir</h3><p><b>Ayarlar</b>’da <b>Giriş yap</b>’a bas. Giriş, sağlayıcının kendi penceresinde tamamlanır. Şifreni Viber Desktop görmez.</p></li>
+    <li><h3>Hesabını ve modelini seç</h3><div><p>Açılışta hesabını seç. Oturumun kapalıysa <b>Giriş yap</b>’a bas. Giriş, sağlayıcının kendi penceresinde tamamlanır. Şifreni Viber Desktop görmez.</p><img src="img/hesap.webp" width="700" height="500" loading="lazy" style="margin-top:16px;border-radius:12px" alt="Açılış ekranı: Codex, Claude ve Gemini hesapları, her birinin yanında devam et düğmesi"></div></li>
     <li><h3>Projeni ekle, isteğini yaz</h3><p>Klasörünü seç ve ne istediğini düz cümleyle yaz. Birden çok model istiyorsan mesaj kutusundaki <b>Ekip</b> düğmesiyle worker’ları seç.</p></li>
     <li><h3>Bak, sonra projeye aktar</h3><p>Git projelerinde görev ayrı bir kopyada çalışır. Değişiklikleri sağda incele, emin olmak istersen <b>Kanıtla</b>’ya bas. <b>Projeye aktar</b> demeden kendi klasörün değişmez.</p></li>
   </ol>
