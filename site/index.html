@@ -187,17 +187,24 @@ thead{display:none}table,tbody,tr,td,tbody th{display:block;width:auto}tbody tr{
     </div><figure><img src="img/kanit.webp" width="1296" height="1262" loading="lazy" alt="Kanıt kartı: iki indirim kodu kanıtlanmış, ama kuruşlu fiyat eski kodda 99,9 kalırken yeni kodda 100 olmuş. Altta düzeltilmesini iste düğmesi var."></figure></div>
 
     <div class="row"><div>
+      <h2>Hangi sonuç doğru, sen söylersin</h2>
+      <p>Değişiklik görünen bir sonucu etkilediyse kart eskisini ve yenisini yan yana gösterir. Kod okumadan karar verirsin: eskisi kalsın, yenisi doğru ya da ikisi de yanlış.</p>
+      <p>Yanlış sonuç düzeltilmesi için modele geri gider. Seçtiğin sonuç projede kural olur ve sonraki görevlerde de denetlenir.</p>
+      <p><b>Söküm testi</b> ise değişikliği parça parça geri alır. Hiçbir kontrolün fark etmediği satırları gösterir ve bunun için kota harcamaz.</p>
+    </div><figure><img src="img/karar.webp" width="1406" height="1206" loading="lazy" alt="Hangi sonuç doğru: yeni siparişte 900 TL kabul edilmiş, kapanmış siparişin iadesinde eski sonuç 1.000 TL seçilmiş, kuruşlu sepette doğrusu 269,91 TL diye yazılmış."></figure></div>
+
+    <div class="row flip"><div>
       <h2>Sayfan sohbetin yanında açılır</h2>
       <p>Modelden uygulamayı çalıştırmasını iste, sonucu sağdaki panelde dene. Modeller sayfayı kendileri de açar, tıklar, yazar ve ekran görüntüsünü sohbete koyar.</p>
     </div><figure><img src="img/onizleme.webp" width="2040" height="1275" loading="lazy" alt="Solda sohbet, sağda çalışan bir kahve dükkânı sayfası ve sepetteki indirim kodu"></figure></div>
 
-    <div class="row flip"><div>
+    <div class="row"><div>
       <h2>Riskli işi önce sana sorar</h2>
       <p>Otomatik izinde düzenleme, test ve derleme sorulmadan geçer. Silme, yayınlama ve internet erişimi onayını bekler. Korumalı alanı bir kez kurarsan komutlar internete çıkamaz ve görev klasörünün dışına yazamaz.</p>
       <p>Her adımda sormasını ya da yalnızca okumasını da seçebilirsin.</p>
     </div><figure><img src="img/onay.webp" width="807" height="678" loading="lazy" alt="Onay kartı: git push komutu için izin ver, bu görevde hep izin ver, bu projede hep izin ver ve reddet seçenekleri"></figure></div>
 
-    <div class="row"><div>
+    <div class="row flip"><div>
       <h2>Testler geçmeden “bitti” demez</h2>
       <p>Projene <code>npm test</code> gibi bir kontrol ekle. Model dosya değiştirdiğinde kontrol kendiliğinden çalışır. Kalırsa çıktısı modele döner ve en çok üç kez düzeltmesi istenir. Yine kalırsa görev “geçmedi” diye işaretlenir.</p>
     </div><figure class="log" role="img" aria-label="Kontrol önce kalıyor, model düzeltiyor, kontrol geçiyor">
