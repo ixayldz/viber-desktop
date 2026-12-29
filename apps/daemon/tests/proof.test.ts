@@ -418,29 +418,33 @@ it('gives a task its files back after the app was closed during a kept proof', a
   await first.daemon.stop();
 
   const { path: cwd, baseRef: start } = thread.workspace;
-  // Fails on the work. On the old code it says that it runs and then waits, until it is told to end.
+  // Fails on the work. On the old code it says that it runs and then never ends by itself: the first
+  // app must not go on, as a closed one would not.
   const command = 'node viber-proof/wait.cjs';
   const files = {
     'viber-proof/wait.cjs':
-      "const fs=require('fs');if(fs.existsSync('added.txt'))process.exit(1);fs.writeFileSync('viber-proof/old','');setInterval(()=>{if(!fs.existsSync('viber-proof/wait.cjs'))process.exit(0)},50)",
+      "const fs=require('fs');if(fs.existsSync('added.txt'))process.exit(1);fs.writeFileSync('viber-proof/old','');setInterval(()=>{},1000)",
   };
   const sets = [{ id: 's', title: 't', files, checks: [{ kind: 'promise', text: 'x', command }] }];
   const now = await workspaceTree(cwd);
   const abort = new AbortController();
   const cutOff = measureKept(cwd, sets as never, abort.signal, { now, start }).catch(() => {});
-  await vi.waitFor(() => expect(existsSync(join(cwd, 'viber-proof/old'))).toBe(true), 30000);
-  expect(existsSync(join(cwd, 'added.txt'))).toBe(false);
+  try {
+    await vi.waitFor(() => expect(existsSync(join(cwd, 'viber-proof/old'))).toBe(true), 30000);
+    expect(existsSync(join(cwd, 'added.txt'))).toBe(false);
 
-  const second = await open([new ScriptedAdapter(script, script)], home);
-  expect(readFileSync(join(cwd, 'shared.txt'), 'utf8')).toBe('work\n');
-  expect(readFileSync(join(cwd, 'added.txt'), 'utf8')).toBe('added\n');
-  expect(existsSync(join(cwd, 'viber-proof'))).toBe(false);
-  expect(await heldRefs(root)).toEqual([]);
-  const { items } = await second.settled(id);
-  expect(items.at(-1)).toMatchObject({
-    type: 'notice',
-    text: expect.stringContaining('dosyaları geri getirildi'),
-  });
-  abort.abort();
-  await cutOff;
+    const second = await open([new ScriptedAdapter(script, script)], home);
+    expect(readFileSync(join(cwd, 'shared.txt'), 'utf8')).toBe('work\n');
+    expect(readFileSync(join(cwd, 'added.txt'), 'utf8')).toBe('added\n');
+    expect(existsSync(join(cwd, 'viber-proof'))).toBe(false);
+    expect(await heldRefs(root)).toEqual([]);
+    const { items } = await second.settled(id);
+    expect(items.at(-1)).toMatchObject({
+      type: 'notice',
+      text: expect.stringContaining('dosyaları geri getirildi'),
+    });
+  } finally {
+    abort.abort();
+    await cutOff;
+  }
 }, 120000);
