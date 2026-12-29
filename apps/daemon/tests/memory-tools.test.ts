@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
@@ -144,6 +144,12 @@ it('serves the notes to other programs and brings their suggestions in', async (
   const inTask = outside([process.execPath, script], task, home);
   expect((await inTask.ask('tools/list')).tools).toEqual([]);
   await inTask.close();
+  // Also when the home folder is reached through a link, like the temporary folder of macOS.
+  const link = join(temp(), 'home');
+  symlinkSync(home, link, 'junction');
+  const linked = outside([process.execPath, script], task, link);
+  expect((await linked.ask('tools/list')).tools).toEqual([]);
+  await linked.close();
 }, 60000);
 
 it('hands other programs a command that keeps working', async () => {

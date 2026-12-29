@@ -1,4 +1,4 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { createInterface } from 'node:readline';
@@ -38,7 +38,15 @@ const cwd = resolve(flag('--project') ?? process.cwd());
 const { root, files } = findProject(cwd);
 const source = flag('--from') ?? 'MCP';
 // A task of Viber Desktop already has these tools, with the files of its own copy.
-const inTask = `${cwd}${sep}`.startsWith(`${join(home, 'worktrees')}${sep}`);
+// The home folder may be reached through a link, so both sides are compared by their real place.
+const real = (path: string) => {
+  try {
+    return realpathSync.native(path);
+  } catch {
+    return resolve(path);
+  }
+};
+const inTask = `${real(cwd)}${sep}`.startsWith(`${real(join(home, 'worktrees'))}${sep}`);
 const server = {
   name: MEMORY_SERVER,
   path: '',

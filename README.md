@@ -23,6 +23,7 @@ Gerekenler: Windows x64, [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/
 | Ekip kurma                | **Ekip** düğmesiyle worker modellerini seçin. Seçili model orkestratör olur, işi böler ve sonuçları birleştirir.                                                                                         |
 | Bitmeden kontrol          | **Araçlar → Kurulum** ekranına `pnpm test` gibi bir kontrol yazın. Model dosya değiştirince çalışır, kalırsa çıktısı modele verilir. Tur kontroller geçince biter.                                       |
 | Kanıt kartı               | Biten görevde **Kanıtla**'ya basın. Başka bir model işi sınar, her kontrol eski ve yeni kodda çalıştırılır. Kart neyin kanıtlandığını, neyin kaldığını ve hangi satırlara bakmanız gerektiğini gösterir. |
+| Kalıcı kanıt              | Kanıt kartında **Projede sakla**'ya basın. O davranış sonraki görevlerin sonunda yeniden çalıştırılır. Bozulursa düzeltmesi için modele geri gider.                                                      |
 | Onay verme                | Komut veya dosya değişikliği kartta tam hâliyle görünür. İzin verin, reddedin ya da nedenini yazın. **Bu projede hep izin ver** aynı türden komutları bir daha sormaz.                                   |
 | Beceri ve komutlar        | `/` yazınca Viber Desktop'un komutları ile seçili modelin becerileri ve kayıtlı komutları listelenir.                                                                                                    |
 | Yönlendirme               | Model çalışırken yeni mesaj yazın. Destekleniyorsa hemen iletilir, desteklenmiyorsa sıraya girer. Esc durdurur.                                                                                          |
@@ -89,6 +90,8 @@ Hazır ekipler tek tıkla kurulur: **Planla ve uygula**, **Uygula ve doğrula**,
 ## Ortak hafıza
 
 **Araçlar → Hafıza** ekranındaki proje özeti ve kurallar bütün modellere verilir. Dosyalar `.viber-desktop/memory/` altındadır ve Git ile paylaşılabilir, bu yüzden gizli bilgi yazmayın. **Dosyaları güncelle** aynı notları AGENTS.md ve CLAUDE.md içindeki işaretli bölüme yazar, diğer metne dokunmaz. Modellerin önerdiği notlar siz kabul edince eklenir.
+
+Uzayabilen bilgiler için aynı ekrandaki **Bilgi notları** bölümünü kullanın. Göreve yalnızca konusuna uyan notlar verilir, gerisini model arayarak bulur.
 
 Bir not koda bağlanabilir: `- Tutara vergi dahildir [src/order.ts#total]`. O kod değişince not modele uyarıyla gider ve Hafıza ekranında **Hâlâ doğru** ya da **Notu sil** demeniz istenir. Kodu silinen notlar gönderilmez.
 
