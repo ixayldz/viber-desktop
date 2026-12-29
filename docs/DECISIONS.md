@@ -273,3 +273,30 @@ Kalıcı bir kanıt geçmezse aynı kontrol, görevin klasörüne eski dosyalar 
 - **Dosya kilitliyse:** Windows'ta geri koyma birkaç kez denenir. Olmazsa görev doğrulanmış sayılmaz ve dosyalar geri gelmeden yeni mesaj modele gitmez.
 
 Ayrı bir kopyada karşılaştırmak daha basit olurdu, ama orada `node_modules` bulunmaz ve kontrollerin çoğu çalışmazdı.
+
+## 2026-12-30 · ADR-046 · Söküm testi
+
+Kontrollerin geçmesi, değişikliğin her parçasının sınandığını göstermez. Söküm testi değişikliği parça parça geri alır ve geçen kontrolleri her seferinde yeniden çalıştırır. Hiçbir kontrolün kalmadığı parça ya gereksizdir ya da kanıtsızdır.
+
+- **Model yok:** Parçaları Git farkından Viber Desktop çıkarır, sonucu çıkış kodu verir. Kota harcanmaz.
+- **Parça:** Farktaki her blok bir parçadır. Baştan yazılan kod en dış düzeydeki boş satırlardan bölünür, böylece yeni bir dosyadaki her fonksiyon ayrı denenir. Test, belge, kilit dosyası, yalnızca yorum içeren parçalar ve silinen dosyalar denenmez.
+- **Kontroller:** Karttaki geçen kontroller ve projenin onaylı kontrolleri. Bütün işte geçmeyen kontrol kullanılmaz ve kartta yazar.
+- **Yer:** Sınayan modelin kopyası. Asıl göreve dokunulmaz. Her parçadan sonra dosyalar geri gelir; uygulama kapanırsa kart yarıda kalmış görünür ve dosyalar açılışta düzelir.
+- **İzin:** Korumalı alanda çalışmış kontrol yalnızca orada yeniden çalışır. Alan açılmazsa kullanılmaz. Ötekiler başlamadan önce kullanıcıya gösterilir.
+- **Süre:** En fazla on dakika. Yetişmeyen veya süresi dolan parça "denenemedi" sayılır, "kanıtsız" sayılmaz.
+- **Silinmez, gösterilir:** Yayımlanmış bir ölçümde (arXiv 2611.34875) aynı yöntemle otomatik silme gerekli kodu da götürdü.
+
+Sınır: Derleme veya biçim denetimi kalan bir parça da "yakalandı" sayılır. Yakalanması davranışının sınandığını kanıtlamaz.
+
+## 2026-12-30 · ADR-047 · Karar satırları
+
+Eski koddan farklı bir sonuç kendiliğinden hata değildir. Sınayan model de çoğu zaman hangisinin istendiğini bilemez. Kart bu yüzden iki sonucu yan yana gösterir ve kararı kullanıcıya bırakır.
+
+- **Ölçüm:** Sınayan model `compare` ile durumu ve komutu yazar. Viber Desktop komutu eski ve yeni kodda ikişer kez çalıştırır. Hata veren, boş kalan veya aynı kodda değişen sonuç karta girmez.
+- **Yenisi doğru:** Yeni sonuç geçen bir kontrol sayılır, projede saklanabilir.
+- **Eski sonucu koru:** Eski sonuç önce projede kural olur, sonra iş düzeltmeye gider. Böylece düzeltmenin kendisi de bu kuralla ölçülür. Aynı sonuç gelmezse model yeniden dener.
+- **İkisi de yanlış:** Kullanıcı doğru sonucu kendisi yazar, o da kural olur. Eski kod bu sonucu hiç vermemiş olabilir. Bu yüzden bir görevin kendi kartından saklanan kurallar eski kodla karşılaştırılmaz, tutmazsa iş geri gider.
+- **Kural:** `proofs.json` içindeki kontrole `expect` alanı eklendi. Alan varsa çıkış kodunun yanında çıktı da aynı olmalıdır. Satır sonu ve satır sonundaki boşluk sayılmaz.
+- **İzin:** Karşılaştırma bir komuttur ve `check` ile aynı kurallardan geçer. Saklanan kural, beklediği sonuçla birlikte onaya sunulur.
+
+Sınır: 0.1.3 ve öncesi `expect` alanını bilmez ve yalnızca çıkış koduna bakar. Hangi durumların gösterileceğini yine bir model seçer; kartta görünmeyen bir sonuç da değişmiş olabilir.

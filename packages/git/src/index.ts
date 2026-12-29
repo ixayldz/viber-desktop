@@ -14,6 +14,7 @@ import {
 } from '@viber-desktop/contracts';
 import { spawn } from 'cross-spawn';
 
+export * from './parts.js';
 export * from './publish.js';
 
 export function git(
@@ -495,7 +496,7 @@ export function heldRef(cwd: string) {
 export const heldRefs = async (root: string) =>
   (await quiet(root, ['for-each-ref', '--format=%(refname)', HELD])).split('\n').filter(Boolean);
 // Windows may still hold a file of a program that has just ended.
-async function switchBack(cwd: string, from: string, to: string) {
+export async function switchBack(cwd: string, from: string, to: string) {
   for (let left = 4; ; left--) {
     try {
       return await switchFiles(cwd, from, to);

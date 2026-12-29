@@ -1,5 +1,13 @@
 # İlerleme Durumu
 
+## 30 Aralık 2026
+
+- Kanıt kartına söküm testi eklendi (ADR-046). Değişikliğin hangi parçaları sökülünce hiçbir kontrolün kalmadığını gösterir.
+- Kanıt kartı değişen sonuçları yan yana gösterir, hangisinin doğru olduğuna kullanıcı karar verir (ADR-047).
+- Söküm testi 0.1.3'te iki test açığı buldu ve ikisi kapatıldı: oturum dosyalarının yol engeli ve bilgi notlarının sürüm kontrolü.
+- Karar satırları gerçek modellerle iki kez denendi (`VIBER_DESKTOP_WORK=order node scripts/live-proof.mjs`). Gemini (Helium), Codex (Luna) işinde kapanmış siparişin iadesini kendiliğinden karşılaştırdı ve `269.90999999999997 TL` hatasını buldu. Codex, Gemini işinde iadenin 1000 TL yerine 900 TL olduğunu gösterdi; eski sonuç seçilince Gemini düzeltti ve kural geçti.
+- Aynı denemede iki sonucun da yanlış olduğu bir durum çıktı. Kullanıcı artık doğrusunu yazabilir.
+
 ## 29 Aralık 2026
 
 Windows uygulamasının ana penceresi artık hesap ve model seçimiyle açılıyor. Hesap bağlantısı, model erişimi ve abonelik reddi ayrı durumlar. Başlangıç ekranından deneme moduna geçiş, proje açma ve art arda iki mesaj Windows paket testi kapsamında.

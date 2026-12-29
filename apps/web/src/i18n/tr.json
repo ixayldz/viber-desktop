@@ -701,7 +701,10 @@
       "proven": "{{n}} kanıtlandı",
       "kept": "{{n}} korundu",
       "open": "{{n}} açık",
-      "broken": "{{n}} sorun"
+      "broken": "{{n}} sorun",
+      "unnoticed": "{{n}} kanıtsız parça",
+      "undecided": "{{n}} karar bekliyor",
+      "refused": "{{n}} sonuç reddedildi"
     },
     "promises": "Ne değişti",
     "attacks": "Bozma denemeleri",
@@ -733,11 +736,42 @@
       "check": "kontrol",
       "leave_open": "açık bıraktı",
       "withdraw": "geri aldı",
-      "point_out": "satır gösterdi"
+      "point_out": "satır gösterdi",
+      "compare": "sonuç karşılaştırma"
     },
     "keep": "Projede sakla ({{n}})",
     "keepHint": "Geçen kontroller projede kalır. Sonraki her görevin sonunda yeniden çalışır, bozulan bir şey varsa düzeltilmesi istenir.",
-    "keptAll": "Bu kanıtlar projede saklı."
+    "keptAll": "Bu kanıtlar projede saklı.",
+    "teardown": {
+      "title": "Söküm testi",
+      "start": "Söküm testi",
+      "again": "Söküm testini yinele",
+      "stop": "Sökümü durdur",
+      "running": "{{n}}/{{all}} parça denendi",
+      "stopped": "yarıda kaldı",
+      "hint": "Değişiklik parça parça sökülür ve geçen kontroller her seferinde yeniden çalıştırılır. Model kullanılmaz, kota harcanmaz. En fazla 10 dakika sürer. Test, belge ve yorum satırları denenmez.",
+      "confirm": "Söküm testi bu komutları korumalı alan dışında, görevin kopyasında defalarca çalıştıracak. Devam edilsin mi?",
+      "unnoticed": "Sökülünce fark edilmedi",
+      "caught": "{{all}} parçadan {{n}} tanesi sökülünce bir kontrol kaldı",
+      "untried": "{{n}} parça denenemedi",
+      "nothing": "Yeni kodda geçen kontrol bulunamadı, {{n}} parça denenemedi",
+      "unusable": "{{n}} kontrol kullanılamadı",
+      "explain": "Fark edilmeyen parça ya gereksizdir ya da onu sınayan kontrol yoktur. Silmeden önce kendin bak."
+    },
+    "values": {
+      "title": "Hangi sonuç doğru?",
+      "old": "Önce",
+      "new": "Şimdi",
+      "oldRight": "Eski sonucu koru",
+      "newRight": "Yenisi doğru",
+      "same": "{{n}} sonuç değişmedi",
+      "hint": "Doğru olmayan sonuçlar düzeltmeye gönderilir. Seçtiğin sonuç projede kural olarak kalır ve sonraki görevlerde de denetlenir.",
+      "neither": "İkisi de yanlış",
+      "rightOne": "Doğru sonuç",
+      "example": "Doğrusunu aynı biçimde yaz, örnek: {{value}}",
+      "save": "Doğrusu bu",
+      "cancel": "Vazgeç"
+    }
   },
   "start": {
     "gitMissing": "Git bulunamadı. Git for Windows'u kurup PATH'e ekle ve uygulamayı yeniden başlat.",

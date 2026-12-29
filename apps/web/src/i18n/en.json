@@ -701,7 +701,10 @@
       "proven": "{{n}} proven",
       "kept": "{{n}} kept",
       "open": "{{n}} open",
-      "broken": "{{n}} failed"
+      "broken": "{{n}} failed",
+      "unnoticed": "{{n}} unproven parts",
+      "undecided": "{{n}} to decide",
+      "refused": "{{n}} results refused"
     },
     "promises": "What changed",
     "attacks": "Attempts to break it",
@@ -733,11 +736,42 @@
       "check": "check",
       "leave_open": "left open",
       "withdraw": "withdrew",
-      "point_out": "pointed out lines"
+      "point_out": "pointed out lines",
+      "compare": "result comparison"
     },
     "keep": "Keep in the project ({{n}})",
     "keepHint": "Checks that passed stay in the project. They run again at the end of every later task, and whatever broke is sent back for a fix.",
-    "keptAll": "These proofs are kept in the project."
+    "keptAll": "These proofs are kept in the project.",
+    "teardown": {
+      "title": "Teardown test",
+      "start": "Teardown test",
+      "again": "Repeat the teardown test",
+      "stop": "Stop the teardown",
+      "running": "{{n}}/{{all}} parts tried",
+      "stopped": "stopped early",
+      "hint": "Takes the change out part by part and runs the checks that passed again each time. No model and no quota is used. Takes 10 minutes at most. Tests, documents and comments are left out.",
+      "confirm": "The teardown test will run these commands many times in the copy of the task, outside the sandbox. Continue?",
+      "unnoticed": "Nothing noticed its removal",
+      "caught": "A check failed without {{n}} of {{all}} parts",
+      "untried": "{{n}} parts could not be tried",
+      "nothing": "No check passes on the new code, {{n}} parts were not tried",
+      "unusable": "{{n}} checks could not be used",
+      "explain": "A part that nobody misses is either not needed or has no check. Look at it yourself before you delete it."
+    },
+    "values": {
+      "title": "Which result is right?",
+      "old": "Before",
+      "new": "Now",
+      "oldRight": "Keep the old result",
+      "newRight": "The new one is right",
+      "same": "{{n}} results unchanged",
+      "hint": "Wrong results are sent back for a fix. The one you chose stays in the project as a rule and is checked after later tasks too.",
+      "neither": "Both are wrong",
+      "rightOne": "Right result",
+      "example": "Write the right one in the same form, for example: {{value}}",
+      "save": "This is right",
+      "cancel": "Cancel"
+    }
   },
   "start": {
     "gitMissing": "Git unavailable. Install Git for Windows, add it to PATH and restart the app.",

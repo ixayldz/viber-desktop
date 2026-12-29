@@ -44,6 +44,7 @@ import {
   ProjectAddParamsSchema,
   ProjectArchiveParamsSchema,
   ProjectUpdateParamsSchema,
+  ProofDecideSchema,
   ProofDropSchema,
   ProofFixSchema,
   ProofKeepSchema,
@@ -266,6 +267,8 @@ export class RpcRouter {
         'review.send',
         'proof.start',
         'proof.fix',
+        'proof.decide',
+        'proof.teardown',
         'checkpoint.create',
         'checkpoint.restore',
         'git.commit',
@@ -285,6 +288,8 @@ export class RpcRouter {
       const thread = this.ctx.storage.getThread(threadId);
       if (thread?.role === 'reviewer' && !['thread.archive', 'thread.unarchive'].includes(method))
         throw new ViberError('INVALID_STATE', 'Review sessions are single use');
+      if (this.ctx.proofs.isTornDown(threadId) && method !== 'thread.archive')
+        throw new ViberError('INVALID_STATE', 'Wait until the teardown has finished');
       if (
         thread?.origin === 'arena' &&
         method === 'thread.archive' &&
@@ -316,6 +321,12 @@ export class RpcRouter {
         return this.ctx.proofs.start(parse(ProofStartSchema));
       case 'proof.fix':
         return this.ctx.proofs.fix(parse(ProofFixSchema));
+      case 'proof.decide':
+        return this.ctx.proofs.decide(parse(ProofDecideSchema));
+      case 'proof.teardown':
+        return this.ctx.proofs.teardown(parse(ProofFixSchema));
+      case 'proof.stopTeardown':
+        return this.ctx.proofs.stopTeardown(parse(ProofFixSchema).threadId);
       case 'proof.keep':
         return this.ctx.proofs.keep(parse(ProofKeepSchema));
       case 'proof.kept':
@@ -1181,6 +1192,8 @@ export class RpcRouter {
 
       case 'thread.archive': {
         const params = parse(ThreadGetParamsSchema);
+        // It works in a folder that may go away with the task.
+        await this.ctx.proofs.stopTeardown(params.threadId);
         const state = this.ctx.adapterHost.buildStateView();
         const archive = (threadId: string) =>
           decideArchiveThread(state, { threadId, archived: true }, this.ctx.orchestratorDeps);

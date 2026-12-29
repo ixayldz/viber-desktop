@@ -148,6 +148,7 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Run
     adapterHost.sandboxes = sandboxes;
     const proofs = new Proofs({ ...context, sandboxes });
     adapterHost.proofs = proofs;
+    await proofs.recover();
     const memories = new Memories(context, inboxPath(paths.homeDir));
     adapterHost.memories = memories;
     const drafts = new Drafts(storage, adapterHost, join(paths.runDir, 'draft.json'));
@@ -198,7 +199,7 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Run
       rpcRouter,
       toolServers: [team, tasks, apps, sandboxes, proofs, memories],
       sandboxes,
-      version: '0.1.3',
+      version: '0.1.4',
       webDistDir: options.webDistDir,
     });
 
@@ -233,6 +234,7 @@ export async function startDaemon(options: StartDaemonOptions = {}): Promise<Run
       await apps.stopAll();
       await effectWorker.stop();
       await drafts.close();
+      await proofs.stopTeardown();
       await adapterHost.disposeAll();
       await sandboxes.closeAll();
       await effectWorker.join();

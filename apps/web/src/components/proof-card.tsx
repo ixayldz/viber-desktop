@@ -1,11 +1,14 @@
 import {
   type Item,
+  isRefused,
   type KeptStatus,
   type Proof,
   type ProofCheck,
   type ProofRun,
+  type ProofValue,
   type ProviderId,
   proofResult,
+  type Teardown,
   type Thread,
 } from '@viber-desktop/contracts';
 import {
@@ -17,6 +20,7 @@ import {
   Loader,
   type LucideIcon,
   Pin,
+  Puzzle,
   ShieldCheck,
   X,
 } from 'lucide-react';
@@ -90,6 +94,149 @@ function Measured({ check }: { check: ProofCheck }) {
   );
 }
 
+// One situation with the result of the old and of the new code. The person picks the right one.
+function Choice({
+  value,
+  onChoose,
+}: {
+  value: ProofValue;
+  onChoose?: ((right: string | null) => void) | undefined;
+}) {
+  const { t } = useTranslation();
+  const [own, setOwn] = useState<string>();
+  const { right, before, after } = value;
+  const other = right !== undefined && right !== before && right !== after;
+  return (
+    <li data-tone={isRefused(value) ? 'bad' : right ? 'good' : 'open'} data-testid="proof-value">
+      <p>{value.text}</p>
+      <div className="proof-choice">
+        {(
+          [
+            ['old', before],
+            ['new', after],
+          ] as const
+        ).map(([side, result]) => (
+          <button
+            key={side}
+            type="button"
+            aria-pressed={right === result}
+            disabled={!onChoose}
+            title={value.command}
+            onClick={() => onChoose?.(right === result ? null : result)}
+          >
+            <small>{t(`proof.values.${side}`)}</small>
+            <strong>{result}</strong>
+            <span>
+              {right === result && <Check />} {t(`proof.values.${side}Right`)}
+            </span>
+          </button>
+        ))}
+        {own === undefined ? (
+          (onChoose || other) && (
+            <button
+              type="button"
+              className="other"
+              aria-pressed={other}
+              disabled={!onChoose}
+              onClick={() => (other ? onChoose?.(null) : setOwn(''))}
+            >
+              <span>
+                {other && <Check />} {t('proof.values.neither')}
+                {other && <b>{right}</b>}
+              </span>
+            </button>
+          )
+        ) : (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (!own.trim()) return;
+              onChoose?.(own.trim());
+              setOwn(undefined);
+            }}
+          >
+            <textarea
+              // biome-ignore lint/a11y/noAutofocus: the person has just asked for this field.
+              autoFocus
+              rows={after.split('\n').length}
+              aria-label={t('proof.values.rightOne')}
+              placeholder={t('proof.values.example', { value: after.split('\n')[0] })}
+              value={own}
+              maxLength={300}
+              onChange={(e) => setOwn(e.target.value)}
+            />
+            <button type="submit" disabled={!own.trim() || !onChoose}>
+              {t('proof.values.save')}
+            </button>
+            <button type="button" onClick={() => setOwn(undefined)}>
+              {t('proof.values.cancel')}
+            </button>
+          </form>
+        )}
+      </div>
+    </li>
+  );
+}
+
+// Which parts of the change can go without any check failing.
+function Parts({ teardown }: { teardown: Teardown }) {
+  const { t } = useTranslation();
+  const { state, parts, caught, unnoticed, commands, unusable } = teardown;
+  const open = parts - caught - unnoticed.length;
+  return (
+    <div data-testid="proof-teardown">
+      <h4>
+        {t('proof.teardown.title')}
+        {state !== 'done' && ` · ${t(`proof.teardown.${state}`, { n: parts - open, all: parts })}`}
+      </h4>
+      <ul>
+        {unnoticed.map((u) => (
+          <Row
+            key={`${u.path}:${u.line}:${u.code}`}
+            icon={CircleHelp}
+            tone="open"
+            text={u.endLine > u.line ? `${u.path}:${u.line}-${u.endLine}` : `${u.path}:${u.line}`}
+            pill={t('proof.teardown.unnoticed')}
+          >
+            <pre>{u.code}</pre>
+          </Row>
+        ))}
+        {caught > 0 && (
+          <Row
+            icon={Check}
+            tone="good"
+            text={t('proof.teardown.caught', { n: caught, all: parts })}
+          >
+            <pre>{commands.join('\n')}</pre>
+          </Row>
+        )}
+        {state !== 'running' && open > 0 && (
+          <Row
+            icon={CircleHelp}
+            tone="plain"
+            text={t(
+              commands.length || state === 'stopped'
+                ? 'proof.teardown.untried'
+                : 'proof.teardown.nothing',
+              { n: open },
+            )}
+          />
+        )}
+        {unusable.length > 0 && (
+          <Row
+            icon={CircleHelp}
+            tone="plain"
+            text={t('proof.teardown.unusable', { n: unusable.length })}
+          >
+            <pre>{unusable.join('\n')}</pre>
+          </Row>
+        )}
+      </ul>
+      {unnoticed.length > 0 && <small>{t('proof.teardown.explain')}</small>}
+    </div>
+  );
+}
+
 // What was proven about the work of a turn. Every result was measured, not claimed by a model.
 export function ProofCard({ item }: { item: Item & Proof }) {
   const { t } = useTranslation();
@@ -113,44 +260,66 @@ export function ProofCard({ item }: { item: Item & Proof }) {
   const unknown = rows.filter((r) => r.result === 'unknown').length;
   const broken = rows.filter((r) => r.result === 'broken').length;
   const count = (result: string) => promises.filter((r) => r.result === result).length;
+  const changed = (item.values ?? []).filter((v) => v.before !== v.after);
+  const same = (item.values ?? []).filter((v) => v.before === v.after);
+  const refused = changed.filter(isRefused);
+  const undecided = changed.filter((v) => !v.right).length;
   const summary = (
     [
+      ['undecided', undecided],
+      ['refused', refused.length],
       ['proven', count('proven')],
       ['kept', count('kept')],
       ['open', item.open.length],
       ['broken', broken],
       ['unknown', unknown],
+      ['unnoticed', item.teardown?.unnoticed.length ?? 0],
     ] as const
   )
     .filter(([, n]) => n)
     .map(([key, n]) => t(`proof.sum.${key}`, { n }));
-  const tone: Tone = broken
-    ? 'bad'
-    : running
-      ? 'plain'
-      : stopped || unknown || item.open.length || !promises.length
-        ? 'open'
-        : 'good';
+  const tone: Tone =
+    broken || refused.length
+      ? 'bad'
+      : running
+        ? 'plain'
+        : stopped ||
+            unknown ||
+            item.open.length ||
+            undecided ||
+            (!promises.length && !changed.length && !same.length) ||
+            item.teardown?.unnoticed.length
+          ? 'open'
+          : 'good';
   const state = running ? t('proof.running') : stopped ? t('proof.stopped') : '';
   const lines = item.look.reduce((sum, l) => sum + l.endLine - l.line + 1, 0);
 
   const good = rows
     .filter((r) => r.result === 'kept' || r.result === 'proven')
     .map((r) => r.check.text);
+  const keepable: Array<{ text: string; expect?: string }> = [
+    ...good.map((text) => ({ text })),
+    ...[...changed, ...same]
+      .filter((v) => v.right || v.before === v.after)
+      .map((v) => ({ text: v.text, expect: v.right ?? v.after })),
+  ];
   const loose = kept
-    ? good.filter(
-        (text) =>
-          !kept.checks.some(
-            (c) =>
-              c.text === text &&
-              c.set === item.childThreadId &&
-              (!c.decision || c.decision.source === item.head),
-          ),
-      )
+    ? keepable
+        .filter(
+          ({ text, expect }) =>
+            !kept.checks.some(
+              (c) =>
+                c.text === text &&
+                c.expect === expect &&
+                c.set === item.childThreadId &&
+                (!c.decision || c.decision.source === item.head),
+            ),
+        )
+        .map((k) => k.text)
     : [];
   const replacing = kept?.checks.filter((c) => loose.includes(c.text)) ?? [];
   const projectId = source?.projectId;
-  const canKeep = !running && !!projectId && good.length > 0;
+  const canKeep = !running && !!projectId && keepable.length > 0;
   useEffect(() => {
     if (!canKeep) return;
     let active = true;
@@ -166,21 +335,23 @@ export function ProofCard({ item }: { item: Item & Proof }) {
       active = false;
     };
   }, [canKeep, projectId]);
-  async function keep() {
-    if (!projectId) return;
+  // True when the texts are kept and the person agreed that they run by themselves.
+  async function keep(texts = loose) {
+    if (!projectId) return false;
+    let agreed = false;
     setSending(true);
     setError('');
     try {
       const status = await rpcClient.call<KeptStatus>('proof.keep', {
         threadId: item.threadId,
         itemId: item.id,
-        texts: loose,
+        texts,
         reason,
         revision: kept?.revision,
       });
       setKept(status);
       setReason('');
-      await confirmTrust(projectId, t('composer.trust'), source?.provider === 'mock');
+      agreed = await confirmTrust(projectId, t('composer.trust'), source?.provider === 'mock');
     } catch (e) {
       setError(messageOf(e));
       await rpcClient
@@ -189,12 +360,56 @@ export function ProofCard({ item }: { item: Item & Proof }) {
         .catch(() => {});
     }
     setSending(false);
+    return agreed;
+  }
+  async function decide(text: string, right: string | null) {
+    setError('');
+    try {
+      const params = { threadId: item.threadId, itemId: item.id, text, right };
+      await rpcClient.call('proof.decide', params);
+    } catch (e) {
+      setError(messageOf(e));
+    }
   }
   async function fix() {
+    // A refused result becomes a rule first. Then it also measures the fix itself.
+    const rules = refused.map((v) => v.text).filter((text) => loose.includes(text));
+    if (rules.length && !(await keep(rules))) return;
     setSending(true);
     setError('');
     try {
+      const demo = source?.provider === 'mock';
+      if (
+        refused.length &&
+        projectId &&
+        !(await confirmTrust(projectId, t('composer.trust'), demo))
+      )
+        return setSending(false);
       await rpcClient.call('proof.fix', { threadId: item.threadId, itemId: item.id });
+    } catch (e) {
+      setError(messageOf(e));
+    }
+    setSending(false);
+  }
+  const tearing = item.teardown?.state === 'running';
+  async function tearDown() {
+    // What once needed a yes outside the sandbox is going to run many times.
+    const outside = item.checks.filter((c) => good.includes(c.text) && !c.sandboxed);
+    const values = (item.values ?? []).filter((v) => !isRefused(v) && !v.sandboxed);
+    const commands = [...new Set([...outside, ...values].map((c) => c.command))];
+    if (
+      commands.length &&
+      !window.confirm([t('proof.teardown.confirm'), '', ...commands].join('\n'))
+    )
+      return;
+    setSending(true);
+    setError('');
+    try {
+      if (
+        projectId &&
+        (await confirmTrust(projectId, t('composer.trust'), source?.provider === 'mock'))
+      )
+        await rpcClient.call('proof.teardown', { threadId: item.threadId, itemId: item.id });
     } catch (e) {
       setError(messageOf(e));
     }
@@ -243,6 +458,34 @@ export function ProofCard({ item }: { item: Item & Proof }) {
           {[state, ...summary].filter(Boolean).join(' · ') || t('proof.nothing')}
         </em>
       </header>
+      {changed.length + same.length > 0 && (
+        <>
+          <h4>{t('proof.values.title')}</h4>
+          <ul>
+            {changed.map((v) => (
+              <Choice
+                key={v.text}
+                value={v}
+                onChoose={
+                  running || !latest || sending ? undefined : (right) => void decide(v.text, right)
+                }
+              />
+            ))}
+            {same.length > 0 && (
+              <Row icon={Check} tone="plain" text={t('proof.values.same', { n: same.length })}>
+                <ul>
+                  {same.map((v) => (
+                    <Row key={v.text} icon={Check} tone="plain" text={v.text} pill={v.after}>
+                      <pre>{v.command}</pre>
+                    </Row>
+                  ))}
+                </ul>
+              </Row>
+            )}
+          </ul>
+          {refused.length > 0 && latest && <small>{t('proof.values.hint')}</small>}
+        </>
+      )}
       {(promises.length > 0 || item.open.length > 0) && (
         <>
           <h4>{t('proof.promises')}</h4>
@@ -294,19 +537,26 @@ export function ProofCard({ item }: { item: Item & Proof }) {
           </ul>
         </>
       )}
+      {item.teardown && <Parts teardown={item.teardown} />}
       {approvals?.map((a) => (
         <ApprovalCard key={a.id} approval={a} />
       ))}
       <footer>
-        {broken > 0 && latest && !running && source?.policy !== 'read_only' && (
+        {broken + refused.length > 0 && latest && !running && source?.policy !== 'read_only' && (
           <button
             type="button"
             className="primary"
             data-testid="proof-fix"
-            disabled={sending || source?.status !== 'idle'}
+            disabled={
+              sending ||
+              source?.status !== 'idle' ||
+              tearing ||
+              (refused.length > 0 && !kept) ||
+              (replacing.some((c) => refused.some((v) => v.text === c.text)) && !reason.trim())
+            }
             onClick={() => void fix()}
           >
-            {t('proof.fix', { n: broken })}
+            {t('proof.fix', { n: broken + refused.length })}
           </button>
         )}
         {canKeep && loose.length > 0 && (
@@ -335,6 +585,35 @@ export function ProofCard({ item }: { item: Item & Proof }) {
               <Pin /> {t('proof.keep', { n: loose.length })}
             </button>
           </>
+        )}
+        {tearing ? (
+          <button
+            type="button"
+            data-testid="proof-teardown-stop"
+            onClick={() =>
+              void rpcClient
+                .call('proof.stopTeardown', { threadId: item.threadId, itemId: item.id })
+                .catch((e) => setError(messageOf(e)))
+            }
+          >
+            <Loader /> {t('proof.teardown.stop')}
+          </button>
+        ) : (
+          good.length + changed.length + same.length > 0 &&
+          !running &&
+          latest &&
+          tester &&
+          tester.status !== 'archived' && (
+            <button
+              type="button"
+              data-testid="proof-teardown-start"
+              title={t('proof.teardown.hint')}
+              disabled={sending}
+              onClick={() => void tearDown()}
+            >
+              <Puzzle /> {t(item.teardown ? 'proof.teardown.again' : 'proof.teardown.start')}
+            </button>
+          )
         )}
         {canKeep && kept && !loose.length && (
           <small data-testid="proof-kept">{t('proof.keptAll')}</small>
@@ -379,7 +658,10 @@ export function ProofBar({ thread, items }: { thread: Thread; items: Item[] }) {
     if (i.type !== 'proof' || i.turnId !== lastTurn?.id) return false;
     const status = threads.find((x) => x.id === i.childThreadId)?.status ?? '';
     if (busy.includes(status)) return true;
-    return i.checks.length + i.open.length > 0 && !['error', 'interrupted'].includes(status);
+    return (
+      i.checks.length + i.open.length + (i.values?.length ?? 0) > 0 &&
+      !['error', 'interrupted'].includes(status)
+    );
   });
   if (
     thread.status !== 'idle' ||

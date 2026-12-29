@@ -2049,6 +2049,82 @@ html.light .hl {
 .proof li > button > svg {
   margin-top: 2px;
 }
+.proof li > p {
+  padding-top: 8px;
+}
+.proof-choice {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding: 6px 0 10px;
+}
+.proof-choice button {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  padding: 8px 11px;
+  text-align: left;
+}
+.proof-choice button:disabled {
+  opacity: 1;
+  cursor: default;
+}
+.proof-choice button:enabled:hover {
+  border-color: var(--muted);
+}
+.proof-choice strong {
+  display: block;
+  max-height: 120px;
+  overflow: auto;
+  margin: 2px 0 4px;
+  font-size: 15px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.proof-choice span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.proof-choice .other,
+.proof-choice form {
+  grid-column: 1 / -1;
+}
+.proof-choice .other {
+  padding-block: 6px;
+}
+.proof-choice .other b {
+  color: var(--ink);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.proof-choice form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.proof-choice textarea {
+  flex: 1;
+  min-width: 180px;
+  resize: vertical;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg);
+  padding: 6px 11px;
+  color: var(--ink);
+}
+.proof-choice form button:disabled {
+  opacity: 0.5;
+}
+.proof-choice [aria-pressed="true"] {
+  border-color: var(--color-emerald-300);
+}
+.proof-choice [aria-pressed="true"] :is(span, svg) {
+  color: var(--color-emerald-300);
+}
 /* Nothing to open is no reason to fade what the person has to test. */
 .proof li > button:disabled {
   opacity: 1;

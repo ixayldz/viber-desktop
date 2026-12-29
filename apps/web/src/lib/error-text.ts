@@ -90,6 +90,11 @@ export const turkish: Record<string, string> = {
     'Ekip için ayrı kopyada çalışan bir görev gerekir. Projede Git’i başlat.',
   'Worktree required': 'Bu işlem yalnızca ayrı kopyada çalışan görevlerde yapılabilir.',
   'This work is already being tested': 'Bu iş zaten sınanıyor.',
+  'Unknown result': 'Bu sonuç kartta artık yok.',
+  'No check has passed yet': 'Henüz geçen bir kontrol yok, söküm neyle ölçülecek belli değil.',
+  'There is no code to take apart':
+    'Sökülecek kod yok. Test, belge ve yorum değişiklikleri sayılmaz.',
+  'Wait until the teardown has finished': 'Söküm testi sürüyor. Bitmesini bekle veya durdur.',
   'This task has not changed any file':
     'Bu görev hiçbir dosyayı değiştirmedi, kanıtlanacak bir şey yok.',
   'Active worktree required': 'Bu işlem yalnızca ayrı kopyada çalışan görevlerde yapılabilir.',

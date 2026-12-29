@@ -192,6 +192,7 @@ function KeptProofList({ projectId }: { projectId: string }) {
               )}
               <small className="block truncate font-mono text-xs text-zinc-400" title={c.command}>
                 {c.command}
+                {c.expect && ` → ${c.expect}`}
               </small>
             </span>
             <button

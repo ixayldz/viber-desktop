@@ -931,14 +931,27 @@ test('has another model prove finished work and sends back what fails', async ({
   await expect(page.getByTestId('proof-bar')).toContainText('henüz kanıtlanmadı', {
     timeout: 20000,
   });
+  // Two more pieces of work that no check is going to look at.
+  const folder = daemon.storage.listThreads()[0]?.workspace.path ?? '';
+  writeFileSync(
+    join(folder, 'fiyat.js'),
+    'export function toplam(a, b) {\n  return a + b;\n}\n\nexport function indirim(fiyat) {\n  return fiyat * 0.9;\n}\n',
+  );
   await page.getByTestId('proof-start').click();
   const card = page.getByTestId('proof-card');
-  await expect(card.locator('header')).toContainText('1 kanıtlandı · 1 açık · 1 sorun', {
-    timeout: 40000,
-  });
+  await expect(card.locator('header')).toContainText(
+    '1 karar bekliyor · 1 kanıtlandı · 1 açık · 1 sorun',
+    {
+      timeout: 40000,
+    },
+  );
   await expect(page.getByTestId('proof-bar')).toHaveCount(0);
-  await expect(card).toContainText('1 satır (toplam 1)');
+  await expect(card).toContainText('1 satır (toplam 8)');
   await expect(card).toContainText('1 denemeye dayandı');
+  // Two results side by side. Only the person knows which one is right.
+  const value = card.getByTestId('proof-value');
+  await expect(value).toContainText('Selam yok');
+  await expect(value).toContainText('Merhaba Viber Desktop');
   // Every result opens to the command and to what it printed on both states of the files.
   await card.getByRole('button', { name: /hello.txt selam veriyor/ }).click();
   await expect(card.locator('.proof-runs')).toContainText('hello.txt yok');
@@ -957,10 +970,57 @@ test('has another model prove finished work and sends back what fails', async ({
     await page.screenshot({ path: join(shots, 'proof-mobile.png') });
     await page.setViewportSize({ width: 1280, height: 720 });
   }
+  // Without a model: each part is taken out, and the checks that passed run again.
+  const questions: string[] = [];
+  page.once('dialog', (dialog) => void questions.push(dialog.message()));
+  await page.getByTestId('proof-teardown-start').click();
+  const parts = page.getByTestId('proof-teardown');
+  await expect(parts).toContainText('3 parçadan 1 tanesi sökülünce bir kontrol kaldı', {
+    timeout: 40000,
+  });
+  expect(questions.join()).toContain('node viber-proof/hello.cjs Merhaba');
+  await expect(page.getByTestId('proof-teardown-start')).toHaveText('Söküm testini yinele');
+  await expect(card.locator('header')).toContainText('2 kanıtsız parça');
+  await parts.getByRole('button', { name: /fiyat.js:5-7/ }).click();
+  await expect(parts).toContainText('+   return fiyat * 0.9;');
+  if (shots) {
+    await page.setViewportSize({ width: 1280, height: 1500 });
+    await page.screenshot({ path: join(shots, 'teardown.png') });
+    await page.setViewportSize({ width: 390, height: 1100 });
+    await parts.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: join(shots, 'teardown-mobile.png') });
+    await page.setViewportSize({ width: 1280, height: 720 });
+  }
+  const old = value.getByRole('button', { name: /Eski sonucu koru/ });
+  await value.getByRole('button', { name: /Yenisi doğru/ }).click();
+  await expect(card.locator('header')).not.toContainText('karar bekliyor');
+  await value.getByRole('button', { name: 'İkisi de yanlış' }).click();
+  if (shots) await page.screenshot({ path: join(shots, 'karar-yaz.png') });
+  await value.getByLabel('Doğru sonuç').fill('Merhaba dünya');
+  await value.getByRole('button', { name: 'Doğrusu bu' }).click();
+  const other = value.getByRole('button', { name: /İkisi de yanlış.*Merhaba dünya/ });
+  await expect(other).toHaveAttribute('aria-pressed', 'true');
+  await expect(card.locator('header')).toContainText('1 sonuç reddedildi');
+  if (shots) await value.screenshot({ path: join(shots, 'karar-dogrusu.png') });
+  await old.click();
+  await expect(old).toHaveAttribute('aria-pressed', 'true');
+  await expect(card.locator('header')).toContainText('1 sonuç reddedildi');
+  await expect(page.getByTestId('proof-fix')).toContainText('(2)');
+  if (shots) {
+    await page.setViewportSize({ width: 1280, height: 1600 });
+    await page.screenshot({ path: join(shots, 'karar.png') });
+    await page.setViewportSize({ width: 390, height: 1000 });
+    await value.scrollIntoViewIfNeeded();
+    await page.screenshot({ path: join(shots, 'karar-mobile.png') });
+    await page.setViewportSize({ width: 1280, height: 720 });
+  }
   await card.getByRole('button', { name: 'Nasıl sınandığını gör' }).click();
   await expect(page.getByText(/Kanıt · kontrol/).first()).toBeVisible();
   if (shots) await page.screenshot({ path: join(shots, 'proof-tester.png') });
   await page.getByRole('button', { name: /Göreve dön/ }).click();
+  // Without a decision the result does not belong to what is kept.
+  await old.click();
+  await expect(page.getByTestId('proof-keep')).toContainText('(2)');
   // What passed can stay in the project. It runs by itself, so the person is asked about it.
   const asked: string[] = [];
   page.once('dialog', (dialog) => void asked.push(dialog.message()));
@@ -968,14 +1028,21 @@ test('has another model prove finished work and sends back what fails', async ({
   await expect(page.getByTestId('proof-kept')).toBeVisible();
   await expect.poll(() => asked.join()).toContain('node viber-proof/hello.cjs Merhaba');
   if (shots) await page.screenshot({ path: join(shots, 'proof-kept.png') });
+  // A refused result becomes a rule before the work goes back.
+  await old.click();
+  page.once('dialog', (dialog) => void asked.push(dialog.message()));
+  await expect(page.getByTestId('proof-fix')).toContainText('(2)');
   await page.getByTestId('proof-fix').click();
+  await expect.poll(() => asked.join()).toContain('node viber-proof/selam.cjs → Selam yok');
   await expect(page.getByTestId('item-user-message').last()).toContainText('Kanıtta kalan');
+  await expect(page.getByTestId('item-user-message').last()).toContainText('Selam yok');
   await expect(card).toContainText('yeni mesaj gönderildi', { timeout: 20000 });
   await expect(page.getByTestId('proof-fix')).toHaveCount(0);
   await tools(page);
   await page.getByRole('button', { name: 'Kurulum', exact: true }).click();
   const kept = page.getByTestId('kept-proofs');
   await expect(kept).toContainText('hello.txt selam veriyor');
+  await expect(kept).toContainText('→ Selam yok');
   if (shots) await page.screenshot({ path: join(shots, 'proof-setup.png') });
   const count = await kept.getByRole('listitem').count();
   await page.getByTestId('kept-proof-drop').first().click();

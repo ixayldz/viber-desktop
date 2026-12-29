@@ -232,6 +232,17 @@ describe('file rules', () => {
     expect(judge('src/a.ts')).toBe('allow');
     expect(judge('.viber-desktop/policy.jsonc')).toBe('deny');
     expect(judge('../other/a.ts')).toBe('ask');
+    const read = (path: string) =>
+      decidePermission(file('file_read', path), 'supervised', 'off', root, 'allow', true);
+    for (const path of [
+      '.codex/auth.json',
+      '.claude/.credentials.json',
+      '.ssh/id_ed25519',
+      '.netrc',
+    ])
+      expect(read(path), path).toBe('deny');
+    expect(read('.git-credentials/x')).toBe('deny');
+    expect(read('src/auth.json')).toBe('allow');
     expect(judge('.git/hooks/pre-commit')).toBe('ask');
     expect(commandGuard('echo x > ~/.viber-desktop/policy.jsonc')?.id).toBe('builtin-secrets-read');
     expect(decidePermission(request('pnpm test'), 'read_only', 'off', root, 'allow', true)).toBe(

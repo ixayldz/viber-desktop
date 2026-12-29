@@ -229,6 +229,8 @@ export const ProofCheckSchema = z.object({
   // Without the work and with it.
   before: ProofRunSchema,
   after: ProofRunSchema,
+  // It ran in the sandbox, without a question. Then it may only run there again.
+  sandboxed: z.boolean().optional(),
 });
 export type ProofCheck = z.infer<typeof ProofCheckSchema>;
 // 'proven' fails without the work and passes with it. 'kept' passed before as well.
@@ -243,6 +245,42 @@ export const proofResult = ({ before, after }: Pick<ProofCheck, 'before' | 'afte
           ? 'kept'
           : 'proven';
 
+// A result as the old and the new code print it for one situation. Only the person knows which of
+// two different results is right.
+export const ProofValueSchema = z.object({
+  text: z.string().min(1),
+  command: z.string().min(1),
+  before: z.string().min(1),
+  after: z.string().min(1),
+  sandboxed: z.boolean().optional(),
+  // The result that the person called right: the old one, the new one or one they wrote.
+  right: z.string().min(1).optional(),
+});
+export type ProofValue = z.infer<typeof ProofValueSchema>;
+export const isRefused = ({ right, after }: Pick<ProofValue, 'right' | 'after'>) =>
+  right !== undefined && right !== after;
+
+// Takes the change apart: a part that can go without any check failing is not proven.
+export const TeardownSchema = z.object({
+  state: z.enum(['running', 'done', 'stopped']),
+  parts: z.number().int().nonnegative(),
+  caught: z.number().int().nonnegative(),
+  // Nobody can say, because a check ran out of time or the file could not be changed.
+  unclear: z.number().int().nonnegative(),
+  // What was run on every part, and what could not be used because it fails on the whole work.
+  commands: z.array(z.string()),
+  unusable: z.array(z.string()),
+  unnoticed: z.array(
+    z.object({
+      path: z.string().min(1),
+      line: z.number().int().positive(),
+      endLine: z.number().int().positive(),
+      code: z.string(),
+    }),
+  ),
+});
+export type Teardown = z.infer<typeof TeardownSchema>;
+
 export const ProofSchema = z.object({
   type: z.literal('proof'),
   // The task of the model that tests the work.
@@ -253,6 +291,7 @@ export const ProofSchema = z.object({
   // Lines that the work added or changed.
   lines: z.number().int().nonnegative(),
   checks: z.array(ProofCheckSchema),
+  values: z.array(ProofValueSchema).optional(),
   // Promises that could not be tested.
   open: z.array(z.object({ text: z.string().min(1), reason: z.string().min(1) })),
   // The few lines a person should read.
@@ -265,6 +304,7 @@ export const ProofSchema = z.object({
       why: z.string().min(1),
     }),
   ),
+  teardown: TeardownSchema.optional(),
 });
 export type Proof = z.infer<typeof ProofSchema>;
 

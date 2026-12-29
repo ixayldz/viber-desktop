@@ -35,6 +35,23 @@ function render(item: Item) {
       return [
         ...item.checks.map((c) => '[Check ' + proofResult(c) + ': ' + c.text + ']'),
         ...item.open.map((o) => '[Open: ' + o.text + ']'),
+        ...(item.values ?? [])
+          .filter((v) => v.before !== v.after)
+          .map(
+            (v) =>
+              '[Result of ' +
+              v.text +
+              ': old ' +
+              JSON.stringify(v.before) +
+              ', new ' +
+              JSON.stringify(v.after) +
+              '. The person ' +
+              (v.right ? 'wants ' + JSON.stringify(v.right) : 'has not decided') +
+              ']',
+          ),
+        ...(item.teardown?.unnoticed ?? []).map(
+          (u) => '[No check notices when this is removed: ' + u.path + ':' + u.line + ']',
+        ),
       ].join('\n');
     case 'plan':
       return '[Plan: ' + JSON.stringify(item.steps) + ']';

@@ -102,3 +102,12 @@ it('refuses notes with secrets, hidden text or code that is not there', () => {
   // Only the two short documents go into AGENTS.md, so the knowledge does not count for them.
   expect(save(`- fact: ${'y'.repeat(20_000)}\n`).bytes).toBe(0);
 });
+
+it('refuses to save over notes that were changed meanwhile', () => {
+  const root = project();
+  const { revision } = memoryStatus(root);
+  const save = (text: string) => saveMemory(root, { document: 'knowledge', revision, text });
+  save('- fact: first\n');
+  expect(() => save('- fact: second\n')).toThrow();
+  expect(memoryStatus(root).knowledge).toContain('first');
+});

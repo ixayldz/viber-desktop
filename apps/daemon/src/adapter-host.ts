@@ -771,13 +771,20 @@ export class AdapterHost {
       const kept =
         failed || !proofs.length
           ? undefined
-          : await measureKept(cwd, proofs, abort.signal, now ? { now, start } : undefined).catch(
-              async (e: unknown) => {
-                const reason = e instanceof Error ? e.message : String(e);
-                await notice('warn', `Kalıcı kanıtlar çalıştırılamadı: ${reason}`);
-                return undefined;
-              },
-            );
+          : await measureKept(
+              cwd,
+              proofs,
+              abort.signal,
+              now ? { now, start } : undefined,
+              this.storage
+                .listThreads({ includeArchived: true })
+                .filter((t) => t.parentId === thread.id && t.origin === 'proof')
+                .map((t) => t.id),
+            ).catch(async (e: unknown) => {
+              const reason = e instanceof Error ? e.message : String(e);
+              await notice('warn', `Kalıcı kanıtlar çalıştırılamadı: ${reason}`);
+              return undefined;
+            });
       runtime.checking = undefined;
       if (proofs.length && !failed && !(await this.recoverFiles(cwd))) {
         await notice(

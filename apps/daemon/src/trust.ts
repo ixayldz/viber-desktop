@@ -63,7 +63,9 @@ export function fingerprint(root: string) {
     files,
     setup: { commands, verify, copy, passthrough },
     allows,
-    proofs: proofs.flatMap((s) => s.checks.map((c) => `${c.text}: ${c.command}`)),
+    proofs: proofs.flatMap((s) =>
+      s.checks.map((c) => `${c.text}: ${c.command}${c.expect ? ` → ${c.expect}` : ''}`),
+    ),
   };
 }
 function check(info: ReturnType<typeof inspectTrust>, approved?: string) {

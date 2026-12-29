@@ -84,6 +84,9 @@ export const RPC_METHOD_SCOPES = {
   'review.cross': 'control',
   'proof.start': 'control',
   'proof.fix': 'control',
+  'proof.decide': 'control',
+  'proof.teardown': 'control',
+  'proof.stopTeardown': 'control',
   'proof.keep': 'admin',
   'proof.kept': 'read',
   'proof.drop': 'admin',
@@ -747,6 +750,12 @@ export const ProofStartSchema = z.object({
 export type ProofStart = z.infer<typeof ProofStartSchema>;
 export const ProofFixSchema = z.object({ threadId: ThreadIdSchema, itemId: ItemIdSchema });
 export type ProofFix = z.infer<typeof ProofFixSchema>;
+export const ProofDecideSchema = ProofFixSchema.extend({
+  text: z.string().min(1),
+  // Null takes the decision back.
+  right: z.string().trim().min(1).max(300).nullable(),
+});
+export type ProofDecide = z.infer<typeof ProofDecideSchema>;
 // <repo>/.viber-desktop/proofs.json: behaviours that every later task is measured against.
 const ProofDecisionSchema = z.object({
   version: z.number().int().positive(),
@@ -757,6 +766,8 @@ const ProofDecisionSchema = z.object({
   digest: z.string().length(64),
 });
 const KeptCheckSchema = ProofCheckSchema.pick({ kind: true, text: true, command: true }).extend({
+  // What the command has to print. Without it the exit code alone counts.
+  expect: z.string().min(1).max(1000).optional(),
   decision: ProofDecisionSchema.optional(),
   previous: z.array(ProofDecisionSchema).max(10).optional(),
 });

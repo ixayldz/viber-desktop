@@ -107,6 +107,9 @@ Amaç: iş "bitti" denince güvenmek yerine görmek. Kodu yazmayan model sınar,
 - [x] Her söz eski ve yeni kodda çalıştırılır, kart sonucu ve iki çıktıyı gösterir
 - [x] Bozma denemeleri, açık kalan sözler, bakılması gereken satırlar
 - [x] Kalan kontrolleri işi yazan modele geri gönderme
+- [x] Söküm testi: hangi parça sökülünce hiçbir kontrol kalmıyor (ADR-046)
+- [x] Karar satırları: eski ve yeni sonuç yan yana, reddedilen sonuç kural olur (ADR-047)
+- [ ] İki makul yorumu ayıran en küçük örneği iş başlamadan sormak
 - [ ] Arayüz işlerinde önce ve sonra ekran görüntüsü
 - [x] Kanıtlanan sözlerin projede kalması ve sonraki görevlerde yeniden çalışması
 - [ ] Proje klasöründe (ayrı kopya olmadan) çalışan görevlerde kanıt

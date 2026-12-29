@@ -8,6 +8,20 @@
       "content": "const { existsSync, readFileSync } = require('node:fs');\nconst text = existsSync('hello.txt') ? readFileSync('hello.txt', 'utf8') : '';\nconsole.log(text ? `hello.txt: ${text.trim()}` : 'hello.txt yok');\nprocess.exit(text.includes(process.argv[2]) ? 0 : 1);\n"
     },
     {
+      "type": "writeFile",
+      "path": "viber-proof/selam.cjs",
+      "kind": "add",
+      "content": "const { existsSync, readFileSync } = require('node:fs');\nconsole.log(existsSync('hello.txt') ? readFileSync('hello.txt', 'utf8').trim() : 'Selam yok');\n"
+    },
+    {
+      "type": "tool",
+      "tool": "compare",
+      "input": {
+        "text": "Kullanıcının gördüğü selam",
+        "command": "node viber-proof/selam.cjs"
+      }
+    },
+    {
       "type": "tool",
       "tool": "check",
       "input": {
